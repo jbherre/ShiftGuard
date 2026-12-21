@@ -1,0 +1,62 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Microsoft/azure-pipelines-task-lib/master/tasks.schema.json",
+  "id": "94760efc-7d2f-4b59-b8e2-2a16103af3af",
+  "name": "ShiftGuard",
+  "friendlyName": "ShiftGuard security scan",
+  "description": "Runs Trivy and Checkov, normalizes findings to SARIF, applies your shiftguard.yml policy and exceptions, and gates the build by severity.",
+  "helpUrl": "https://github.com/jbherre/ShiftGuard",
+  "helpMarkDown": "[ShiftGuard documentation](https://github.com/jbherre/ShiftGuard#readme)",
+  "category": "Utility",
+  "author": "jcbherre",
+  "version": { "Major": 1, "Minor": 0, "Patch": 0 },
+  "minimumAgentVersion": "3.232.1",
+  "instanceNameFormat": "ShiftGuard security scan",
+  "inputs": [
+    {
+      "name": "tools",
+      "type": "string",
+      "label": "Tools",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "Comma-separated scanners: `trivy`, `checkov`. Empty uses shiftguard.yml, or all supported tools."
+    },
+    {
+      "name": "failOnSeverity",
+      "type": "pickList",
+      "label": "Fail on severity",
+      "defaultValue": "",
+      "required": false,
+      "options": {
+        "": "From shiftguard.yml (default: high)",
+        "critical": "Critical",
+        "high": "High or above",
+        "medium": "Medium or above",
+        "none": "Never fail (report only)"
+      },
+      "helpMarkDown": "The build fails when a non-excepted finding has this severity or higher."
+    },
+    {
+      "name": "configFile",
+      "type": "string",
+      "label": "Policy file",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "Path to the ShiftGuard policy, relative to the repository root. Empty uses `shiftguard.yml` if present."
+    },
+    {
+      "name": "publishSarifArtifact",
+      "type": "boolean",
+      "label": "Publish SARIF as CodeAnalysisLogs artifact",
+      "defaultValue": "true",
+      "required": false
+    }
+  ],
+  "outputVariables": [
+    { "name": "ShiftGuardGateStatus", "description": "passed, passed-with-issues or failed" },
+    { "name": "ShiftGuardBlocking", "description": "Number of blocking findings" }
+  ],
+  "execution": {
+    "Node24": { "target": "dist/index.js", "argumentFormat": "" },
+    "Node20_1": { "target": "dist/index.js", "argumentFormat": "" }
+  }
+}

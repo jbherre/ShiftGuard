@@ -1,0 +1,49 @@
+{
+  "manifestVersion": 1,
+  "id": "shiftguard",
+  "publisher": "jcbherre",
+  "version": "1.0.0",
+  "name": "ShiftGuard",
+  "description": "Shift-left security for Azure Pipelines: Trivy and Checkov in one task, a single SARIF, policy-as-code with time-boxed exceptions, a severity gate and a findings tab on every run.",
+  "public": false,
+  "galleryFlags": ["Preview"],
+  "categories": ["Azure Pipelines"],
+  "tags": ["security", "devsecops", "sarif", "trivy", "checkov", "sca", "iac", "shift-left"],
+  "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
+  "icons": { "default": "images/icon.png" },
+  "content": {
+    "details": { "path": "overview.md" },
+    "license": { "path": "LICENSE" }
+  },
+  "links": {
+    "getstarted": { "uri": "https://github.com/jbherre/ShiftGuard#readme" },
+    "support": { "uri": "https://github.com/jbherre/ShiftGuard/issues" },
+    "repository": { "uri": "https://github.com/jbherre/ShiftGuard" }
+  },
+  "repository": { "type": "git", "uri": "https://github.com/jbherre/ShiftGuard" },
+  "scopes": ["vso.build"],
+  "files": [
+    { "path": "tasks/shiftguard", "addressable": false },
+    { "path": "ui/build-tab", "addressable": true },
+    { "path": "images", "addressable": true }
+  ],
+  "contributions": [
+    {
+      "id": "shiftguard-task",
+      "type": "ms.vss-distributed-task.task",
+      "targets": ["ms.vss-distributed-task.tasks"],
+      "properties": { "name": "tasks/shiftguard" }
+    },
+    {
+      "id": "shiftguard-build-tab",
+      "type": "ms.vss-build-web.build-results-tab",
+      "description": "ShiftGuard findings for this run",
+      "targets": ["ms.vss-build-web.build-results-view"],
+      "properties": {
+        "name": "ShiftGuard",
+        "uri": "ui/build-tab/index.html",
+        "supportsTasks": ["94760efc-7d2f-4b59-b8e2-2a16103af3af"]
+      }
+    }
+  ]
+}

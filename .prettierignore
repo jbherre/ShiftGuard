@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+*.vsix
+package-lock.json
+
+# Intentionally vulnerable sample, kept as-is
+demo/
+ui/public/sample-report.json
+# Raw scanner output, kept byte-for-byte
+**/test/fixtures/*.sarif
