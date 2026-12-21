@@ -2,13 +2,19 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'tasks/*/test/**/*.test.ts', 'ui/test/**/*.test.ts'],
+    include: [
+      'packages/*/test/**/*.test.ts',
+      'tasks/*/test/**/*.test.ts',
+      'services/*/test/**/*.test.ts',
+      'ui/test/**/*.test.ts',
+    ],
     coverage: {
       provider: 'v8',
       include: [
         'packages/core/src/**/*.ts',
         'tasks/shiftguard/src/**/*.ts',
         'packages/updater/src/**/*.ts',
+        'services/*/src/**/*.ts',
         // React views are checked in the browser harness; their logic lives in shared/.
         'ui/src/shared/**/*.ts',
       ],
@@ -18,6 +24,8 @@ export default defineConfig({
         'packages/core/src/index.ts',
         'tasks/shiftguard/src/index.ts',
         'packages/updater/src/cli.ts',
+        // handler.ts only wires the AWS SDK clients; exercised by the deployed Lambda.
+        'services/*/src/handler.ts',
       ],
       thresholds: {
         lines: 90,

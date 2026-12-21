@@ -78,7 +78,11 @@
   ],
   "outputVariables": [
     { "name": "ShiftGuardGateStatus", "description": "passed, passed-with-issues or failed" },
-    { "name": "ShiftGuardBlocking", "description": "Number of blocking findings" }
+    { "name": "ShiftGuardBlocking", "description": "Number of blocking findings" },
+    {
+      "name": "ShiftGuardReportDir",
+      "description": "Folder with shiftguard-report.json and shiftguard.sarif, for later steps (e.g. S3 upload)"
+    }
   ],
   "execution": {
     "Node24": { "target": "dist/index.js", "argumentFormat": "" },

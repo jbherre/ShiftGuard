@@ -35,3 +35,11 @@ shiftguard-results/
 
 # Extension packaging output
 .out/
+
+# Terraform (infra/): state, plans and account-specific values
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+infra/backend.hcl
+infra/.build/

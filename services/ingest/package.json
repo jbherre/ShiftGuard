@@ -1,0 +1,23 @@
+{
+  "name": "@shiftguard/ingest",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AWS Lambda: validates ShiftGuard reports uploaded to S3, keeps finding state in DynamoDB and imports findings into AWS Security Hub (ASFF).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1195.0",
+    "@aws-sdk/client-s3": "3.1195.0",
+    "@aws-sdk/client-securityhub": "3.1195.0",
+    "@aws-sdk/lib-dynamodb": "3.1195.0",
+    "@shiftguard/core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "8.10.166",
+    "esbuild": "0.28.2"
+  }
+}
