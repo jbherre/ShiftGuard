@@ -63,7 +63,7 @@ export function renderSummary(report: ScanReport, topN = 10): string {
   lines.push(
     `Exceptions: ${String(active)} active, ${String(problems)} expired or rejected · Excluded by policy: ${String(summary.excluded)}`,
     '',
-    `Tools: ${report.tools.map((t) => `${t.name} ${t.version ?? ''} (${t.status})`).join(' · ')} · Policy source: ${policy.configFile ?? 'task inputs / defaults'}`,
+    `Tools: ${report.tools.map((t) => (t.status === 'skipped' ? `${t.name} (skipped)` : `${t.name} ${t.version ?? ''} (${t.status})`)).join(' · ')} · Policy source: ${policy.configFile ?? 'task inputs / defaults'}`,
     '',
     'Open the **ShiftGuard** tab of this run for the full, filterable list.',
   );

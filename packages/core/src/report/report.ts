@@ -11,10 +11,13 @@ export const SARIF_ATTACHMENT_TYPE = 'shiftguard-sarif';
 export interface ToolRun {
   name: string;
   version?: string;
-  status: 'succeeded' | 'failed';
+  /** skipped: auto mode found nothing for the tool to scan. */
+  status: 'succeeded' | 'failed' | 'skipped';
   durationMs: number;
   findings: number;
   error?: string;
+  /** Why the tool was skipped, or the file that made it applicable. */
+  reason?: string;
 }
 
 /**
@@ -27,6 +30,7 @@ export interface ScanReport {
   gate: { status: GateStatus; threshold: FailThreshold; blocking: number };
   policy: {
     tools: string[];
+    toolSelection: EffectivePolicy['toolSelection'];
     failOnSeverity: FailThreshold;
     exclude: string[];
     sources: EffectivePolicy['sources'];

@@ -1,6 +1,7 @@
 export * from './severity/severity.js';
 export * from './severity/builtin-map.js';
 export * from './model/finding.js';
+export * from './model/tools.js';
 export * from './sarif/schema.js';
 export * from './sarif/paths.js';
 export * from './sarif/normalize.js';

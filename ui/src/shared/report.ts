@@ -63,7 +63,8 @@ export const reportSchema = z.object({
     blocking: z.number().int().nonnegative(),
   }),
   policy: z.object({
-    tools: z.array(text(50)).max(20),
+    tools: z.array(text(50)).max(50),
+    toolSelection: z.enum(['auto', 'explicit']).optional(),
     failOnSeverity: z.enum(['critical', 'high', 'medium', 'none']),
     exclude: z.array(text(1024)).max(500),
     sources: z.record(z.string(), text(20)),
@@ -83,13 +84,14 @@ export const reportSchema = z.object({
       z.object({
         name: text(50),
         version: text(50).optional(),
-        status: z.enum(['succeeded', 'failed']),
+        status: z.enum(['succeeded', 'failed', 'skipped']),
         durationMs: z.number(),
         findings: z.number(),
         error: text(4000).optional(),
+        reason: text(1024).optional(),
       }),
     )
-    .max(20),
+    .max(50),
   findings: z.array(findingSchema).max(100_000),
   exceptions: z
     .array(

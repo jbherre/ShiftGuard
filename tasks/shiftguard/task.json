@@ -18,7 +18,7 @@
       "label": "Tools",
       "defaultValue": "",
       "required": false,
-      "helpMarkDown": "Comma-separated scanners: `trivy` (dependencies), `checkov` (IaC), `gitleaks` (secrets). Empty uses shiftguard.yml, or all supported tools."
+      "helpMarkDown": "`auto` runs each scanner only when the repository has files for it. Or a comma-separated list: `trivy` (dependencies), `checkov` (IaC), `gitleaks` (secrets); listed tools always run. Empty uses shiftguard.yml, else `auto`."
     },
     {
       "name": "failOnSeverity",
