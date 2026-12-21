@@ -320,3 +320,42 @@ describe('normalizeSarif with real Opengrep output (ShiftGuard rule pack)', () =
     expect(by('sg-ado-container-not-pinned')?.severity).toBe('medium');
   });
 });
+
+describe('CWE ids', () => {
+  it('reads them from the rule tags of Opengrep findings', () => {
+    const { findings } = normalizeSarif(fixture('opengrep.sarif'));
+    const ids = new Set(findings.flatMap((f) => f.cwe ?? []));
+    expect(ids.has('CWE-78')).toBe(true);
+    expect([...ids].every((id) => /^CWE-\d+$/.test(id))).toBe(true);
+  });
+
+  it('normalizes, deduplicates, caps and ignores anything else', () => {
+    const tags = [
+      'CWE-089: SQL Injection',
+      'cwe-89',
+      'security',
+      42,
+      'CWE-1',
+      'CWE-2',
+      'CWE-3',
+      'CWE-4',
+      'CWE-5',
+    ];
+    const log = sarif({
+      tool: { driver: { name: 'Opengrep', rules: [{ id: 'R', properties: { tags } }] } },
+      results: [{ ruleId: 'R', ruleIndex: 0, message: { text: 'x' } }],
+    });
+    expect(normalizeSarif(log).findings[0]?.cwe).toEqual([
+      'CWE-89',
+      'CWE-1',
+      'CWE-2',
+      'CWE-3',
+      'CWE-4',
+    ]);
+    const none = sarif({
+      tool: { driver: { name: 'Trivy' } },
+      results: [{ ruleId: 'R', message: { text: 'x' } }],
+    });
+    expect(normalizeSarif(none).findings[0]?.cwe).toBeUndefined();
+  });
+});

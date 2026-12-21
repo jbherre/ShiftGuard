@@ -18,6 +18,9 @@ build by severity. Every run gets a **ShiftGuard** tab to explore the findings.
 - **Exceptions with control:** each exception has a type, a reason, approvers, a ticket and an
   expiry date. It is approved in a pull request, and it expires automatically. Suppressed
   findings stay visible.
+- **A project hub (Pipelines → ShiftGuard):** the latest gate of every pipeline, trends by
+  severity, a policy simulator, scanner freshness, the most frequent weaknesses (CWE) with
+  training links, and "Scan now" to queue a pipeline.
 - **A findings tab on every run:** totals by severity and tool, filters by tool, severity,
   file and status, the version that fixes each vulnerability, and a one-click exception request.
 
@@ -51,8 +54,9 @@ exceptions:
 
 ## Security and privacy
 
-- The extension asks only for **`vso.build` (read)**. The tab reads the run's attachment
-  with your own session; the extension stores no token.
+- The extension asks only for **`vso.build_execute`** (which includes read). The tab and the
+  hub use your own session, so "Scan now" works only where you may already queue builds; the
+  extension stores no token.
 - Scanners run with a minimal environment (no pipeline secrets), with telemetry turned off,
   and their output cannot inject pipeline logging commands.
 - Nothing leaves your agent except the scanner downloads from GitHub releases and the

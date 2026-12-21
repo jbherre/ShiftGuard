@@ -1,0 +1,114 @@
+.sg-hub {
+  padding: 16px 24px;
+}
+.sg-hub-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.sg-hub-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.sg-hub-body {
+  margin-top: 16px;
+}
+.sg-hub-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.sg-hub-toolbar select {
+  margin-left: 4px;
+  padding: 2px 4px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--palette-black-alpha-20, rgba(0, 0, 0, 0.2));
+  border-radius: 2px;
+}
+.sg-hub-legend {
+  display: flex;
+  gap: 6px;
+}
+.sg-hub-gate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sg-hub-actions {
+  white-space: nowrap;
+}
+.sg-hub-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 240px;
+}
+.sg-hub-confirm > .sg-muted {
+  flex-basis: 100%;
+}
+.sg-hub {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+/* Wide tables scroll inside their card instead of widening the page. */
+.sg-hub-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+.sg-hub .sg-table-card,
+.sg-hub .bolt-card-content {
+  min-width: 0;
+}
+.sg-hub td strong {
+  white-space: nowrap;
+}
+.sg-hub-result {
+  margin: 8px 0 12px;
+}
+.sg-hub-changed {
+  font-weight: 600;
+}
+.sg-hub-warning,
+.sg-hub-error {
+  color: var(--status-warning-foreground, #8a6d00);
+}
+.sg-trend {
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  margin-bottom: 16px;
+}
+.sg-trend-grid {
+  stroke: var(--palette-black-alpha-10, rgba(0, 0, 0, 0.1));
+}
+.sg-trend-axis {
+  font-size: 11px;
+  fill: var(--text-secondary-color, #666);
+}
+.sg-trend-line {
+  fill: none;
+  stroke-width: 2;
+}
+.sg-hub-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+/* azure-devops-ui makes body (and the hub root) flex containers, whose items default to
+   min-width: auto and grow to fit the widest table. */
+#root,
+.sg-hub > * {
+  min-width: 0;
+}
+#root {
+  flex: 1 1 auto;
+}

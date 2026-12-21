@@ -1,11 +1,15 @@
 // Bundles each contribution into dist/<name>/ (JS + CSS + fonts), referenced by its HTML page.
 import { build, context } from 'esbuild';
-import { copyFile, mkdir, rm } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const dev = process.argv.includes('--dev');
 const out = 'dist';
-const pages = dev ? ['dev'] : ['build-tab'];
+const pages = dev ? ['dev'] : ['build-tab', 'hub'];
+
+// The hub compares each run's scanner versions with the ones this extension pins.
+const lock = JSON.parse(await readFile('../tasks/shiftguard/tools.lock.json', 'utf8'));
+const pinned = Object.fromEntries(Object.entries(lock.tools).map(([name, t]) => [name, t.version]));
 
 await rm(out, { recursive: true, force: true });
 
@@ -21,7 +25,10 @@ for (const page of pages) {
     minify: !dev,
     sourcemap: dev ? 'inline' : false,
     legalComments: 'external',
-    define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production') },
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production'),
+      __SHIFTGUARD_PINNED__: JSON.stringify(pinned),
+    },
     loader: {
       '.woff': 'file',
       '.woff2': 'file',
