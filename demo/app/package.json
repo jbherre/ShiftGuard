@@ -5,7 +5,7 @@
   "description": "Intentionally vulnerable dependencies for the ShiftGuard demo",
   "dependencies": {
     "express": "4.16.0",
-    "lodash": "4.17.15",
+    "lodash": "4.18.1",
     "minimist": "1.2.0",
     "jsonwebtoken": "8.5.1"
   }
