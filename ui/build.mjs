@@ -1,4 +1,4 @@
-// Bundles each contribution into dist/<name>/ (JS + CSS + fonts), referenced by its HTML page.
+// Bundles each contribution into dist/<name>/ (JS + CSS), referenced by its HTML page.
 import { build, context } from 'esbuild';
 import { copyFile, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -29,14 +29,7 @@ for (const page of pages) {
       'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production'),
       __SHIFTGUARD_PINNED__: JSON.stringify(pinned),
     },
-    loader: {
-      '.woff': 'file',
-      '.woff2': 'file',
-      '.ttf': 'file',
-      '.eot': 'file',
-      '.svg': 'file',
-      '.png': 'file',
-    },
+    jsx: 'automatic',
     logLevel: 'info',
   };
   await copyFile(join('public', `${page}.html`), join(dir, 'index.html'));

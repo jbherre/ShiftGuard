@@ -1,98 +1,85 @@
-import 'azure-devops-ui/Core/override.css';
-import './styles.css';
-import * as React from 'react';
-import * as ReactDOM from 'react-dom';
+import '@shiftguard/design/styles.css';
+import '../host.css';
 import * as SDK from 'azure-devops-extension-sdk';
 import type { Build } from 'azure-devops-extension-api/Build';
-import { Spinner, SpinnerSize } from 'azure-devops-ui/Spinner';
-import { Surface, SurfaceBackground } from 'azure-devops-ui/Surface';
-import { ZeroData } from 'azure-devops-ui/ZeroData';
+import { useEffect, useState, type ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Loading, StateBox, statusOfGate } from '@shiftguard/design';
+import { asError, loaded, startView } from '../shared/host.js';
+import { BuildView } from './BuildView.js';
 import { loadReports, type LoadResult } from './load.js';
-import { ShiftGuardView } from './ShiftGuardView.js';
 
 interface BuildTabConfiguration {
   onBuildChanged?: (handler: (build: Build) => void) => void;
 }
 
-function App(): React.ReactElement {
-  const [state, setState] = React.useState<LoadResult | 'loading' | Error>('loading');
-  const [active, setActive] = React.useState(0);
+function BuildTab(): ReactElement {
+  const { t } = useTranslation();
+  const [state, setState] = useState<LoadResult | 'loading' | Error>('loading');
+  const [active, setActive] = useState(0);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const config = SDK.getConfiguration() as BuildTabConfiguration;
-    const load = (build: Build): void => {
-      void (async () => {
-        try {
-          setState(await loadReports(build.project.id, build.id));
-        } catch (error) {
-          setState(error instanceof Error ? error : new Error(String(error)));
-        } finally {
-          SDK.notifyLoadSucceeded().catch(() => undefined);
-        }
-      })();
-    };
-    config.onBuildChanged?.(load);
+    config.onBuildChanged?.((build) => {
+      loadReports(build.project.id, build.id)
+        .then(setState, (error: unknown) => {
+          setState(asError(error));
+        })
+        .finally(loaded);
+    });
   }, []);
 
   if (state === 'loading') {
-    return <Spinner size={SpinnerSize.large} label="Loading ShiftGuard results" />;
-  }
-  if (state instanceof Error) {
     return (
-      <ZeroData
-        imageAltText=""
-        primaryText="Could not load ShiftGuard results"
-        secondaryText={state.message}
-      />
+      <div className="host">
+        <main>
+          <Loading label={t('host.loading')} />
+        </main>
+      </div>
     );
   }
-  const current = state.reports[active];
-  if (current === undefined) {
+  const current = state instanceof Error ? undefined : state.reports[active];
+  if (state instanceof Error || current === undefined) {
+    const failed = state instanceof Error;
     return (
-      <ZeroData
-        imageAltText=""
-        primaryText="No ShiftGuard results in this run"
-        secondaryText={
-          state.errors.length > 0
-            ? state.errors.join(' · ')
-            : 'Add the ShiftGuard@1 task to the pipeline to see findings here.'
-        }
-      />
+      <div className="host">
+        <main>
+          <StateBox
+            level={1}
+            icon={failed ? 'warn' : 'find'}
+            alert={failed}
+            title={t(failed ? 'host.failedTitle' : 'host.noneTitle')}
+          >
+            {failed ? state.message : state.errors.join(' ') || t('host.noneText')}
+          </StateBox>
+        </main>
+      </div>
     );
   }
   return (
     <>
       {state.reports.length > 1 && (
-        <nav className="sg-report-switch" aria-label="ShiftGuard steps in this run">
-          {state.reports.map((r, i) => (
-            <button
-              key={r.recordId}
-              type="button"
-              className={i === active ? 'sg-switch-active' : ''}
-              aria-pressed={i === active}
-              onClick={() => {
-                setActive(i);
-              }}
-            >
-              Scan {i + 1} · {r.report.gate.status}
-            </button>
-          ))}
-        </nav>
+        <div className="host switch">
+          <div className="togs" role="group" aria-label={t('host.scans')}>
+            {state.reports.map((r, i) => (
+              <button
+                key={r.recordId}
+                type="button"
+                className={i === active ? 'btn sm' : 'btn sec sm'}
+                aria-pressed={i === active}
+                onClick={() => {
+                  setActive(i);
+                }}
+              >
+                {t('host.scan', { n: i + 1 })}, {t(`gate.${statusOfGate(r.report.gate.status)}`)}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-      <ShiftGuardView key={current.recordId} report={current.report} />
+      <BuildView key={current.recordId} report={current.report} />
     </>
   );
 }
 
-SDK.init({ loaded: false, applyTheme: true })
-  .then(() => {
-    ReactDOM.render(
-      <Surface background={SurfaceBackground.neutral}>
-        <App />
-      </Surface>,
-      document.getElementById('root'),
-    );
-  })
-  .catch((error: unknown) => {
-    SDK.notifyLoadFailed(error instanceof Error ? error : String(error)).catch(() => undefined);
-  });
+void startView(() => <BuildTab />);

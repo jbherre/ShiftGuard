@@ -1,41 +1,43 @@
 // Local harness: renders the tab (or the hub with ?view=hub) from a sample report, outside
-// Azure DevOps (no SDK, no auth).
-import 'azure-devops-ui/Core/override.css';
-import '../build-tab/styles.css';
-import '../hub/hub.css';
-import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import { Surface, SurfaceBackground } from 'azure-devops-ui/Surface';
-import { ShiftGuardView } from '../build-tab/ShiftGuardView.js';
+// Azure DevOps (no SDK, no auth). ?lang=es and ?theme=dark choose how.
+import '@shiftguard/design/styles.css';
+import '../host.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { startI18n } from '@shiftguard/design';
+import { BuildView } from '../build-tab/BuildView.js';
 import { HubView } from '../hub/HubView.js';
 import { groupByPipeline, type PipelineRun } from '../shared/hub.js';
 import { parseReport, type Report } from '../shared/report.js';
 
+const LINK = 'https://dev.azure.com/example/_build/results?buildId=1';
+
 async function main(): Promise<void> {
+  const query = new URLSearchParams(window.location.search);
+  document.documentElement.dataset['theme'] = query.get('theme') === 'dark' ? 'dark' : 'light';
+  await startI18n(query.get('lang') === 'es' ? 'es' : 'en');
   const response = await fetch('sample-report.json');
   const report: Report = parseReport(await response.text());
-  const hub = new URLSearchParams(window.location.search).get('view') === 'hub';
-  ReactDOM.render(
-    <Surface background={SurfaceBackground.neutral}>
-      {hub ? (
+  const root = document.getElementById('root');
+  if (root === null) return;
+  createRoot(root).render(
+    <StrictMode>
+      {query.get('view') === 'hub' ? (
         <HubView
           pipelines={groupByPipeline(sampleRuns(report))}
           errors={[]}
           pinned={{ trivy: '0.77.0', checkov: '3.4.5', gitleaks: '8.30.1', opengrep: '2.2.0' }}
           onQueue={() =>
             new Promise((resolve) => {
-              setTimeout(() => {
-                resolve('https://dev.azure.com/example/_build/results?buildId=1');
-              }, 600);
+              setTimeout(resolve, 600, LINK);
             })
           }
           onRefresh={() => undefined}
         />
       ) : (
-        <ShiftGuardView report={report} />
+        <BuildView report={report} />
       )}
-    </Surface>,
-    document.getElementById('root'),
+    </StrictMode>,
   );
 }
 
@@ -73,7 +75,7 @@ function sampleRuns(report: Report): PipelineRun[] {
         buildNumber: `20261217.${String(day + 1)}`,
         branch: 'main',
         finishTime: new Date(Date.UTC(2026, 11, 17 + day, 9 + p)).toISOString(),
-        url: 'https://dev.azure.com/example/_build/results?buildId=1',
+        url: LINK,
         report: r,
       });
     }
