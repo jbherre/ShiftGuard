@@ -1,6 +1,0 @@
-# GitGuardian monitors this repository. demo/ holds fake, intentionally planted secrets
-# that ShiftGuard's own Gitleaks scan must detect; they are not real credentials.
-version: 2
-secret:
-  ignored-paths:
-    - 'demo/**'
