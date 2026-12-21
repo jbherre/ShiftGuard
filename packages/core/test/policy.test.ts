@@ -3,6 +3,8 @@ import {
   evaluateGate,
   filterExcluded,
   resolvePolicy,
+  parseConfig,
+  ApplicabilityMatcher,
   type ShiftGuardConfig,
 } from '../src/index.js';
 import { makeFinding } from './helpers.js';
@@ -20,7 +22,7 @@ describe('resolvePolicy', () => {
     expect(result).toMatchObject({
       ok: true,
       policy: {
-        tools: ['trivy', 'checkov'],
+        tools: ['trivy', 'checkov', 'gitleaks', 'opengrep'],
         failOnSeverity: 'high',
         sources: { tools: 'default', failOnSeverity: 'default' },
       },
@@ -132,5 +134,62 @@ describe('evaluateGate', () => {
 
   it('passes clean with no findings', () => {
     expect(evaluateGate([], 'medium').status).toBe('passed');
+  });
+});
+
+describe('tool selection', () => {
+  it('defaults to auto with every tool as a candidate', () => {
+    const result = resolvePolicy({});
+    expect(result.ok && result.policy.toolSelection).toBe('auto');
+  });
+
+  it('accepts "auto" from the task input and from shiftguard.yml', () => {
+    const fromInput = resolvePolicy({ tools: ' AUTO ' }, config);
+    expect(fromInput).toMatchObject({
+      ok: true,
+      policy: { toolSelection: 'auto', sources: { tools: 'input' } },
+    });
+    const fromFile = parseConfig('version: 1\ntools: auto\n');
+    expect(fromFile.ok).toBe(true);
+    const resolved = resolvePolicy({}, fromFile.ok ? fromFile.config : undefined);
+    expect(resolved).toMatchObject({
+      ok: true,
+      policy: {
+        toolSelection: 'auto',
+        tools: ['trivy', 'checkov', 'gitleaks', 'opengrep'],
+        sources: { tools: 'config' },
+      },
+    });
+  });
+
+  it('treats a list as explicit', () => {
+    expect(resolvePolicy({ tools: 'trivy' })).toMatchObject({
+      ok: true,
+      policy: { toolSelection: 'explicit', tools: ['trivy'] },
+    });
+  });
+});
+
+describe('ApplicabilityMatcher', () => {
+  it('reads each file head once and stops once every tool applies', async () => {
+    const matcher = new ApplicabilityMatcher(['checkov', 'gitleaks'], []);
+    let reads = 0;
+    const head = (): Promise<string> => {
+      reads += 1;
+      return Promise.resolve('kind: ConfigMap\napiVersion: v1\n');
+    };
+    expect(matcher.done).toBe(false);
+    await matcher.consider('k8s/cm.yml', head);
+    expect(reads).toBe(1);
+    expect(matcher.done).toBe(true);
+    await matcher.consider('k8s/other.yml', head);
+    expect(reads).toBe(1);
+    expect(matcher.result()).toMatchObject({ selected: ['checkov', 'gitleaks'], skipped: [] });
+  });
+
+  it('does not count unreadable files', async () => {
+    const matcher = new ApplicabilityMatcher(['checkov'], []);
+    await matcher.consider('x.yaml', () => Promise.resolve(undefined));
+    expect(matcher.result().selected).toEqual([]);
   });
 });

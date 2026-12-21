@@ -1,7 +1,8 @@
 import type { ExceptionEvaluation } from '../exceptions/evaluate.js';
+import type { Comparison } from '../policy/baseline.js';
 import type { Finding } from '../model/finding.js';
 import type { EffectivePolicy } from '../policy/effective.js';
-import type { GateStatus, Summary } from '../policy/gate.js';
+import type { GateScope, GateStatus, Summary } from '../policy/gate.js';
 import type { FailThreshold } from '../severity/severity.js';
 
 export const REPORT_SCHEMA_VERSION = 1;
@@ -11,10 +12,13 @@ export const SARIF_ATTACHMENT_TYPE = 'shiftguard-sarif';
 export interface ToolRun {
   name: string;
   version?: string;
-  status: 'succeeded' | 'failed';
+  /** skipped: auto mode found nothing for the tool to scan. */
+  status: 'succeeded' | 'failed' | 'skipped';
   durationMs: number;
   findings: number;
   error?: string;
+  /** Why the tool was skipped, or the file that made it applicable. */
+  reason?: string;
 }
 
 /**
@@ -24,9 +28,18 @@ export interface ToolRun {
 export interface ScanReport {
   schemaVersion: typeof REPORT_SCHEMA_VERSION;
   generatedAt: string;
-  gate: { status: GateStatus; threshold: FailThreshold; blocking: number };
+  gate: {
+    status: GateStatus;
+    threshold: FailThreshold;
+    blocking: number;
+    /** Missing in reports older than 1.3: means "all". */
+    scope?: GateScope;
+  };
+  /** Pull request builds with a baseline report from the target branch. */
+  comparison?: Comparison;
   policy: {
     tools: string[];
+    toolSelection: EffectivePolicy['toolSelection'];
     failOnSeverity: FailThreshold;
     exclude: string[];
     sources: EffectivePolicy['sources'];

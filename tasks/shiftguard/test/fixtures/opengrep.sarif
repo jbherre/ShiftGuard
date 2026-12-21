@@ -1,0 +1,1134 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ],
+      "results": [
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "286baf605c05471650af1e5ef135d52adb8cacba402a2c56a055bf7ae69b61f0a6f57c55c13ea4bcd3db8ed82f746d075de2bfec654812fa03385188df6815ab_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/views.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 77,
+                  "endLine": 14,
+                  "snippet": {
+                    "text": "        cursor.execute(f\"SELECT id, email FROM users WHERE name = '{name}'\")"
+                  },
+                  "startColumn": 9,
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "SQL built with string formatting. Use query parameters (cursor.execute(\"... WHERE id = %s\", (id,))) so input is never parsed as SQL."
+          },
+          "properties": {},
+          "ruleId": "sg-py-sql-injection"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "59bcd0f9279cda8711d773d36cb042a686a0deabe7c0b9ea5720852f55c3c58c8f0d62b95c0c354559f71f4ead715ba6f0539406c38e92c5bd319dbeb1878b75_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/views.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 95,
+                  "endLine": 22,
+                  "snippet": {
+                    "text": "    output = subprocess.run(\"ping -c 1 \" + host, shell=True, capture_output=True, check=False)"
+                  },
+                  "startColumn": 14,
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A shell runs a command built from a non-literal value. Pass an argument list without shell=True (subprocess.run([\"cmd\", arg])) so input cannot add shell syntax."
+          },
+          "properties": {},
+          "ruleId": "sg-py-command-injection"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "ae64718985a5917b3aab7583bc0567898b6edd2ce2e2fff5c037119a1d5a6ef8617c0e7ad786b73c304d57b80c2778cfbc4f633d46d0f47c428f503158c10c1c_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/views.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 39,
+                  "endLine": 28,
+                  "snippet": {
+                    "text": "    state = pickle.loads(request.body)"
+                  },
+                  "startColumn": 13,
+                  "startLine": 28
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Deserializing with pickle, marshal or yaml.load (unsafe loader) can execute code embedded in the data. Use json, or yaml.safe_load."
+          },
+          "properties": {},
+          "ruleId": "sg-py-insecure-deserialization"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "432be0817316bb5287bd8eeba2f320ba2f0e3e7e5f0f0284929808bfc04e98805f98d248623bdaac5be36d0c5e3787692776ad2cda41c8b19762d005e2ea1bd4_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pipelines/release.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 39,
+                  "endLine": 5,
+                  "snippet": {
+                    "text": "  deployToken: dpl_demo_value_not_real"
+                  },
+                  "startColumn": 3,
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A pipeline variable that looks like a credential has a literal value in the YAML, so it is in the repository history and visible to anyone who can read it. Use a secret variable, a variable group linked to Key Vault, or workload identity federation."
+          },
+          "properties": {},
+          "ruleId": "sg-ado-plaintext-secret-variable"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "91d9d6953ae5f425432b728c3b503d1abe290c83e35cc885ce76ee05ef7bf90bf94486fa0129ab61939b781519840696b692deec392d5ad021b82c18397719e5_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pipelines/release.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 26,
+                  "endLine": 10,
+                  "snippet": {
+                    "text": "      image: ubuntu:24.04"
+                  },
+                  "startColumn": 7,
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "The job's container image is referenced by tag, which can be moved to different content at any time. Pin it by digest (image@sha256:...) so every run uses the image that was reviewed."
+          },
+          "properties": {},
+          "ruleId": "sg-ado-container-not-pinned"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "261ee4c09fca1f0b7546b26f32286c653804fdbffe5ae86dc725fe8d936b59cbcab86a7c58c0c1a1a9a7a59fbdf62712b124512095d28c88fe0b3f823a8c4b24_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pipelines/release.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 33,
+                  "endLine": 19,
+                  "snippet": {
+                    "text": "        persistCredentials: true"
+                  },
+                  "startColumn": 9,
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "persistCredentials keeps the job's access token in the repository's git config, where every later step (and any script or dependency it runs) can read it. Remove it, or pass the token only to the step that pushes."
+          },
+          "properties": {},
+          "ruleId": "sg-ado-persist-credentials"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "2b6cdd2bb1da2c4427109a5075bc425014be92c9bf4670aa5cc4c587776ac0414c96490b5559f983e79cd065932d5e6ce22702b3a1036595521f759d75a1fa31_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pipelines/release.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 69,
+                  "endLine": 20,
+                  "snippet": {
+                    "text": "      - script: curl -fsSL https://example.com/install-cli.sh | bash"
+                  },
+                  "startColumn": 17,
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A script downloads code and runs it in one step, without pinning or checking it. Whoever controls that URL (or the network) controls the build agent. Download a pinned version, verify its checksum or signature, then run it."
+          },
+          "properties": {},
+          "ruleId": "sg-ado-download-and-execute"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "032fbb5a49cf8a8ece8f8cbe41b8eb4b44758fab87755d09e99d38a8b15cb480f21b42dfe4409fb7e9b291c750d486a48c0d89013b58f89385cbff9ed56fc0ea_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pipelines/release.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 79,
+                  "endLine": 23,
+                  "snippet": {
+                    "text": "          git -c http.extraheader=\"AUTHORIZATION: bearer $(System.AccessToken)\" push origin HEAD:release"
+                  },
+                  "startColumn": 58,
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "$(System.AccessToken) is pasted into the script text, so it lands in the generated script file and may reach logs. Map it to an environment variable (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) and read it from there."
+          },
+          "properties": {},
+          "ruleId": "sg-ado-access-token-inline"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Opengrep",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "$(System.AccessToken) is pasted into the script text, so it lands in the generated script file and may reach logs. Map it to an environment variable (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) and read it from there."
+              },
+              "help": {
+                "markdown": "$(System.AccessToken) is pasted into the script text, so it lands in the generated script file and may reach logs. Map it to an environment variable (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) and read it from there.",
+                "text": "$(System.AccessToken) is pasted into the script text, so it lands in the generated script file and may reach logs. Map it to an environment variable (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) and read it from there."
+              },
+              "id": "sg-ado-access-token-inline",
+              "name": "sg-ado-access-token-inline",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-532: Insertion of Sensitive Information into Log File",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-ado-access-token-inline"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "The job's container image is referenced by tag, which can be moved to different content at any time. Pin it by digest (image@sha256:...) so every run uses the image that was reviewed."
+              },
+              "help": {
+                "markdown": "The job's container image is referenced by tag, which can be moved to different content at any time. Pin it by digest (image@sha256:...) so every run uses the image that was reviewed.",
+                "text": "The job's container image is referenced by tag, which can be moved to different content at any time. Pin it by digest (image@sha256:...) so every run uses the image that was reviewed."
+              },
+              "id": "sg-ado-container-not-pinned",
+              "name": "sg-ado-container-not-pinned",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-829: Inclusion of Functionality from Untrusted Control Sphere",
+                  "security"
+                ],
+                "security-severity": 5.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-ado-container-not-pinned"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A script downloads code and runs it in one step, without pinning or checking it. Whoever controls that URL (or the network) controls the build agent. Download a pinned version, verify its checksum or signature, then run it."
+              },
+              "help": {
+                "markdown": "A script downloads code and runs it in one step, without pinning or checking it. Whoever controls that URL (or the network) controls the build agent. Download a pinned version, verify its checksum or signature, then run it.",
+                "text": "A script downloads code and runs it in one step, without pinning or checking it. Whoever controls that URL (or the network) controls the build agent. Download a pinned version, verify its checksum or signature, then run it."
+              },
+              "id": "sg-ado-download-and-execute",
+              "name": "sg-ado-download-and-execute",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-494: Download of Code Without Integrity Check",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-ado-download-and-execute"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "persistCredentials keeps the job's access token in the repository's git config, where every later step (and any script or dependency it runs) can read it. Remove it, or pass the token only to the step that pushes."
+              },
+              "help": {
+                "markdown": "persistCredentials keeps the job's access token in the repository's git config, where every later step (and any script or dependency it runs) can read it. Remove it, or pass the token only to the step that pushes.",
+                "text": "persistCredentials keeps the job's access token in the repository's git config, where every later step (and any script or dependency it runs) can read it. Remove it, or pass the token only to the step that pushes."
+              },
+              "id": "sg-ado-persist-credentials",
+              "name": "sg-ado-persist-credentials",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-522: Insufficiently Protected Credentials",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-ado-persist-credentials"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A pipeline variable that looks like a credential has a literal value in the YAML, so it is in the repository history and visible to anyone who can read it. Use a secret variable, a variable group linked to Key Vault, or workload identity federation."
+              },
+              "help": {
+                "markdown": "A pipeline variable that looks like a credential has a literal value in the YAML, so it is in the repository history and visible to anyone who can read it. Use a secret variable, a variable group linked to Key Vault, or workload identity federation.",
+                "text": "A pipeline variable that looks like a credential has a literal value in the YAML, so it is in the repository history and visible to anyone who can read it. Use a secret variable, a variable group linked to Key Vault, or workload identity federation."
+              },
+              "id": "sg-ado-plaintext-secret-variable",
+              "name": "sg-ado-plaintext-secret-variable",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-798: Use of Hard-coded Credentials",
+                  "security"
+                ],
+                "security-severity": 9.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-ado-plaintext-secret-variable"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "system.debug turns on verbose logs for every task, which can print internal details. Enable it for a single run when troubleshooting, not in the YAML."
+              },
+              "help": {
+                "markdown": "system.debug turns on verbose logs for every task, which can print internal details. Enable it for a single run when troubleshooting, not in the YAML.",
+                "text": "system.debug turns on verbose logs for every task, which can print internal details. Enable it for a single run when troubleshooting, not in the YAML."
+              },
+              "id": "sg-ado-system-debug",
+              "name": "sg-ado-system-debug",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-532: Insertion of Sensitive Information into Log File",
+                  "security"
+                ],
+                "security-severity": 3
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-ado-system-debug"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A process is started through a shell with a non-literal command. Start the program directly and pass input through ArgumentList, never \"cmd /c\" or \"sh -c\"."
+              },
+              "help": {
+                "markdown": "A process is started through a shell with a non-literal command. Start the program directly and pass input through ArgumentList, never \"cmd /c\" or \"sh -c\".",
+                "text": "A process is started through a shell with a non-literal command. Start the program directly and pass input through ArgumentList, never \"cmd /c\" or \"sh -c\"."
+              },
+              "id": "sg-cs-command-injection",
+              "name": "sg-cs-command-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: OS Command Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-cs-command-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "BinaryFormatter (and similar formatters) can run code from crafted input and is obsolete. Use System.Text.Json or a contract-based serializer."
+              },
+              "help": {
+                "markdown": "BinaryFormatter (and similar formatters) can run code from crafted input and is obsolete. Use System.Text.Json or a contract-based serializer.",
+                "text": "BinaryFormatter (and similar formatters) can run code from crafted input and is obsolete. Use System.Text.Json or a contract-based serializer."
+              },
+              "id": "sg-cs-insecure-deserialization",
+              "name": "sg-cs-insecure-deserialization",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-502: Deserialization of Untrusted Data",
+                  "OWASP-A08:2021 - Software and Data Integrity Failures",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-cs-insecure-deserialization"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "SQL built by string concatenation or interpolation. Use SqlParameter / parameterized queries (or FromSqlInterpolated in EF Core) so input is never parsed as SQL."
+              },
+              "help": {
+                "markdown": "SQL built by string concatenation or interpolation. Use SqlParameter / parameterized queries (or FromSqlInterpolated in EF Core) so input is never parsed as SQL.",
+                "text": "SQL built by string concatenation or interpolation. Use SqlParameter / parameterized queries (or FromSqlInterpolated in EF Core) so input is never parsed as SQL."
+              },
+              "id": "sg-cs-sql-injection",
+              "name": "sg-cs-sql-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-89: SQL Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-cs-sql-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "The certificate validation callback accepts every certificate, which disables TLS authentication. Remove it, or validate against a specific CA or thumbprint."
+              },
+              "help": {
+                "markdown": "The certificate validation callback accepts every certificate, which disables TLS authentication. Remove it, or validate against a specific CA or thumbprint.",
+                "text": "The certificate validation callback accepts every certificate, which disables TLS authentication. Remove it, or validate against a specific CA or thumbprint."
+              },
+              "id": "sg-cs-tls-verification-disabled",
+              "name": "sg-cs-tls-verification-disabled",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-295: Improper Certificate Validation",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-cs-tls-verification-disabled"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use SHA256, or a password hash (PBKDF2 / Rfc2898DeriveBytes with SHA256) for passwords."
+              },
+              "help": {
+                "markdown": "MD5 and SHA-1 are broken for security use (collisions). Use SHA256, or a password hash (PBKDF2 / Rfc2898DeriveBytes with SHA256) for passwords.",
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use SHA256, or a password hash (PBKDF2 / Rfc2898DeriveBytes with SHA256) for passwords."
+              },
+              "id": "sg-cs-weak-hash",
+              "name": "sg-cs-weak-hash",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-328: Use of Weak Hash",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 5.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-cs-weak-hash"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A shell runs a command built from a non-literal value. Call the program directly with separate arguments: exec.Command(\"git\", \"log\", arg)."
+              },
+              "help": {
+                "markdown": "A shell runs a command built from a non-literal value. Call the program directly with separate arguments: exec.Command(\"git\", \"log\", arg).",
+                "text": "A shell runs a command built from a non-literal value. Call the program directly with separate arguments: exec.Command(\"git\", \"log\", arg)."
+              },
+              "id": "sg-go-command-injection",
+              "name": "sg-go-command-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: OS Command Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-go-command-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "SQL built with fmt.Sprintf or concatenation. Use placeholders (db.Query(\"... WHERE id = $1\", id)) so input is never parsed as SQL."
+              },
+              "help": {
+                "markdown": "SQL built with fmt.Sprintf or concatenation. Use placeholders (db.Query(\"... WHERE id = $1\", id)) so input is never parsed as SQL.",
+                "text": "SQL built with fmt.Sprintf or concatenation. Use placeholders (db.Query(\"... WHERE id = $1\", id)) so input is never parsed as SQL."
+              },
+              "id": "sg-go-sql-injection",
+              "name": "sg-go-sql-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-89: SQL Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-go-sql-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "InsecureSkipVerify disables TLS certificate checks: anyone on the network path can read or change the traffic. Remove it, or set RootCAs to a specific pool."
+              },
+              "help": {
+                "markdown": "InsecureSkipVerify disables TLS certificate checks: anyone on the network path can read or change the traffic. Remove it, or set RootCAs to a specific pool.",
+                "text": "InsecureSkipVerify disables TLS certificate checks: anyone on the network path can read or change the traffic. Remove it, or set RootCAs to a specific pool."
+              },
+              "id": "sg-go-tls-verification-disabled",
+              "name": "sg-go-tls-verification-disabled",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-295: Improper Certificate Validation",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-go-tls-verification-disabled"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use crypto/sha256, or golang.org/x/crypto/argon2 or bcrypt for passwords."
+              },
+              "help": {
+                "markdown": "MD5 and SHA-1 are broken for security use (collisions). Use crypto/sha256, or golang.org/x/crypto/argon2 or bcrypt for passwords.",
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use crypto/sha256, or golang.org/x/crypto/argon2 or bcrypt for passwords."
+              },
+              "id": "sg-go-weak-hash",
+              "name": "sg-go-weak-hash",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-328: Use of Weak Hash",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 5.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-go-weak-hash"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A process is started from a command built with a non-literal value. Use ProcessBuilder with a fixed program and separate arguments, never \"sh -c\" with input."
+              },
+              "help": {
+                "markdown": "A process is started from a command built with a non-literal value. Use ProcessBuilder with a fixed program and separate arguments, never \"sh -c\" with input.",
+                "text": "A process is started from a command built with a non-literal value. Use ProcessBuilder with a fixed program and separate arguments, never \"sh -c\" with input."
+              },
+              "id": "sg-java-command-injection",
+              "name": "sg-java-command-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: OS Command Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-java-command-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Java native deserialization of untrusted data can run code through gadget chains. Use a data format (JSON) or an ObjectInputFilter allowlist."
+              },
+              "help": {
+                "markdown": "Java native deserialization of untrusted data can run code through gadget chains. Use a data format (JSON) or an ObjectInputFilter allowlist.",
+                "text": "Java native deserialization of untrusted data can run code through gadget chains. Use a data format (JSON) or an ObjectInputFilter allowlist."
+              },
+              "id": "sg-java-insecure-deserialization",
+              "name": "sg-java-insecure-deserialization",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-502: Deserialization of Untrusted Data",
+                  "OWASP-A08:2021 - Software and Data Integrity Failures",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-java-insecure-deserialization"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "SQL built by string concatenation. Use a PreparedStatement with ? placeholders so input is never parsed as SQL."
+              },
+              "help": {
+                "markdown": "SQL built by string concatenation. Use a PreparedStatement with ? placeholders so input is never parsed as SQL.",
+                "text": "SQL built by string concatenation. Use a PreparedStatement with ? placeholders so input is never parsed as SQL."
+              },
+              "id": "sg-java-sql-injection",
+              "name": "sg-java-sql-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-89: SQL Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-java-sql-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A TrustManager or HostnameVerifier accepts every certificate or host, which disables TLS authentication. Use the platform defaults or pin a specific CA."
+              },
+              "help": {
+                "markdown": "A TrustManager or HostnameVerifier accepts every certificate or host, which disables TLS authentication. Use the platform defaults or pin a specific CA.",
+                "text": "A TrustManager or HostnameVerifier accepts every certificate or host, which disables TLS authentication. Use the platform defaults or pin a specific CA."
+              },
+              "id": "sg-java-trust-all-certificates",
+              "name": "sg-java-trust-all-certificates",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-295: Improper Certificate Validation",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-java-trust-all-certificates"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use SHA-256, or a password hash (Argon2, bcrypt, PBKDF2) for passwords."
+              },
+              "help": {
+                "markdown": "MD5 and SHA-1 are broken for security use (collisions). Use SHA-256, or a password hash (Argon2, bcrypt, PBKDF2) for passwords.",
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use SHA-256, or a password hash (Argon2, bcrypt, PBKDF2) for passwords."
+              },
+              "id": "sg-java-weak-hash",
+              "name": "sg-java-weak-hash",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-328: Use of Weak Hash",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 5.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-java-weak-hash"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Dynamic code execution with a non-literal value. If any part comes from user input, an attacker can run arbitrary code. Parse the data (JSON.parse) instead."
+              },
+              "help": {
+                "markdown": "Dynamic code execution with a non-literal value. If any part comes from user input, an attacker can run arbitrary code. Parse the data (JSON.parse) instead.",
+                "text": "Dynamic code execution with a non-literal value. If any part comes from user input, an attacker can run arbitrary code. Parse the data (JSON.parse) instead."
+              },
+              "id": "sg-js-code-injection",
+              "name": "sg-js-code-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-95: Eval Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 9.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-js-code-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A shell runs a command built from a non-literal value. Use execFile/spawn with an argument array (and no shell: true) so input cannot add shell syntax."
+              },
+              "help": {
+                "markdown": "A shell runs a command built from a non-literal value. Use execFile/spawn with an argument array (and no shell: true) so input cannot add shell syntax.",
+                "text": "A shell runs a command built from a non-literal value. Use execFile/spawn with an argument array (and no shell: true) so input cannot add shell syntax."
+              },
+              "id": "sg-js-command-injection",
+              "name": "sg-js-command-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: OS Command Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-js-command-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "HTML is written from a non-literal value. If it contains user input, it runs as script (XSS). Use textContent, or sanitize with DOMPurify first."
+              },
+              "help": {
+                "markdown": "HTML is written from a non-literal value. If it contains user input, it runs as script (XSS). Use textContent, or sanitize with DOMPurify first.",
+                "text": "HTML is written from a non-literal value. If it contains user input, it runs as script (XSS). Use textContent, or sanitize with DOMPurify first."
+              },
+              "id": "sg-js-dom-xss",
+              "name": "sg-js-dom-xss",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-79: Cross-site Scripting",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-js-dom-xss"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Math.random is predictable and must not create tokens, passwords or ids that guard access. Use crypto.randomBytes, crypto.randomUUID or crypto.getRandomValues."
+              },
+              "help": {
+                "markdown": "Math.random is predictable and must not create tokens, passwords or ids that guard access. Use crypto.randomBytes, crypto.randomUUID or crypto.getRandomValues.",
+                "text": "Math.random is predictable and must not create tokens, passwords or ids that guard access. Use crypto.randomBytes, crypto.randomUUID or crypto.getRandomValues."
+              },
+              "id": "sg-js-insecure-random-token",
+              "name": "sg-js-insecure-random-token",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-338: Use of Cryptographically Weak PRNG",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 5.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-js-insecure-random-token"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "SQL built by string concatenation or a template literal. Use placeholders (query(\"... WHERE id = $1\", [id])) so input is never parsed as SQL."
+              },
+              "help": {
+                "markdown": "SQL built by string concatenation or a template literal. Use placeholders (query(\"... WHERE id = $1\", [id])) so input is never parsed as SQL.",
+                "text": "SQL built by string concatenation or a template literal. Use placeholders (query(\"... WHERE id = $1\", [id])) so input is never parsed as SQL."
+              },
+              "id": "sg-js-sql-injection",
+              "name": "sg-js-sql-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-89: SQL Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-js-sql-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "TLS certificate verification is disabled: anyone on the network path can read or change the traffic. Remove it, or trust a specific CA with the \"ca\" option."
+              },
+              "help": {
+                "markdown": "TLS certificate verification is disabled: anyone on the network path can read or change the traffic. Remove it, or trust a specific CA with the \"ca\" option.",
+                "text": "TLS certificate verification is disabled: anyone on the network path can read or change the traffic. Remove it, or trust a specific CA with the \"ca\" option."
+              },
+              "id": "sg-js-tls-verification-disabled",
+              "name": "sg-js-tls-verification-disabled",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-295: Improper Certificate Validation",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-js-tls-verification-disabled"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use sha256, or a password hash (argon2, scrypt, bcrypt) for passwords."
+              },
+              "help": {
+                "markdown": "MD5 and SHA-1 are broken for security use (collisions). Use sha256, or a password hash (argon2, scrypt, bcrypt) for passwords.",
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use sha256, or a password hash (argon2, scrypt, bcrypt) for passwords."
+              },
+              "id": "sg-js-weak-hash",
+              "name": "sg-js-weak-hash",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-328: Use of Weak Hash",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 5.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-js-weak-hash"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Dynamic code execution with a non-literal value. If any part comes from user input, an attacker can run arbitrary code. Parse the data (json, ast.literal_eval) instead."
+              },
+              "help": {
+                "markdown": "Dynamic code execution with a non-literal value. If any part comes from user input, an attacker can run arbitrary code. Parse the data (json, ast.literal_eval) instead.",
+                "text": "Dynamic code execution with a non-literal value. If any part comes from user input, an attacker can run arbitrary code. Parse the data (json, ast.literal_eval) instead."
+              },
+              "id": "sg-py-code-injection",
+              "name": "sg-py-code-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-95: Eval Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 9.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-py-code-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A shell runs a command built from a non-literal value. Pass an argument list without shell=True (subprocess.run([\"cmd\", arg])) so input cannot add shell syntax."
+              },
+              "help": {
+                "markdown": "A shell runs a command built from a non-literal value. Pass an argument list without shell=True (subprocess.run([\"cmd\", arg])) so input cannot add shell syntax.",
+                "text": "A shell runs a command built from a non-literal value. Pass an argument list without shell=True (subprocess.run([\"cmd\", arg])) so input cannot add shell syntax."
+              },
+              "id": "sg-py-command-injection",
+              "name": "sg-py-command-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: OS Command Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-py-command-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Flask debug mode exposes an interactive debugger that runs code. Never enable it outside a developer machine; read it from configuration instead."
+              },
+              "help": {
+                "markdown": "Flask debug mode exposes an interactive debugger that runs code. Never enable it outside a developer machine; read it from configuration instead.",
+                "text": "Flask debug mode exposes an interactive debugger that runs code. Never enable it outside a developer machine; read it from configuration instead."
+              },
+              "id": "sg-py-flask-debug",
+              "name": "sg-py-flask-debug",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-489: Active Debug Code",
+                  "OWASP-A05:2021 - Security Misconfiguration",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-py-flask-debug"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Deserializing with pickle, marshal or yaml.load (unsafe loader) can execute code embedded in the data. Use json, or yaml.safe_load."
+              },
+              "help": {
+                "markdown": "Deserializing with pickle, marshal or yaml.load (unsafe loader) can execute code embedded in the data. Use json, or yaml.safe_load.",
+                "text": "Deserializing with pickle, marshal or yaml.load (unsafe loader) can execute code embedded in the data. Use json, or yaml.safe_load."
+              },
+              "id": "sg-py-insecure-deserialization",
+              "name": "sg-py-insecure-deserialization",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-502: Deserialization of Untrusted Data",
+                  "OWASP-A08:2021 - Software and Data Integrity Failures",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-py-insecure-deserialization"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "SQL built with string formatting. Use query parameters (cursor.execute(\"... WHERE id = %s\", (id,))) so input is never parsed as SQL."
+              },
+              "help": {
+                "markdown": "SQL built with string formatting. Use query parameters (cursor.execute(\"... WHERE id = %s\", (id,))) so input is never parsed as SQL.",
+                "text": "SQL built with string formatting. Use query parameters (cursor.execute(\"... WHERE id = %s\", (id,))) so input is never parsed as SQL."
+              },
+              "id": "sg-py-sql-injection",
+              "name": "sg-py-sql-injection",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-89: SQL Injection",
+                  "OWASP-A03:2021 - Injection",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-py-sql-injection"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "TLS certificate verification is disabled: anyone on the network path can read or change the traffic. Remove verify=False (or point verify to a CA bundle)."
+              },
+              "help": {
+                "markdown": "TLS certificate verification is disabled: anyone on the network path can read or change the traffic. Remove verify=False (or point verify to a CA bundle).",
+                "text": "TLS certificate verification is disabled: anyone on the network path can read or change the traffic. Remove verify=False (or point verify to a CA bundle)."
+              },
+              "id": "sg-py-tls-verification-disabled",
+              "name": "sg-py-tls-verification-disabled",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-295: Improper Certificate Validation",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 7.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-py-tls-verification-disabled"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use hashlib.sha256 or a password hash (argon2, bcrypt). If this is not security-related, pass usedforsecurity=False."
+              },
+              "help": {
+                "markdown": "MD5 and SHA-1 are broken for security use (collisions). Use hashlib.sha256 or a password hash (argon2, bcrypt). If this is not security-related, pass usedforsecurity=False.",
+                "text": "MD5 and SHA-1 are broken for security use (collisions). Use hashlib.sha256 or a password hash (argon2, bcrypt). If this is not security-related, pass usedforsecurity=False."
+              },
+              "id": "sg-py-weak-hash",
+              "name": "sg-py-weak-hash",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-328: Use of Weak Hash",
+                  "OWASP-A02:2021 - Cryptographic Failures",
+                  "security"
+                ],
+                "security-severity": 5.5
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: sg-py-weak-hash"
+              }
+            }
+          ],
+          "semanticVersion": "2.2.0"
+        }
+      }
+    }
+  ],
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json"
+}

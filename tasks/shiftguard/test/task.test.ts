@@ -9,6 +9,7 @@ import { neutralizeLoggingCommands, SanitizingStream, scannerEnv } from '../src/
 import { FileTooLargeError, readTextFile } from '../src/io/read-text.js';
 import { renderConsoleSummary } from '../src/report/console.js';
 import { escapeMarkdown, renderSummary } from '../src/report/markdown.js';
+import type { DetectResult } from '../src/detect/inventory.js';
 import { ConfigurationError, runShiftGuard, type RunDeps } from '../src/run.js';
 import { ChecksumMismatchError, installTool, type InstallerDeps } from '../src/tools/installer.js';
 import {
@@ -23,6 +24,12 @@ import { buildCommand } from '../src/tools/scanners.js';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const NOW = new Date('2026-12-21T12:00:00Z');
+
+/** Maps the SARIF path a scanner writes to its recorded fixture. */
+function fixtureFor(sarifPath: string): string {
+  if (sarifPath.endsWith('results_sarif.sarif')) return 'checkov.sarif';
+  return sarifPath.slice(sarifPath.lastIndexOf('/') + 1);
+}
 
 describe('logging command sanitization', () => {
   it('neutralizes ##vso and ##[ commands from scanner output', () => {
@@ -103,7 +110,12 @@ describe('tools lock', () => {
 });
 
 describe('scanner commands', () => {
-  const paths = { sourceDir: '/repo', workDir: '/tmp/w', cacheDir: '/cache' };
+  const paths = {
+    sourceDir: '/repo',
+    workDir: '/tmp/w',
+    cacheDir: '/cache',
+    assetsDir: '/task/rules',
+  };
 
   it.each(['trivy', 'checkov'] as ToolName[])(
     '%s runs offline-friendly, on ".", without telemetry',
@@ -116,6 +128,29 @@ describe('scanner commands', () => {
       );
     },
   );
+
+  it('opengrep uses the pinned pack, ignores in-code suppressions and adds repo rules locally', () => {
+    const cmd = buildCommand('opengrep', paths, { opengrepRules: ['p/python', 'ci/rules'] });
+    expect(cmd.sarifPath).toBe('/tmp/w/opengrep.sarif');
+    const args = cmd.args.join(' ');
+    expect(args).toContain('--config /task/rules/opengrep');
+    expect(args).toContain('--config ./p/python --config ./ci/rules');
+    expect(args).toContain('--disable-nosem');
+    expect(args).toContain('--x-ignore-semgrepignore-files');
+    expect(args).toContain('--no-rewrite-rule-ids');
+    expect(cmd.args.at(-1)).toBe('.');
+  });
+
+  it('gitleaks ignores repository-controlled config and allowlists, and redacts', () => {
+    const cmd = buildCommand('gitleaks', paths);
+    expect(cmd.sarifPath).toBe('/tmp/w/gitleaks.sarif');
+    const args = cmd.args.join(' ');
+    expect(args).toContain('--config /task/rules/gitleaks.toml');
+    expect(args).toContain('--gitleaks-ignore-path /tmp/w');
+    expect(args).toContain('--ignore-gitleaks-allow');
+    expect(args).toContain('--redact=100');
+    expect(cmd.args.slice(0, 2)).toEqual(['dir', '.']);
+  });
 });
 
 describe('installTool', () => {
@@ -142,6 +177,8 @@ describe('installTool', () => {
           },
         },
         checkov: { version: '1.0.0', platforms: {} },
+        gitleaks: { version: '1.0.0', platforms: {} },
+        opengrep: { version: '1.0.0', platforms: {} },
       },
     };
   }
@@ -216,11 +253,17 @@ describe('installTool', () => {
 
 describe('runShiftGuard', () => {
   function makeDeps(
-    options: { config?: string; exitCode?: number; missingSarif?: ToolName } = {},
+    options: {
+      config?: string;
+      exitCode?: number;
+      missingSarif?: ToolName;
+      detect?: DetectResult;
+      exec?: RunDeps['exec'];
+    } = {},
   ): RunDeps {
     const files: Record<string, string | undefined> = {};
     return {
-      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache' },
+      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache', assetsDir: '/task/rules' },
       readText: async (path) => {
         if (path === '/repo/shiftguard.yml' || path === '/repo/policies/sg.yml')
           return options.config;
@@ -228,6 +271,10 @@ describe('runShiftGuard', () => {
           return readFile(join(FIXTURES, 'trivy.sarif'), 'utf8');
         if (path === '/work/checkov/results_sarif.sarif' && options.missingSarif !== 'checkov')
           return readFile(join(FIXTURES, 'checkov.sarif'), 'utf8');
+        if (path === '/work/gitleaks.sarif' && options.missingSarif !== 'gitleaks')
+          return readFile(join(FIXTURES, 'gitleaks.sarif'), 'utf8');
+        if (path === '/work/opengrep.sarif' && options.missingSarif !== 'opengrep')
+          return readFile(join(FIXTURES, 'opengrep.sarif'), 'utf8');
         return files[path];
       },
       install: (tool) =>
@@ -236,7 +283,18 @@ describe('runShiftGuard', () => {
           version: tool === 'trivy' ? '0.77.0' : '3.4.5',
           path: `/bin/${tool}`,
         }),
-      exec: () => Promise.resolve(options.exitCode ?? 0),
+      exec: options.exec ?? (() => Promise.resolve(options.exitCode ?? 0)),
+      resolveInRepo: (path) => Promise.resolve(path),
+      detectTools: vi.fn((candidates: readonly ToolName[]) =>
+        Promise.resolve(
+          options.detect ?? {
+            selected: [...candidates],
+            skipped: [],
+            evidence: {},
+            complete: true,
+          },
+        ),
+      ),
       now: () => NOW,
       log: vi.fn(),
       warn: vi.fn(),
@@ -256,17 +314,92 @@ describe('runShiftGuard', () => {
       configFile: null,
       sources: { failOnSeverity: 'default' },
     });
-    expect(report.summary.total).toBe(40);
+    expect(report.summary.total).toBe(49);
     expect(report.tools.map((t) => [t.name, t.status, t.findings])).toEqual([
       ['trivy', 'succeeded', 18],
       ['checkov', 'succeeded', 22],
+      ['gitleaks', 'succeeded', 1],
+      ['opengrep', 'succeeded', 8],
     ]);
+    expect((sarif as { runs: unknown[] }).runs).toHaveLength(4);
+  });
+
+  it('auto mode runs only the tools with something to scan', async () => {
+    const deps = makeDeps({
+      detect: {
+        selected: ['trivy', 'gitleaks'],
+        skipped: [{ tool: 'checkov', reason: 'no files for infrastructure as code' }],
+        evidence: { trivy: 'app/package-lock.json', gitleaks: 'always' },
+        complete: true,
+      },
+    });
+    const { report, sarif } = await runShiftGuard(
+      { tools: 'auto', failOnSeverity: '', configFile: '' },
+      deps,
+    );
+    expect(report.policy).toMatchObject({ toolSelection: 'auto', sources: { tools: 'input' } });
+    expect(report.tools.map((t) => [t.name, t.status])).toEqual([
+      ['checkov', 'skipped'],
+      ['trivy', 'succeeded'],
+      ['gitleaks', 'succeeded'],
+    ]);
+    expect(report.tools[0]?.reason).toMatch(/infrastructure/);
     expect((sarif as { runs: unknown[] }).runs).toHaveLength(2);
+    expect(deps.log).toHaveBeenCalledWith('auto: trivy runs (app/package-lock.json)');
+  });
+
+  it('auto mode reports why it ran everything', async () => {
+    const deps = makeDeps({
+      detect: {
+        selected: ['trivy', 'checkov', 'gitleaks', 'opengrep'],
+        skipped: [],
+        evidence: {},
+        complete: false,
+        warning: 'Repository has more than 10 entries; running every tool',
+      },
+    });
+    const { report } = await runShiftGuard({ tools: '', failOnSeverity: '', configFile: '' }, deps);
+    expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/running every tool/));
+    expect(report.warnings).toContain('Repository has more than 10 entries; running every tool');
+  });
+
+  it('refuses repository rules that leave the repository', async () => {
+    const deps = makeDeps({ config: 'version: 1\nopengrep:\n  rules: [linked/rules]\n' });
+    deps.resolveInRepo = () => Promise.resolve(undefined);
+    await expect(
+      runShiftGuard({ tools: '', failOnSeverity: '', configFile: '' }, deps),
+    ).rejects.toThrow(/does not exist or points outside the repository/);
+  });
+
+  it('an explicit tool list skips detection', async () => {
+    const deps = makeDeps();
+    await runShiftGuard({ tools: 'gitleaks', failOnSeverity: '', configFile: '' }, deps);
+    expect(deps.detectTools).not.toHaveBeenCalled();
+  });
+
+  it('passes each scanner its time budget and fails closed when it runs out', async () => {
+    const budgets: number[] = [];
+    const deps = makeDeps({
+      exec: (_b, _a, _c, timeoutMs) => {
+        budgets.push(timeoutMs);
+        return budgets.length === 1
+          ? Promise.reject(new Error('stopped after 20 minute(s) (time budget exceeded)'))
+          : Promise.resolve(0);
+      },
+    });
+    const { report, errors } = await runShiftGuard(
+      { tools: '', failOnSeverity: '', configFile: '' },
+      deps,
+    );
+    expect(budgets).toEqual([20 * 60_000, 20 * 60_000, 10 * 60_000, 20 * 60_000]);
+    expect(errors).toEqual(['trivy: stopped after 20 minute(s) (time budget exceeded)']);
+    expect(report.gate.status).toBe('failed');
   });
 
   it('applies shiftguard.yml: excludes, overrides and exceptions', async () => {
     const config = `
 version: 1
+tools: [trivy, checkov, gitleaks]
 failOnSeverity: critical
 exclude: ["demo/app/**"]
 severityOverrides:
@@ -347,16 +480,16 @@ exceptions:
 describe('summaries', () => {
   async function demoReport(): Promise<ScanReport> {
     const deps: RunDeps = {
-      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache' },
+      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache', assetsDir: '/task/rules' },
       readText: (path) =>
         path.endsWith('.sarif')
-          ? readFile(
-              join(FIXTURES, path.includes('trivy') ? 'trivy.sarif' : 'checkov.sarif'),
-              'utf8',
-            )
+          ? readFile(join(FIXTURES, fixtureFor(path)), 'utf8')
           : Promise.resolve(undefined),
       install: (tool) => Promise.resolve({ name: tool, version: '1', path: '/bin/x' }),
       exec: () => Promise.resolve(0),
+      resolveInRepo: (path) => Promise.resolve(path),
+      detectTools: (candidates) =>
+        Promise.resolve({ selected: [...candidates], skipped: [], evidence: {}, complete: true }),
       now: () => NOW,
       log: () => undefined,
       warn: () => undefined,
@@ -395,6 +528,7 @@ describe('summary variants', () => {
       gate: { status: 'passed', threshold: 'high', blocking: 0 },
       policy: {
         tools: ['trivy'],
+        toolSelection: 'explicit',
         failOnSeverity: 'high',
         exclude: [],
         sources: { tools: 'default', failOnSeverity: 'default' },

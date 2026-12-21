@@ -8,6 +8,7 @@ import { SeverityBadge } from './SeverityBadge.js';
 export function FindingDetail(props: {
   finding: ReportFinding;
   threshold: string;
+  scope?: string;
   onDismiss: () => void;
 }): React.ReactElement {
   const f = props.finding;
@@ -15,7 +16,7 @@ export function FindingDetail(props: {
   const ticket = safeHttpsUrl(f.suppression?.ticket);
   const snippet = exceptionSnippet(f, new Date());
   const [copied, setCopied] = React.useState(false);
-  const status = findingStatus(f, props.threshold);
+  const status = findingStatus(f, props.threshold, props.scope);
 
   const copy = (): void => {
     navigator.clipboard.writeText(snippet).then(

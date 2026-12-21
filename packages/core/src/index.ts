@@ -1,6 +1,7 @@
 export * from './severity/severity.js';
 export * from './severity/builtin-map.js';
 export * from './model/finding.js';
+export * from './model/tools.js';
 export * from './sarif/schema.js';
 export * from './sarif/paths.js';
 export * from './sarif/normalize.js';
@@ -10,6 +11,7 @@ export * from './config/parse.js';
 export * from './policy/effective.js';
 export * from './policy/exclude.js';
 export * from './policy/gate.js';
+export * from './policy/baseline.js';
 export * from './exceptions/rules.js';
 export * from './exceptions/evaluate.js';
 export * from './report/report.js';

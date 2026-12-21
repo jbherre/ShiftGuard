@@ -2,17 +2,28 @@ import type { ShiftGuardConfig, ExceptionEntry } from '../config/schema.js';
 import { TOOLS, type ToolName } from '../model/finding.js';
 import { isFailThreshold, type FailThreshold, type Severity } from '../severity/severity.js';
 
-export const DEFAULT_TOOLS: readonly ToolName[] = ['trivy', 'checkov'];
+/** Candidates in auto mode: every supported scanner, in catalog order. */
+export const DEFAULT_TOOLS: readonly ToolName[] = TOOLS;
+
+/**
+ * auto: the task runs only the candidates that have files to look at (the default).
+ * explicit: every listed tool runs, even with nothing to scan (fail-closed by choice).
+ */
+export type ToolSelectionMode = 'auto' | 'explicit';
 export const DEFAULT_FAIL_ON: FailThreshold = 'high';
 
 export type SettingSource = 'input' | 'config' | 'default';
 
 export interface EffectivePolicy {
+  /** Explicit mode: the tools to run. Auto mode: the candidates. */
   tools: ToolName[];
+  toolSelection: ToolSelectionMode;
   failOnSeverity: FailThreshold;
   exclude: string[];
   severityOverrides: Record<string, Severity>;
   exceptions: ExceptionEntry[];
+  /** Repository rule files or folders for Opengrep (in addition to the built-in pack). */
+  opengrepRules: string[];
   sources: { tools: SettingSource; failOnSeverity: SettingSource };
 }
 
@@ -33,19 +44,26 @@ export function resolvePolicy(inputs: PolicyInputs, config?: ShiftGuardConfig): 
   const errors: string[] = [];
 
   let tools: ToolName[] = [...DEFAULT_TOOLS];
+  let toolSelection: ToolSelectionMode = 'auto';
   let toolsSource: SettingSource = 'default';
   const rawTools = inputs.tools?.trim() ?? '';
-  if (rawTools !== '') {
+  if (rawTools.toLowerCase() === 'auto') {
+    toolsSource = 'input';
+  } else if (rawTools !== '') {
     const parsed = parseToolList(rawTools);
     if (parsed.unknown.length > 0) {
       errors.push(
-        `Unknown tool(s) in input "tools": ${parsed.unknown.join(', ')}. Supported: ${TOOLS.join(', ')}`,
+        `Unknown tool(s) in input "tools": ${parsed.unknown.join(', ')}. Supported: auto, ${TOOLS.join(', ')}`,
       );
     }
     tools = parsed.tools;
+    toolSelection = 'explicit';
     toolsSource = 'input';
+  } else if (config?.tools === 'auto') {
+    toolsSource = 'config';
   } else if (config?.tools !== undefined) {
     tools = [...new Set(config.tools)];
+    toolSelection = 'explicit';
     toolsSource = 'config';
   }
   if (tools.length === 0 && errors.length === 0) {
@@ -76,10 +94,12 @@ export function resolvePolicy(inputs: PolicyInputs, config?: ShiftGuardConfig): 
     ok: true,
     policy: {
       tools,
+      toolSelection,
       failOnSeverity,
       exclude: config?.exclude ?? [],
       severityOverrides: config?.severityOverrides ?? {},
       exceptions: config?.exceptions ?? [],
+      opengrepRules: config?.opengrep?.rules ?? [],
       sources: { tools: toolsSource, failOnSeverity: failSource },
     },
   };

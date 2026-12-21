@@ -1,4 +1,10 @@
-import { SEVERITIES, compareSeverity, type Finding, type ScanReport } from '@shiftguard/core';
+import {
+  SEVERITIES,
+  compareSeverity,
+  meetsThreshold,
+  type Finding,
+  type ScanReport,
+} from '@shiftguard/core';
 
 const ICON: Record<string, string> = {
   critical: '🟥',
@@ -35,9 +41,14 @@ export function renderSummary(report: ScanReport, topN = 10): string {
     '',
   );
 
+  // What blocks comes first (with gateOn: new, the findings this pull request introduced).
+  const blocks = (f: Finding): number =>
+    meetsThreshold(f.severity, gate.threshold) && (gate.scope !== 'new' || f.introduced !== false)
+      ? 0
+      : 1;
   const blocking = report.findings
     .filter((f) => f.suppression === undefined)
-    .sort((a, b) => compareSeverity(a.severity, b.severity))
+    .sort((a, b) => blocks(a) - blocks(b) || compareSeverity(a.severity, b.severity))
     .slice(0, topN);
   if (blocking.length > 0) {
     lines.push(
@@ -48,7 +59,7 @@ export function renderSummary(report: ScanReport, topN = 10): string {
     );
     for (const f of blocking) {
       lines.push(
-        `| ${ICON[f.severity] ?? ''} ${f.severity} | ${ruleCell(f)} | ${locationCell(f)} | ${f.tool} |`,
+        `| ${ICON[f.severity] ?? ''} ${f.severity}${f.introduced === true ? ' 🆕' : ''} | ${ruleCell(f)} | ${locationCell(f)} | ${f.tool} |`,
       );
     }
     lines.push('');
@@ -63,7 +74,7 @@ export function renderSummary(report: ScanReport, topN = 10): string {
   lines.push(
     `Exceptions: ${String(active)} active, ${String(problems)} expired or rejected · Excluded by policy: ${String(summary.excluded)}`,
     '',
-    `Tools: ${report.tools.map((t) => `${t.name} ${t.version ?? ''} (${t.status})`).join(' · ')} · Policy source: ${policy.configFile ?? 'task inputs / defaults'}`,
+    `Tools: ${report.tools.map((t) => (t.status === 'skipped' ? `${t.name} (skipped)` : `${t.name} ${t.version ?? ''} (${t.status})`)).join(' · ')} · Policy source: ${policy.configFile ?? 'task inputs / defaults'}`,
     '',
     'Open the **ShiftGuard** tab of this run for the full, filterable list.',
   );

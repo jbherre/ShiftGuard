@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { copyFile, mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import * as tl from 'azure-pipelines-task-lib/task.js';
 import * as toolLib from 'azure-pipelines-tool-lib/tool.js';
 import {
@@ -10,9 +10,14 @@ import {
   type ScanReport,
 } from '@shiftguard/core';
 import { SanitizingStream, scannerEnv } from './exec/sanitize.js';
+import { detectApplicableTools } from './detect/inventory.js';
 import { readTextFile } from './io/read-text.js';
 import { renderConsoleSummary } from './report/console.js';
 import { renderSummary } from './report/markdown.js';
+import { AdoPullRequestApi } from './pr/ado-client.js';
+import { baselineSource, loadBaseline } from './pr/baseline.js';
+import { pullRequestContext, type PullRequestMode } from './pr/context.js';
+import { decoratePullRequest } from './pr/decorate.js';
 import { ConfigurationError, runShiftGuard, type RunDeps } from './run.js';
 import { installTool, type InstallerDeps } from './tools/installer.js';
 
@@ -33,8 +38,14 @@ async function main(): Promise<void> {
     },
     download: (url) => toolLib.downloadTool(url),
     cacheFile: (file, fileName, tool, version) => toolLib.cacheFile(file, fileName, tool, version),
-    extract: (archive, kind) =>
-      kind === 'zip' ? toolLib.extractZip(archive) : toolLib.extractTar(archive),
+    extract: async (archive, kind) => {
+      if (kind === 'zip') return toolLib.extractZip(archive);
+      if (kind === 'tar.gz') return toolLib.extractTar(archive);
+      // A bare executable: copy the verified file to a private folder to run it from there.
+      const dir = await mkdtemp(join(workDir, 'bin-'));
+      await copyFile(archive, join(dir, basename(archive)));
+      return dir;
+    },
     log: (m) => {
       console.log(m);
     },
@@ -44,20 +55,31 @@ async function main(): Promise<void> {
   };
 
   const deps: RunDeps = {
-    paths: { sourceDir, workDir, cacheDir: join(toolsDir, 'shiftguard-cache') },
+    paths: {
+      sourceDir,
+      workDir,
+      cacheDir: join(toolsDir, 'shiftguard-cache'),
+      // The bundle runs as dist/index.js; pinned rules are copied to dist/rules.
+      assetsDir: join(dirname(process.argv[1] ?? '.'), 'rules'),
+    },
     readText: readTextFile,
     install: (tool) => installTool(tool, installerDeps),
-    exec: async (binary, args, cwd) => {
+    exec: async (binary, args, cwd, timeoutMs) => {
       const out = new SanitizingStream((line) => {
         console.log(line);
       });
       const err = new SanitizingStream((line) => {
         console.log(line);
       });
-      return tl
-        .tool(binary)
-        .arg(args)
-        .execAsync({
+      const runner = tl.tool(binary).arg(args);
+      // An object, not a let: the timer callback mutates it while execAsync awaits.
+      const budget = { exceeded: false };
+      const timer = setTimeout(() => {
+        budget.exceeded = true;
+        runner.killChildProcess('SIGKILL');
+      }, timeoutMs);
+      try {
+        const code = await runner.execAsync({
           cwd,
           env: scannerEnv(process.env),
           ignoreReturnCode: true,
@@ -66,6 +88,35 @@ async function main(): Promise<void> {
           outStream: out,
           errStream: err,
         });
+        if (budget.exceeded) throw new ScannerTimeoutError(timeoutMs);
+        return code;
+      } catch (error) {
+        throw budget.exceeded ? new ScannerTimeoutError(timeoutMs) : error;
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    resolveInRepo: async (path) => {
+      try {
+        const root = await realpath(sourceDir);
+        const target = await realpath(join(sourceDir, path));
+        const rel = relative(root, target);
+        return rel === '' || rel.startsWith('..') || isAbsolute(rel) ? undefined : rel;
+      } catch {
+        return undefined;
+      }
+    },
+    detectTools: (candidates, exclude) => detectApplicableTools(sourceDir, candidates, exclude),
+    loadBaseline: async () => {
+      const target = baselineSource((name) => tl.getVariable(name));
+      if (target.kind === 'skip') return undefined;
+      const auth = jobToken();
+      if (!auth) return undefined;
+      const baseline = await loadBaseline(target.source, auth);
+      if (baseline === undefined) {
+        console.log(`No ShiftGuard report found on ${target.source.targetBranch} to compare with`);
+      }
+      return baseline;
     },
     now: () => new Date(),
     log: (m) => {
@@ -89,6 +140,7 @@ async function main(): Promise<void> {
       tools: tl.getInput('tools') ?? '',
       failOnSeverity: tl.getInput('failOnSeverity') ?? '',
       configFile: tl.getInput('configFile') ?? '',
+      gateOn: tl.getInput('gateOn') ?? '',
     },
     deps,
   );
@@ -96,6 +148,7 @@ async function main(): Promise<void> {
   await publish(outcome.report, outcome.sarif, workDir);
   reportIssues(outcome.report);
   console.log(renderConsoleSummary(outcome.report));
+  await decorate(outcome.report, outcome.errors);
 
   tl.setVariable('ShiftGuardGateStatus', outcome.report.gate.status, false, true);
   tl.setVariable('ShiftGuardBlocking', String(outcome.report.gate.blocking), false, true);
@@ -144,6 +197,30 @@ async function publish(report: ScanReport, sarif: object, workDir: string): Prom
   }
 }
 
+const PR_MODES: readonly PullRequestMode[] = ['comment-and-status', 'status', 'off'];
+
+/** Pull request comment and status. Best effort: a failure here never changes the gate. */
+async function decorate(report: ScanReport, errors: string[]): Promise<void> {
+  const input = tl.getInput('pullRequest') ?? '';
+  const mode = PR_MODES.find((m) => m === input) ?? 'comment-and-status';
+  const target = pullRequestContext(mode, (name) => tl.getVariable(name));
+  if (target.kind === 'skip') {
+    console.log(`Pull request decoration skipped: ${target.reason}`);
+    return;
+  }
+  const auth = jobToken();
+  if (!auth) {
+    tl.warning('Pull request decoration skipped: the job access token is not available');
+    return;
+  }
+  const api = new AdoPullRequestApi(target.context, auth);
+  const problems = await decoratePullRequest(api, target.mode, target.context, report, errors);
+  for (const p of problems) tl.warning(`Pull request decoration: ${p}`);
+  if (problems.length === 0) {
+    console.log(`Pull request ${String(target.context.pullRequestId)} decorated (${mode})`);
+  }
+}
+
 /** Top blocking findings as pipeline issues, with file and line for quick navigation. */
 function reportIssues(report: ScanReport): void {
   for (const warning of report.warnings.slice(0, MAX_ISSUES)) {
@@ -159,6 +236,14 @@ function reportIssues(report: ScanReport): void {
     const message = `[${f.severity.toUpperCase()}] ${f.ruleId}: ${f.title}`;
     tl.logIssue(type, message, f.file, f.startLine);
   });
+}
+
+/** The job's own short-lived token (System.AccessToken); never a PAT. */
+function jobToken(): string | undefined {
+  const token = tl.getEndpointAuthorizationParameter('SystemVssConnection', 'AccessToken', true);
+  if (token === undefined || token === '') return undefined;
+  tl.setSecret(token);
+  return token;
 }
 
 function requiredVariable(name: string): string {
@@ -178,3 +263,12 @@ main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   tl.setResult(tl.TaskResult.Failed, `ShiftGuard failed: ${message}`);
 });
+
+class ScannerTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(
+      `stopped after ${String(Math.round(timeoutMs / 60_000))} minute(s) (time budget exceeded)`,
+    );
+    this.name = 'ScannerTimeoutError';
+  }
+}

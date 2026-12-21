@@ -1,0 +1,125 @@
+rules:
+  - id: sg-py-code-injection
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Dynamic code execution with a non-literal value. If any part comes from user input,
+      an attacker can run arbitrary code. Parse the data (json, ast.literal_eval) instead.
+    metadata:
+      security-severity: 9.5
+      cwe: ['CWE-95: Eval Injection']
+      owasp: ['A03:2021 - Injection']
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+
+  - id: sg-py-command-injection
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A shell runs a command built from a non-literal value. Pass an argument list without
+      shell=True (subprocess.run(["cmd", arg])) so input cannot add shell syntax.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-78: OS Command Injection']
+      owasp: ['A03:2021 - Injection']
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: subprocess.$F($CMD, ..., shell=True, ...)
+              - pattern: subprocess.$F(args=$CMD, ..., shell=True, ...)
+          - pattern-not: subprocess.$F("...", ..., shell=True, ...)
+      - patterns:
+          - pattern-either:
+              - pattern: os.system($CMD)
+              - pattern: os.popen($CMD, ...)
+          - pattern-not: os.system("...")
+          - pattern-not: os.popen("...", ...)
+
+  - id: sg-py-sql-injection
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL built with string formatting. Use query parameters
+      (cursor.execute("... WHERE id = %s", (id,))) so input is never parsed as SQL.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-89: SQL Injection']
+      owasp: ['A03:2021 - Injection']
+    pattern-either:
+      - pattern: $CUR.execute(f"...", ...)
+      - pattern: $CUR.execute("..." % $X, ...)
+      - pattern: $CUR.execute("...".format(...), ...)
+      - pattern: $CUR.execute("..." + $X, ...)
+      - pattern: $CUR.executemany(f"...", ...)
+
+  - id: sg-py-insecure-deserialization
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Deserializing with pickle, marshal or yaml.load (unsafe loader) can execute code
+      embedded in the data. Use json, or yaml.safe_load.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-502: Deserialization of Untrusted Data']
+      owasp: ['A08:2021 - Software and Data Integrity Failures']
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: cPickle.loads(...)
+      - pattern: marshal.loads(...)
+      - pattern: yaml.unsafe_load(...)
+      - pattern: yaml.load(..., Loader=yaml.Loader, ...)
+      - pattern: yaml.load(..., Loader=yaml.UnsafeLoader, ...)
+      - patterns:
+          - pattern: yaml.load($X)
+          - pattern-not: yaml.load($X, Loader=yaml.SafeLoader)
+
+  - id: sg-py-tls-verification-disabled
+    languages: [python]
+    severity: ERROR
+    message: >-
+      TLS certificate verification is disabled: anyone on the network path can read or
+      change the traffic. Remove verify=False (or point verify to a CA bundle).
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-295: Improper Certificate Validation']
+      owasp: ['A02:2021 - Cryptographic Failures']
+    pattern-either:
+      - pattern: requests.$F(..., verify=False, ...)
+      - pattern: httpx.$F(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+
+  - id: sg-py-weak-hash
+    languages: [python]
+    severity: WARNING
+    message: >-
+      MD5 and SHA-1 are broken for security use (collisions). Use hashlib.sha256 or a
+      password hash (argon2, bcrypt). If this is not security-related, pass
+      usedforsecurity=False.
+    metadata:
+      security-severity: 5.5
+      cwe: ['CWE-328: Use of Weak Hash']
+      owasp: ['A02:2021 - Cryptographic Failures']
+    patterns:
+      - pattern-either:
+          - pattern: hashlib.md5(...)
+          - pattern: hashlib.sha1(...)
+          - pattern: hashlib.new("md5", ...)
+          - pattern: hashlib.new("sha1", ...)
+      - pattern-not: hashlib.$F(..., usedforsecurity=False, ...)
+
+  - id: sg-py-flask-debug
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Flask debug mode exposes an interactive debugger that runs code. Never enable it
+      outside a developer machine; read it from configuration instead.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-489: Active Debug Code']
+      owasp: ['A05:2021 - Security Misconfiguration']
+    pattern: $APP.run(..., debug=True, ...)

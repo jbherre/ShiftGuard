@@ -10,7 +10,8 @@ const platformEntry = z.strictObject({
       'Scanner downloads must come from github.com releases',
     ),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  archive: z.enum(['tar.gz', 'zip']),
+  /** binary: the release asset is the executable itself (verified like an archive). */
+  archive: z.enum(['tar.gz', 'zip', 'binary']),
   binary: z.string().regex(/^[a-z0-9_-]+$/),
   /** Some binaries are built against a recent glibc; checked before downloading. */
   minGlibc: z

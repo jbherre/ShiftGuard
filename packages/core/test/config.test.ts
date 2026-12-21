@@ -42,7 +42,7 @@ describe('parseConfig', () => {
   const invalid: [string, string, RegExp][] = [
     ['unknown keys', 'version: 1\nfailOnSevirity: high', /Unrecognized key/i],
     ['wrong version', 'version: 2', /version/],
-    ['unknown tool', 'version: 1\ntools: [nmap]', /tools\.0/],
+    ['unknown tool', 'version: 1\ntools: [nmap]', /tools: Use "auto" or a list of: trivy/],
     ['invalid threshold', 'version: 1\nfailOnSeverity: low', /failOnSeverity/],
     ['exclude escaping the repo', 'version: 1\nexclude: ["../x"]', /relative to the repository/],
     [
@@ -87,4 +87,24 @@ describe('parseConfig', () => {
     const result = parseConfig(`version: 1\n#${'x'.repeat(MAX_CONFIG_BYTES)}`);
     expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/larger than/)] });
   });
+});
+
+describe('opengrep rules in shiftguard.yml', () => {
+  it('accepts repository rule paths', () => {
+    const result = parseConfig('version: 1\nopengrep:\n  rules: [security/rules, ci/sg.yml]\n');
+    expect(result.ok && result.config.opengrep?.rules).toEqual(['security/rules', 'ci/sg.yml']);
+  });
+
+  it.each(['../shared/rules', '/etc/rules.yml', 'https://example.com/r.yml', 'p/python'])(
+    'rejects %s (only local paths inside the repository)',
+    (path) => {
+      const result = parseConfig(`version: 1\nopengrep:\n  rules: ["${path}"]\n`);
+      if (path === 'p/python') {
+        // Looks like a registry pack but is a plain relative path: the task checks it exists.
+        expect(result.ok).toBe(true);
+        return;
+      }
+      expect(result.ok).toBe(false);
+    },
+  );
 });

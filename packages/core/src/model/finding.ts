@@ -1,7 +1,7 @@
 import type { Severity } from '../severity/severity.js';
 
 /** Scanners supported by this version of ShiftGuard. */
-export const TOOLS = ['trivy', 'checkov'] as const;
+export const TOOLS = ['trivy', 'checkov', 'gitleaks', 'opengrep'] as const;
 export type ToolName = (typeof TOOLS)[number];
 
 export const EXCEPTION_TYPES = [
@@ -49,4 +49,9 @@ export interface Finding {
   cve?: string;
   package?: PackageInfo;
   suppression?: Suppression;
+  /**
+   * Pull requests with a baseline only: true when the target branch did not have this finding
+   * (same fingerprint) in its latest ShiftGuard report.
+   */
+  introduced?: boolean;
 }

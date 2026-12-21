@@ -132,9 +132,12 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 
 ### Fase 2 — Más escáneres y hub
 
-- Gitleaks (secretos) y Semgrep (código), mismo patrón de runner.
-- Integración con pull requests: comentario con el resumen y _status check_ de ShiftGuard.
+- Gitleaks (secretos) y Opengrep (código y YAML de pipelines, [ADR 0006](adr/0006-code-analysis-engine.md)), mismo patrón de runner.
+- Catálogo congelado en **4 herramientas** (Trivy, Checkov, Gitleaks, Opengrep) hasta nueva decisión. Las demás evaluadas (OSV-Scanner, Syft, Hadolint, Kubescape, kube-linter, gosec, Grype, Dockle, cosign) quedan como candidatas; el SBOM CycloneDX se genera con Trivy, sin herramienta nueva.
+- Integración con pull requests: comentario con el resumen y _status check_ `shiftguard/gate` (**hecho**, tarea 1.2.0; solo Azure Repos).
 - Hub del proyecto: tendencia por repo y severidad (a partir de los adjuntos de builds recientes) y botón "Escanear ahora" (`vso.build_execute`, se agrega aquí y no antes).
+
+- Funcionalidades de valor sin backend ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): formación por CWE, frescura de escáneres, simulador de política en el hub y detección de cambios materiales en PRs (**hecho**: cambios materiales, hallazgos nuevos/corregidos frente a la rama destino y `gateOn: new`).
 
 **Aceptación:** el demo detecta un secreto falso y un patrón inseguro de código; "Escanear ahora" encola el pipeline sin PAT.
 
@@ -156,6 +159,7 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 - Políticas por proyecto (severidad de bloqueo, herramientas) también como PR.
 - "Escanear ahora" desde el portal.
 - Auditoría: quién hizo qué y cuándo.
+- Funcionalidades de valor ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): inventario "¿dónde usamos X?", campañas de corrección, nota de seguridad A–F y playbook de secretos filtrados.
 
 **Aceptación:** un usuario `Developer` no puede aprobar excepciones y nadie aprueba la suya (403 probado en pruebas); una excepción añadida a mano al YAML sin pasar por el registro no suprime el hallazgo; el portal obtiene A+ en securityheaders.com y pasa un escaneo OWASP ZAP sin hallazgos altos; pruebas e2e con Playwright en verde.
 
@@ -173,6 +177,31 @@ Detalle en [POSTURE.md](POSTURE.md) y [ADR 0004](adr/0004-ado-posture-management
 ### Fase 6 — Extras de plataforma
 
 Remediación de postura con plan y aprobación, provenance SLSA, DAST como etapa, sugerencias de corrección asistidas por IA.
+
+### 3.1 Funcionalidades de valor (revisión 2026-12-21)
+
+Salen de comparar ShiftGuard con DefectDojo, Dependency-Track, GitHub Advanced Security, Apiiro y OpenSSF Scorecard. Solo se tomaron las que **no suben el costo** (usan componentes ya planeados) y se pueden demostrar.
+
+| Funcionalidad                      | Qué resuelve                                                              | Cómo                                                                                                                                                                              | Fase  | Esfuerzo | Costo extra                                       |
+| ---------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | -------- | ------------------------------------------------- |
+| **Formación por CWE**              | Quien recibe el hallazgo no sabe cómo corregirlo                          | Mapa estático CWE → OWASP Cheat Sheet / ASVS en el detalle del hallazgo (solo enlaces `https`)                                                                                    | 2     | S        | 0                                                 |
+| **Frescura de escáneres**          | Un escáner o una base de vulnerabilidades viejos dan falsa tranquilidad   | La tarea registra versión y antigüedad de la base de datos de cada escáner; la pestaña y el hub avisan si son viejos. Sin llamadas a APIs externas desde el navegador             | 2     | S        | 0                                                 |
+| **Simulador de política**          | Subir el umbral o activar una regla sin saber cuántos builds rompe        | Función pura en `core` que reevalúa los últimos N reportes (adjuntos de builds) con la política propuesta; primero en el hub, luego en el portal antes de abrir el PR             | 2 → 4 | S        | 0                                                 |
+| **Cambios materiales en PRs**      | Seguridad no puede revisar todos los PRs                                  | La tarea clasifica el diff (autenticación, criptografía, endpoints, IaC de red, dependencias nuevas, pipelines) y lo indica en el comentario del PR; modo informativo al inicio   | 2 → 4 | M        | 0 (mismo permiso que el comentario del PR)        |
+| **"¿Dónde usamos X?"**             | Ante un día cero (log4j, xz) saber en segundos qué repos y builds lo usan | El SBOM CycloneDX de cada build (generado con Trivy) se indexa por `purl` en DynamoDB (solo el último build por repo y rama principal, para acotar tamaño); búsqueda en el portal | 4     | M        | ≈ 0 (cabe en la capa gratuita de DynamoDB, 25 GB) |
+| **Campañas de corrección**         | La deuda histórica no baja con un gate que solo mira lo nuevo             | Seguridad define filtro, fecha y equipos; el portal muestra avance y crea work items en lote                                                                                      | 4     | M        | 0                                                 |
+| **Nota de seguridad A–F**          | Las métricas sueltas no motivan                                           | Fórmula en `core/metrics`: cobertura, fuera de SLA, KEV abiertos, postura y deuda de excepciones; ranking por equipo, nunca individual ni público                                 | 4     | S–M      | 0                                                 |
+| **Playbook de secretos filtrados** | Un secreto no se exceptúa: se rota                                        | Un hallazgo de Gitleaks abre un incidente con checklist (rotar, revocar, purgar historial, revisar accesos), dueño y SLA corto. Nunca se prueba la credencial contra el proveedor | 4     | S–M      | 0                                                 |
+
+**Para más adelante** (valor medio): bandeja personal del desarrollador (cuidando que no se use para culpar), reporte de seguridad por release en Markdown, estados VEX con exportación OpenVEX (con la misma matriz de aprobación de las excepciones), ingesta de SARIF genérico.
+
+**Con costo, solo si se justifica:**
+
+- Ingesta de alertas de **GitHub Advanced Security for Azure DevOps**: la integración es gratis, pero probarla exige licenciar GHAzDO, que se cobra por committer activo al mes (precio de lista del orden de 50 USD sumando Secret Protection y Code Security; confirmar antes). Recomendación: no, salvo que una organización real ya lo tenga.
+- **Mapa código → nube** (repo → imagen → servicio expuesto): reutiliza Inspector, ya contemplado en el costo; el esfuerzo (L) es el verdadero costo. Solo una versión mínima en forma de tabla, en la Fase 6.
+- Un reporte por release en **PDF** necesitaría un navegador headless en Lambda (más memoria y tiempo); se deja en Markdown.
+
+**Descartadas:** PRs automáticos de actualización (Dependabot/Renovate ya existen), análisis de alcanzabilidad (muy caro por lenguaje), validar secretos en vivo (implica usar credenciales ajenas), aprobar excepciones desde Teams (saca la decisión del portal auditado), recomendaciones de imagen base (requieren base de datos propietaria), multi-tenant, rankings individuales, exportación a un SIEM (Security Hub ya agrega).
 
 ## 4. Diseño de seguridad
 

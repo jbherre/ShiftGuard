@@ -81,12 +81,13 @@ steps:
       failOnSeverity: high # critical | high | medium | none
 ```
 
-| Input                  | Por defecto                       | Descripción                                                  |
-| ---------------------- | --------------------------------- | ------------------------------------------------------------ |
-| `tools`                | de `shiftguard.yml`, si no todas  | Lista separada por comas: `trivy`, `checkov`                 |
-| `failOnSeverity`       | de `shiftguard.yml`, si no `high` | `critical`, `high`, `medium` o `none` (solo reporta)         |
-| `configFile`           | `shiftguard.yml` si existe        | Archivo de política, relativo a la raíz del repositorio      |
-| `publishSarifArtifact` | `true`                            | Publica el SARIF combinado como artefacto `CodeAnalysisLogs` |
+| Input                  | Por defecto                       | Descripción                                                                                                                               |
+| ---------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`                | de `shiftguard.yml`, si no `auto` | `auto` (cada escáner corre solo si el repo tiene archivos para él) o lista separada por comas: `trivy`, `checkov`, `gitleaks`, `opengrep` |
+| `failOnSeverity`       | de `shiftguard.yml`, si no `high` | `critical`, `high`, `medium` o `none` (solo reporta)                                                                                      |
+| `configFile`           | `shiftguard.yml` si existe        | Archivo de política, relativo a la raíz del repositorio                                                                                   |
+| `pullRequest`          | `comment-and-status`              | En builds de PR de Azure Repos: `comment-and-status`, `status` u `off` (ver abajo)                                                        |
+| `publishSarifArtifact` | `true`                            | Publica el SARIF combinado como artefacto `CodeAnalysisLogs`                                                                              |
 
 La tarea publica dos variables de salida:
 
@@ -98,12 +99,38 @@ Se leen con el nombre del paso, por ejemplo `$(shiftguard.ShiftGuardGateStatus)`
 Los inputs de la tarea tienen prioridad sobre `shiftguard.yml`, y este sobre los valores por
 defecto. El log muestra de dónde salió cada valor efectivo.
 
+### Pull requests
+
+En los builds de pull requests de Azure Repos, ShiftGuard:
+
+- Publica el status **`shiftguard/gate`** en la última iteración. Agrégalo como status obligatorio
+  en la política de la rama (_Status checks → Add status policy_) para impedir el merge con
+  hallazgos bloqueantes.
+- Mantiene **un solo** comentario de resumen actualizado. El hilo queda activo mientras algo
+  bloquea y se resuelve solo cuando el gate pasa.
+
+- Compara con el último reporte de ShiftGuard de la **rama destino** (mismo pipeline): cada
+  hallazgo queda marcado como **nuevo** o existente por su huella, y el comentario muestra cuántos
+  son nuevos y cuántos se corrigieron. Con `gateOn: new` solo bloquean los nuevos ("clean as you
+  code"); si no hay reporte base, cualquier hallazgo puede bloquear.
+- Lista los **cambios materiales** que necesitan revisión de seguridad aunque ningún escáner
+  encuentre nada: la política de ShiftGuard, definiciones de pipelines, archivos de exclusión de
+  escáneres y code owners; también menciona manifiestos de dependencias y archivos de
+  infraestructura.
+
+Usa el token de corta duración del propio job, nunca un PAT. La identidad del servicio de build
+(`<Proyecto> Build Service`) necesita **Contribute to pull requests** en el repositorio. Si la
+publicación falla, la tarea deja una advertencia: el resultado del gate nunca depende de ella. Los
+repositorios de GitHub se omiten, porque requerirían una credencial de GitHub.
+
 ## Configuración: `shiftguard.yml`
 
 ```yaml
 version: 1
 
-tools: [trivy, checkov]
+tools: auto # o una lista: [trivy, checkov, gitleaks, opengrep]
+opengrep:
+  rules: [security/opengrep] # opcional: reglas propias, sumadas al paquete incluido
 failOnSeverity: high
 
 # Globs relativos al repositorio. Los hallazgos en estos archivos se descartan y cuentan como "excluded".
@@ -197,6 +224,19 @@ npm run verify           # formato, lint, tipos y pruebas con cobertura
 npm run package          # compila la tarea y la UI, genera .out/*.vsix
 npm run dev -w @shiftguard/ui   # la pestaña con un reporte de ejemplo en http://localhost:5173
 ```
+
+### Publicar una versión
+
+```bash
+npm run release -- patch --dry-run   # sube versión, valida y empaqueta; restaura todo y no publica
+npm run release -- patch             # lo mismo y además publica en el Marketplace (minor | major | keep)
+```
+
+El script sube la extensión y la tarea a la misma versión (los agentes solo vuelven a descargar
+una tarea cuando cambia su versión), corre las mismas validaciones que el CI, empaqueta y publica
+con `tfx`. Pide el PAT del Marketplace sin mostrarlo en pantalla, o lo lee de
+`AZURE_DEVOPS_EXT_PAT`. Crea el PAT solo con el permiso **Marketplace (Publish)** y vencimiento
+corto. Si todo sale bien, crea un commit local y la etiqueta `vX.Y.Z`; el push lo haces tú.
 
 ## Hoja de ruta
 
