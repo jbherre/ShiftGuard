@@ -1,6 +1,8 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import {
+  GATE_SCOPES,
   applyExceptions,
+  compareWithBaseline,
   evaluateGate,
   filterExcluded,
   normalizeSarif,
@@ -8,7 +10,10 @@ import {
   REPORT_SCHEMA_VERSION,
   resolvePolicy,
   toSarif,
+  type Baseline,
+  type Comparison,
   type Finding,
+  type GateScope,
   type ScanReport,
   type ShiftGuardConfig,
   type ToolName,
@@ -26,6 +31,8 @@ export interface RunInputs {
   failOnSeverity: string;
   /** Empty means the default file, which is optional. */
   configFile: string;
+  /** all (default) or new: on pull requests, block only findings the PR introduces. */
+  gateOn?: string;
 }
 
 /** Everything that touches the outside world, injected so the orchestration is testable. */
@@ -42,6 +49,8 @@ export interface RunDeps {
   resolveInRepo(path: string): Promise<string | undefined>;
   /** Auto mode: which candidates have files to scan. */
   detectTools(candidates: readonly ToolName[], exclude: readonly string[]): Promise<DetectResult>;
+  /** Pull request builds: the target branch's latest report, when there is one. */
+  loadBaseline?(): Promise<Baseline | undefined>;
   now(): Date;
   log(message: string): void;
   warn(message: string): void;
@@ -73,6 +82,11 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
     throw new ConfigurationError(resolved.errors);
   }
   const policy = resolved.policy;
+  const gateOn = (inputs.gateOn ?? '').trim() || 'all';
+  const scope = GATE_SCOPES.find((g) => g === gateOn);
+  if (scope === undefined) {
+    throw new ConfigurationError([`gateOn must be one of: ${GATE_SCOPES.join(', ')}`]);
+  }
   const opengrepRules: string[] = [];
   for (const rule of policy.opengrepRules) {
     const inside = await deps.resolveInRepo(rule);
@@ -167,13 +181,39 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
   for (const evaluation of applied.evaluations) {
     warnings.push(...evaluation.problems);
   }
-  const gate = evaluateGate(applied.findings, policy.failOnSeverity);
+  let scanned = applied.findings;
+  let comparison: Comparison | undefined;
+  const baseline = deps.loadBaseline === undefined ? undefined : await loadBaselineSafely(deps);
+  if (baseline !== undefined) {
+    ({ findings: scanned, comparison } = compareWithBaseline(
+      applied.findings,
+      baseline,
+      policy.failOnSeverity,
+    ));
+    deps.log(
+      `Compared with ${baseline.branch} (build ${String(baseline.buildId)}): ${String(comparison.new)} new, ${String(comparison.fixed)} fixed`,
+    );
+  }
+  // Without a baseline nothing is marked as pre-existing, so "new" blocks everything (fail safe).
+  const effectiveScope: GateScope = baseline === undefined ? 'all' : scope;
+  if (scope === 'new' && baseline === undefined) {
+    const note = 'gateOn: new has no baseline report to compare with; every finding can block';
+    deps.warn(note);
+    warnings.push(note);
+  }
+  const gate = evaluateGate(scanned, policy.failOnSeverity, effectiveScope);
   const status = errors.length > 0 ? 'failed' : gate.status;
 
   const report: ScanReport = {
     schemaVersion: REPORT_SCHEMA_VERSION,
     generatedAt: deps.now().toISOString(),
-    gate: { status, threshold: policy.failOnSeverity, blocking: gate.summary.blocking },
+    gate: {
+      status,
+      threshold: policy.failOnSeverity,
+      blocking: gate.summary.blocking,
+      scope: effectiveScope,
+    },
+    ...(comparison === undefined ? {} : { comparison }),
     policy: {
       tools: policy.tools,
       toolSelection: policy.toolSelection,
@@ -184,7 +224,7 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
     },
     summary: { ...gate.summary, excluded },
     tools: toolRuns,
-    findings: applied.findings,
+    findings: scanned,
     exceptions: applied.evaluations,
     warnings,
   };
@@ -196,6 +236,18 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
       .map((t) => ({ name: t.name, version: t.version })),
   );
   return { report, sarif, errors };
+}
+
+/** A baseline is an optimization for review, never a reason to fail the scan. */
+async function loadBaselineSafely(deps: RunDeps): Promise<Baseline | undefined> {
+  try {
+    return await deps.loadBaseline?.();
+  } catch (error) {
+    deps.warn(
+      `Baseline comparison skipped: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return undefined;
+  }
 }
 
 async function loadConfig(

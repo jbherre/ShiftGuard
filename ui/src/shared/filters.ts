@@ -1,13 +1,15 @@
 import { SEVERITIES, type ReportFinding, type Severity } from './report.js';
 
 export type FindingStatus = 'blocking' | 'active' | 'suppressed';
+/** Status filter values: a status, or "new" for findings this pull request introduced. */
+export type StatusFilter = FindingStatus | 'new';
 
 export interface FindingFilter {
   keyword: string;
   tools: string[];
   severities: Severity[];
   files: string[];
-  statuses: FindingStatus[];
+  statuses: StatusFilter[];
 }
 
 export const EMPTY_FILTER: FindingFilter = {
@@ -21,24 +23,33 @@ export const EMPTY_FILTER: FindingFilter = {
 const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 const THRESHOLD_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, none: -1 };
 
-export function findingStatus(finding: ReportFinding, threshold: string): FindingStatus {
+/** With scope "new", only findings the pull request introduced can block. */
+export function findingStatus(
+  finding: ReportFinding,
+  threshold: string,
+  scope = 'all',
+): FindingStatus {
   if (finding.suppression !== undefined) return 'suppressed';
   const limit = THRESHOLD_RANK[threshold] ?? -1;
-  return RANK[finding.severity] <= limit ? 'blocking' : 'active';
+  const counts = scope !== 'new' || finding.introduced !== false;
+  return counts && RANK[finding.severity] <= limit ? 'blocking' : 'active';
 }
 
 export function applyFilter(
   findings: readonly ReportFinding[],
   filter: FindingFilter,
   threshold: string,
+  scope = 'all',
 ): ReportFinding[] {
   const keyword = filter.keyword.trim().toLowerCase();
+  const onlyNew = filter.statuses.includes('new');
+  const statuses = filter.statuses.filter((s) => s !== 'new');
   return findings.filter((f) => {
     if (filter.tools.length > 0 && !filter.tools.includes(f.tool)) return false;
     if (filter.severities.length > 0 && !filter.severities.includes(f.severity)) return false;
     if (filter.files.length > 0 && !filter.files.includes(f.file ?? '')) return false;
-    if (filter.statuses.length > 0 && !filter.statuses.includes(findingStatus(f, threshold)))
-      return false;
+    if (onlyNew && f.introduced !== true) return false;
+    if (statuses.length > 0 && !statuses.includes(findingStatus(f, threshold, scope))) return false;
     if (keyword !== '') {
       const haystack = [
         f.ruleId,

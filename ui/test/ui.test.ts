@@ -146,3 +146,47 @@ describe('parseAttachmentHref', () => {
     ).toBeUndefined();
   });
 });
+
+describe('pull request comparison in the tab', () => {
+  const base = report.findings.find(
+    (f) => f.severity === 'critical' && f.suppression === undefined,
+  );
+
+  it('accepts the comparison fields and keeps older reports valid', () => {
+    const withComparison = parseReport(
+      JSON.stringify({
+        ...JSON.parse(SAMPLE),
+        gate: { ...report.gate, scope: 'new' },
+        comparison: {
+          baseline: { buildId: 3, branch: 'main', generatedAt: '2026-12-20T00:00:00Z' },
+          new: 1,
+          newBlocking: 1,
+          fixed: 0,
+        },
+      }),
+    );
+    expect(withComparison.gate.scope).toBe('new');
+    expect(withComparison.comparison?.baseline.branch).toBe('main');
+    expect(report.comparison).toBeUndefined();
+  });
+
+  it('with scope "new", pre-existing findings do not block', () => {
+    if (base === undefined) throw new Error('sample has no critical finding');
+    expect(findingStatus({ ...base, introduced: false }, 'high', 'new')).toBe('active');
+    expect(findingStatus({ ...base, introduced: true }, 'high', 'new')).toBe('blocking');
+    expect(findingStatus({ ...base, introduced: false }, 'high')).toBe('blocking');
+  });
+
+  it('filters new findings, alone or with a status', () => {
+    if (base === undefined) throw new Error('sample has no critical finding');
+    const list = [
+      { ...base, fingerprint: 'a'.repeat(32), introduced: true },
+      { ...base, fingerprint: 'b'.repeat(32), introduced: false },
+      { ...base, fingerprint: 'c'.repeat(32), introduced: true, severity: 'low' as const },
+    ];
+    expect(applyFilter(list, { ...EMPTY_FILTER, statuses: ['new'] }, 'high')).toHaveLength(2);
+    expect(
+      applyFilter(list, { ...EMPTY_FILTER, statuses: ['new', 'blocking'] }, 'high', 'new'),
+    ).toHaveLength(1);
+  });
+});
