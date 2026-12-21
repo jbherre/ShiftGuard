@@ -11,6 +11,37 @@ updates:
         update-types: [minor, patch]
     cooldown:
       default-days: 7
+    ignore:
+      # azure-devops-ui (the build tab) supports only React 16: majors would break it.
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/react'
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/react-dom'
+        update-types: [version-update:semver-major]
+      # Types must match the runtime the task runs on (Node 24 handler, ADR 0003).
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+
+  # demo/ is vulnerable on purpose: ShiftGuard must find these dependencies.
+  # "ignore *" applies to security updates as well as version updates.
+  - package-ecosystem: npm
+    directory: /demo/app
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+
+  - package-ecosystem: pip
+    directory: /demo/app
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
 
   - package-ecosystem: github-actions
     directory: /
