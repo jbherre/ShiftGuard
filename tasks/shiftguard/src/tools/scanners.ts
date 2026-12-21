@@ -18,7 +18,11 @@ export interface ScannerCommand {
   sarifPath: string;
   /** Exit codes that still mean "scan completed". */
   okExitCodes: number[];
+  /** A scanner that runs longer is stopped and counts as failed (fail-closed). */
+  timeoutMinutes: number;
 }
+
+const DEFAULT_TIMEOUT_MINUTES = 20;
 
 /**
  * Command lines are argument arrays (never shell strings) and only contain values that
@@ -32,6 +36,7 @@ export function buildCommand(tool: ToolName, paths: ScanPaths): ScannerCommand {
       return {
         sarifPath,
         okExitCodes: [0],
+        timeoutMinutes: DEFAULT_TIMEOUT_MINUTES,
         args: [
           'fs',
           '--scanners',
@@ -56,6 +61,7 @@ export function buildCommand(tool: ToolName, paths: ScanPaths): ScannerCommand {
       return {
         sarifPath: join(outDir, 'results_sarif.sarif'),
         okExitCodes: [0],
+        timeoutMinutes: DEFAULT_TIMEOUT_MINUTES,
         args: [
           '--directory',
           '.',
@@ -83,6 +89,7 @@ export function buildCommand(tool: ToolName, paths: ScanPaths): ScannerCommand {
       return {
         sarifPath,
         okExitCodes: [0],
+        timeoutMinutes: 10,
         args: [
           'dir',
           '.',

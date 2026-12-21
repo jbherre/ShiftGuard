@@ -10,6 +10,7 @@ import {
   type ScanReport,
 } from '@shiftguard/core';
 import { SanitizingStream, scannerEnv } from './exec/sanitize.js';
+import { detectApplicableTools } from './detect/inventory.js';
 import { readTextFile } from './io/read-text.js';
 import { renderConsoleSummary } from './report/console.js';
 import { renderSummary } from './report/markdown.js';
@@ -53,17 +54,22 @@ async function main(): Promise<void> {
     },
     readText: readTextFile,
     install: (tool) => installTool(tool, installerDeps),
-    exec: async (binary, args, cwd) => {
+    exec: async (binary, args, cwd, timeoutMs) => {
       const out = new SanitizingStream((line) => {
         console.log(line);
       });
       const err = new SanitizingStream((line) => {
         console.log(line);
       });
-      return tl
-        .tool(binary)
-        .arg(args)
-        .execAsync({
+      const runner = tl.tool(binary).arg(args);
+      // An object, not a let: the timer callback mutates it while execAsync awaits.
+      const budget = { exceeded: false };
+      const timer = setTimeout(() => {
+        budget.exceeded = true;
+        runner.killChildProcess('SIGKILL');
+      }, timeoutMs);
+      try {
+        const code = await runner.execAsync({
           cwd,
           env: scannerEnv(process.env),
           ignoreReturnCode: true,
@@ -72,7 +78,15 @@ async function main(): Promise<void> {
           outStream: out,
           errStream: err,
         });
+        if (budget.exceeded) throw new ScannerTimeoutError(timeoutMs);
+        return code;
+      } catch (error) {
+        throw budget.exceeded ? new ScannerTimeoutError(timeoutMs) : error;
+      } finally {
+        clearTimeout(timer);
+      }
     },
+    detectTools: (candidates, exclude) => detectApplicableTools(sourceDir, candidates, exclude),
     now: () => new Date(),
     log: (m) => {
       console.log(m);
@@ -184,3 +198,12 @@ main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   tl.setResult(tl.TaskResult.Failed, `ShiftGuard failed: ${message}`);
 });
+
+class ScannerTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(
+      `stopped after ${String(Math.round(timeoutMs / 60_000))} minute(s) (time budget exceeded)`,
+    );
+    this.name = 'ScannerTimeoutError';
+  }
+}

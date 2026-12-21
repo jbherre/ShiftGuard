@@ -1,7 +1,7 @@
 # ShiftGuard policy for this repository (the CI scans ShiftGuard with ShiftGuard).
 version: 1
 
-tools: [trivy, checkov, gitleaks]
+tools: auto
 failOnSeverity: high
 
 exclude:

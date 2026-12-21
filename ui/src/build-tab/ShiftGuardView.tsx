@@ -300,9 +300,16 @@ function ReportFooter(props: { report: Report }): React.ReactElement {
       <Card titleProps={{ text: 'Scanners' }} className="sg-footer-card">
         <ul className="sg-list">
           {report.tools.map((t) => (
-            <li key={t.name}>
-              <strong>{t.name}</strong> {t.version ?? ''} · {t.status} · {t.findings} findings ·{' '}
-              {(t.durationMs / 1000).toFixed(1)} s
+            <li key={t.name} className={t.status === 'skipped' ? 'sg-muted' : undefined}>
+              <strong>{t.name}</strong>{' '}
+              {t.status === 'skipped' ? (
+                <>· skipped · {t.reason ?? 'nothing to scan'}</>
+              ) : (
+                <>
+                  {t.version ?? ''} · {t.status} · {t.findings} findings ·{' '}
+                  {(t.durationMs / 1000).toFixed(1)} s
+                </>
+              )}
             </li>
           ))}
         </ul>

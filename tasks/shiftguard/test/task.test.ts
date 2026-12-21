@@ -9,6 +9,7 @@ import { neutralizeLoggingCommands, SanitizingStream, scannerEnv } from '../src/
 import { FileTooLargeError, readTextFile } from '../src/io/read-text.js';
 import { renderConsoleSummary } from '../src/report/console.js';
 import { escapeMarkdown, renderSummary } from '../src/report/markdown.js';
+import type { DetectResult } from '../src/detect/inventory.js';
 import { ConfigurationError, runShiftGuard, type RunDeps } from '../src/run.js';
 import { ChecksumMismatchError, installTool, type InstallerDeps } from '../src/tools/installer.js';
 import {
@@ -239,7 +240,13 @@ describe('installTool', () => {
 
 describe('runShiftGuard', () => {
   function makeDeps(
-    options: { config?: string; exitCode?: number; missingSarif?: ToolName } = {},
+    options: {
+      config?: string;
+      exitCode?: number;
+      missingSarif?: ToolName;
+      detect?: DetectResult;
+      exec?: RunDeps['exec'];
+    } = {},
   ): RunDeps {
     const files: Record<string, string | undefined> = {};
     return {
@@ -261,7 +268,17 @@ describe('runShiftGuard', () => {
           version: tool === 'trivy' ? '0.77.0' : '3.4.5',
           path: `/bin/${tool}`,
         }),
-      exec: () => Promise.resolve(options.exitCode ?? 0),
+      exec: options.exec ?? (() => Promise.resolve(options.exitCode ?? 0)),
+      detectTools: vi.fn((candidates: readonly ToolName[]) =>
+        Promise.resolve(
+          options.detect ?? {
+            selected: [...candidates],
+            skipped: [],
+            evidence: {},
+            complete: true,
+          },
+        ),
+      ),
       now: () => NOW,
       log: vi.fn(),
       warn: vi.fn(),
@@ -288,6 +305,70 @@ describe('runShiftGuard', () => {
       ['gitleaks', 'succeeded', 1],
     ]);
     expect((sarif as { runs: unknown[] }).runs).toHaveLength(3);
+  });
+
+  it('auto mode runs only the tools with something to scan', async () => {
+    const deps = makeDeps({
+      detect: {
+        selected: ['trivy', 'gitleaks'],
+        skipped: [{ tool: 'checkov', reason: 'no files for infrastructure as code' }],
+        evidence: { trivy: 'app/package-lock.json', gitleaks: 'always' },
+        complete: true,
+      },
+    });
+    const { report, sarif } = await runShiftGuard(
+      { tools: 'auto', failOnSeverity: '', configFile: '' },
+      deps,
+    );
+    expect(report.policy).toMatchObject({ toolSelection: 'auto', sources: { tools: 'input' } });
+    expect(report.tools.map((t) => [t.name, t.status])).toEqual([
+      ['checkov', 'skipped'],
+      ['trivy', 'succeeded'],
+      ['gitleaks', 'succeeded'],
+    ]);
+    expect(report.tools[0]?.reason).toMatch(/infrastructure/);
+    expect((sarif as { runs: unknown[] }).runs).toHaveLength(2);
+    expect(deps.log).toHaveBeenCalledWith('auto: trivy runs (app/package-lock.json)');
+  });
+
+  it('auto mode reports why it ran everything', async () => {
+    const deps = makeDeps({
+      detect: {
+        selected: ['trivy', 'checkov', 'gitleaks'],
+        skipped: [],
+        evidence: {},
+        complete: false,
+        warning: 'Repository has more than 10 entries; running every tool',
+      },
+    });
+    const { report } = await runShiftGuard({ tools: '', failOnSeverity: '', configFile: '' }, deps);
+    expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/running every tool/));
+    expect(report.warnings).toContain('Repository has more than 10 entries; running every tool');
+  });
+
+  it('an explicit tool list skips detection', async () => {
+    const deps = makeDeps();
+    await runShiftGuard({ tools: 'gitleaks', failOnSeverity: '', configFile: '' }, deps);
+    expect(deps.detectTools).not.toHaveBeenCalled();
+  });
+
+  it('passes each scanner its time budget and fails closed when it runs out', async () => {
+    const budgets: number[] = [];
+    const deps = makeDeps({
+      exec: (_b, _a, _c, timeoutMs) => {
+        budgets.push(timeoutMs);
+        return budgets.length === 1
+          ? Promise.reject(new Error('stopped after 20 minute(s) (time budget exceeded)'))
+          : Promise.resolve(0);
+      },
+    });
+    const { report, errors } = await runShiftGuard(
+      { tools: '', failOnSeverity: '', configFile: '' },
+      deps,
+    );
+    expect(budgets).toEqual([20 * 60_000, 20 * 60_000, 10 * 60_000]);
+    expect(errors).toEqual(['trivy: stopped after 20 minute(s) (time budget exceeded)']);
+    expect(report.gate.status).toBe('failed');
   });
 
   it('applies shiftguard.yml: excludes, overrides and exceptions', async () => {
@@ -380,6 +461,8 @@ describe('summaries', () => {
           : Promise.resolve(undefined),
       install: (tool) => Promise.resolve({ name: tool, version: '1', path: '/bin/x' }),
       exec: () => Promise.resolve(0),
+      detectTools: (candidates) =>
+        Promise.resolve({ selected: [...candidates], skipped: [], evidence: {}, complete: true }),
       now: () => NOW,
       log: () => undefined,
       warn: () => undefined,
@@ -418,6 +501,7 @@ describe('summary variants', () => {
       gate: { status: 'passed', threshold: 'high', blocking: 0 },
       policy: {
         tools: ['trivy'],
+        toolSelection: 'explicit',
         failOnSeverity: 'high',
         exclude: [],
         sources: { tools: 'default', failOnSeverity: 'default' },

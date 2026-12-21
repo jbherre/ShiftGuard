@@ -14,6 +14,7 @@ import {
   type ToolName,
   type ToolRun,
 } from '@shiftguard/core';
+import type { DetectResult } from './detect/inventory.js';
 import type { InstalledTool } from './tools/installer.js';
 import { buildCommand, type ScanPaths } from './tools/scanners.js';
 
@@ -32,7 +33,10 @@ export interface RunDeps {
   paths: ScanPaths;
   readText(path: string, maxBytes: number): Promise<string | undefined>;
   install(tool: ToolName): Promise<InstalledTool>;
-  exec(binary: string, args: string[], cwd: string): Promise<number>;
+  /** Rejects when the scanner runs past timeoutMs (it is stopped first). */
+  exec(binary: string, args: string[], cwd: string, timeoutMs: number): Promise<number>;
+  /** Auto mode: which candidates have files to scan. */
+  detectTools(candidates: readonly ToolName[], exclude: readonly string[]): Promise<DetectResult>;
   now(): Date;
   log(message: string): void;
   warn(message: string): void;
@@ -65,7 +69,7 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
   }
   const policy = resolved.policy;
   deps.log(
-    `Policy: tools=${policy.tools.join(',')} (${policy.sources.tools}), failOnSeverity=${policy.failOnSeverity} (${policy.sources.failOnSeverity})`,
+    `Policy: tools=${policy.toolSelection === 'auto' ? `auto [${policy.tools.join(',')}]` : policy.tools.join(',')} (${policy.sources.tools}), failOnSeverity=${policy.failOnSeverity} (${policy.sources.failOnSeverity})`,
   );
   if (policy.failOnSeverity === 'none') {
     deps.warn('Report-only mode (failOnSeverity: none): findings will not fail the build');
@@ -76,7 +80,25 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
   const toolRuns: ToolRun[] = [];
   let findings: Finding[] = [];
 
-  for (const tool of policy.tools) {
+  let toRun: readonly ToolName[] = policy.tools;
+  if (policy.toolSelection === 'auto') {
+    const detected = await deps.detectTools(policy.tools, policy.exclude);
+    if (detected.warning !== undefined) {
+      deps.warn(detected.warning);
+      warnings.push(detected.warning);
+    }
+    toRun = detected.selected;
+    for (const tool of detected.selected) {
+      const evidence = detected.evidence[tool];
+      if (evidence !== undefined) deps.log(`auto: ${tool} runs (${evidence})`);
+    }
+    for (const { tool, reason } of detected.skipped) {
+      deps.log(`auto: ${tool} skipped (${reason})`);
+      toolRuns.push({ name: tool, status: 'skipped', durationMs: 0, findings: 0, reason });
+    }
+  }
+
+  for (const tool of toRun) {
     const started = Date.now();
     await deps.group(`ShiftGuard · ${tool}`, async () => {
       let version: string | undefined;
@@ -84,7 +106,12 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
         const installed = await deps.install(tool);
         version = installed.version;
         const command = buildCommand(tool, deps.paths);
-        const exitCode = await deps.exec(installed.path, command.args, deps.paths.sourceDir);
+        const exitCode = await deps.exec(
+          installed.path,
+          command.args,
+          deps.paths.sourceDir,
+          command.timeoutMinutes * 60_000,
+        );
         if (!command.okExitCodes.includes(exitCode)) {
           throw new Error(`${tool} exited with code ${String(exitCode)}`);
         }
@@ -134,6 +161,7 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
     gate: { status, threshold: policy.failOnSeverity, blocking: gate.summary.blocking },
     policy: {
       tools: policy.tools,
+      toolSelection: policy.toolSelection,
       failOnSeverity: policy.failOnSeverity,
       exclude: policy.exclude,
       sources: policy.sources,
@@ -148,7 +176,9 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
 
   const sarif = toSarif(
     applied.findings,
-    toolRuns.map((t) => ({ name: t.name, version: t.version })),
+    toolRuns
+      .filter((t) => t.status !== 'skipped')
+      .map((t) => ({ name: t.name, version: t.version })),
   );
   return { report, sarif, errors };
 }

@@ -42,7 +42,7 @@ describe('parseConfig', () => {
   const invalid: [string, string, RegExp][] = [
     ['unknown keys', 'version: 1\nfailOnSevirity: high', /Unrecognized key/i],
     ['wrong version', 'version: 2', /version/],
-    ['unknown tool', 'version: 1\ntools: [nmap]', /tools\.0/],
+    ['unknown tool', 'version: 1\ntools: [nmap]', /tools: Use "auto" or a list of: trivy/],
     ['invalid threshold', 'version: 1\nfailOnSeverity: low', /failOnSeverity/],
     ['exclude escaping the repo', 'version: 1\nexclude: ["../x"]', /relative to the repository/],
     [

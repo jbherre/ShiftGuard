@@ -65,7 +65,12 @@ const globPattern = z
 
 export const configSchema = z.strictObject({
   version: z.literal(1),
-  tools: z.array(z.enum(TOOLS)).min(1).max(TOOLS.length).optional(),
+  /** "auto" runs each tool only when the repository has files it covers. */
+  tools: z
+    .union([z.literal('auto'), z.array(z.enum(TOOLS)).min(1).max(TOOLS.length)], {
+      error: `Use "auto" or a list of: ${TOOLS.join(', ')}`,
+    })
+    .optional(),
   failOnSeverity: z.enum(FAIL_THRESHOLDS).optional(),
   exclude: z.array(globPattern).max(100).optional(),
   severityOverrides: z
