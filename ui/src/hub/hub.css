@@ -53,8 +53,20 @@
 .sg-hub-confirm > .sg-muted {
   flex-basis: 100%;
 }
-.sg-hub .sg-table-card {
+.sg-hub {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+/* Wide tables scroll inside their card instead of widening the page. */
+.sg-hub-scroll {
+  width: 100%;
+  min-width: 0;
   overflow-x: auto;
+}
+.sg-hub .sg-table-card,
+.sg-hub .bolt-card-content {
+  min-width: 0;
 }
 .sg-hub td strong {
   white-space: nowrap;
@@ -90,4 +102,13 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+}
+/* azure-devops-ui makes body (and the hub root) flex containers, whose items default to
+   min-width: auto and grow to fit the widest table. */
+#root,
+.sg-hub > * {
+  min-width: 0;
+}
+#root {
+  flex: 1 1 auto;
 }

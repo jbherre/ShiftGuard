@@ -96,30 +96,32 @@ function Overview(props: {
 }): React.ReactElement {
   return (
     <Card className="sg-table-card" contentProps={{ contentPadding: false }}>
-      <table className="sg-table">
-        <caption className="sg-visually-hidden">Latest ShiftGuard result per pipeline</caption>
-        <thead>
-          <tr>
-            <th scope="col">Pipeline</th>
-            <th scope="col">Gate</th>
-            <th scope="col">Blocking</th>
-            {SEVERITIES.slice(0, 4).map((s) => (
-              <th key={s} scope="col">
-                <SeverityBadge severity={s} />
+      <div className="sg-hub-scroll">
+        <table className="sg-table">
+          <caption className="sg-visually-hidden">Latest ShiftGuard result per pipeline</caption>
+          <thead>
+            <tr>
+              <th scope="col">Pipeline</th>
+              <th scope="col">Gate</th>
+              <th scope="col">Blocking</th>
+              {SEVERITIES.slice(0, 4).map((s) => (
+                <th key={s} scope="col">
+                  <SeverityBadge severity={s} />
+                </th>
+              ))}
+              <th scope="col">Last run</th>
+              <th scope="col">
+                <span className="sg-visually-hidden">Actions</span>
               </th>
+            </tr>
+          </thead>
+          <tbody>
+            {props.pipelines.map((p) => (
+              <OverviewRow key={p.definitionId} pipeline={p} onQueue={props.onQueue} />
             ))}
-            <th scope="col">Last run</th>
-            <th scope="col">
-              <span className="sg-visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {props.pipelines.map((p) => (
-            <OverviewRow key={p.definitionId} pipeline={p} onQueue={props.onQueue} />
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }
@@ -262,31 +264,33 @@ function Trends(props: { pipelines: PipelineSummary[] }): React.ReactElement {
         ) : (
           <>
             <TrendChart points={points} />
-            <table className="sg-table">
-              <caption className="sg-visually-hidden">Active findings by day</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Day</th>
-                  {SEVERITIES.slice(0, 4).map((s) => (
-                    <th key={s} scope="col">
-                      {s}
-                    </th>
-                  ))}
-                  <th scope="col">Blocking</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...points].reverse().map((p) => (
-                  <tr key={p.day}>
-                    <td>{p.day}</td>
+            <div className="sg-hub-scroll">
+              <table className="sg-table">
+                <caption className="sg-visually-hidden">Active findings by day</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Day</th>
                     {SEVERITIES.slice(0, 4).map((s) => (
-                      <td key={s}>{p.counts[s]}</td>
+                      <th key={s} scope="col">
+                        {s}
+                      </th>
                     ))}
-                    <td>{p.blocking}</td>
+                    <th scope="col">Blocking</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {[...points].reverse().map((p) => (
+                    <tr key={p.day}>
+                      <td>{p.day}</td>
+                      {SEVERITIES.slice(0, 4).map((s) => (
+                        <td key={s}>{p.counts[s]}</td>
+                      ))}
+                      <td>{p.blocking}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </div>
@@ -345,29 +349,31 @@ function Simulator(props: { pipelines: PipelineSummary[] }): React.ReactElement 
             ? ` ${String(uncompared)} report(s) have no pull request comparison, so all their findings count.`
             : ''}
         </p>
-        <table className="sg-table">
-          <caption className="sg-visually-hidden">Simulated gate per pipeline</caption>
-          <thead>
-            <tr>
-              <th scope="col">Pipeline</th>
-              <th scope="col">Today</th>
-              <th scope="col">Simulated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.definitionId}>
-                <td>{r.definitionName}</td>
-                <td>
-                  {GATE_LABEL[r.current.status]} ({r.current.blocking} blocking)
-                </td>
-                <td className={r.simulated.status === r.current.status ? '' : 'sg-hub-changed'}>
-                  {GATE_LABEL[r.simulated.status]} ({r.simulated.blocking} blocking)
-                </td>
+        <div className="sg-hub-scroll">
+          <table className="sg-table">
+            <caption className="sg-visually-hidden">Simulated gate per pipeline</caption>
+            <thead>
+              <tr>
+                <th scope="col">Pipeline</th>
+                <th scope="col">Today</th>
+                <th scope="col">Simulated</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.definitionId}>
+                  <td>{r.definitionName}</td>
+                  <td>
+                    {GATE_LABEL[r.current.status]} ({r.current.blocking} blocking)
+                  </td>
+                  <td className={r.simulated.status === r.current.status ? '' : 'sg-hub-changed'}>
+                    {GATE_LABEL[r.simulated.status]} ({r.simulated.blocking} blocking)
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </Card>
   );
@@ -391,32 +397,34 @@ function Scanners(props: {
         <p className="sg-hub-result" role="status">
           <strong>{outdated}</strong> pipeline(s) ran outdated scanners.
         </p>
-        <table className="sg-table">
-          <caption className="sg-visually-hidden">Scanner versions per pipeline</caption>
-          <thead>
-            <tr>
-              <th scope="col">Pipeline</th>
-              {tools.map((t) => (
-                <th key={t} scope="col">
-                  {t}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.definitionId}>
-                <td>{r.definitionName}</td>
+        <div className="sg-hub-scroll">
+          <table className="sg-table">
+            <caption className="sg-visually-hidden">Scanner versions per pipeline</caption>
+            <thead>
+              <tr>
+                <th scope="col">Pipeline</th>
                 {tools.map((t) => (
-                  <td key={t} className={r.outdated.includes(t) ? 'sg-hub-changed' : ''}>
-                    {r.versions[t] ?? <span className="sg-muted">not run</span>}
-                    {r.outdated.includes(t) ? ' (outdated)' : ''}
-                  </td>
+                  <th key={t} scope="col">
+                    {t}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.definitionId}>
+                  <td>{r.definitionName}</td>
+                  {tools.map((t) => (
+                    <td key={t} className={r.outdated.includes(t) ? 'sg-hub-changed' : ''}>
+                      {r.versions[t] ?? <span className="sg-muted">not run</span>}
+                      {r.outdated.includes(t) ? ' (outdated)' : ''}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </Card>
   );
@@ -435,41 +443,43 @@ function Training(props: { pipelines: PipelineSummary[] }): React.ReactElement {
         {entries.length === 0 ? (
           <p className="sg-empty">No findings with a CWE in the latest runs.</p>
         ) : (
-          <table className="sg-table">
-            <caption className="sg-visually-hidden">Most frequent weaknesses</caption>
-            <thead>
-              <tr>
-                <th scope="col">Weakness</th>
-                <th scope="col">Findings</th>
-                <th scope="col">Pipelines</th>
-                <th scope="col">Learn</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => (
-                <tr key={e.id}>
-                  <td>
-                    <strong>{e.id}</strong> {e.name === e.id ? '' : e.name}
-                  </td>
-                  <td>{e.findings}</td>
-                  <td>{e.pipelines}</td>
-                  <td>
-                    <a href={e.mitreUrl} target="_blank" rel="noopener noreferrer">
-                      MITRE
-                    </a>
-                    {e.owaspUrl !== undefined && (
-                      <>
-                        {' · '}
-                        <a href={e.owaspUrl} target="_blank" rel="noopener noreferrer">
-                          OWASP Cheat Sheet
-                        </a>
-                      </>
-                    )}
-                  </td>
+          <div className="sg-hub-scroll">
+            <table className="sg-table">
+              <caption className="sg-visually-hidden">Most frequent weaknesses</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Weakness</th>
+                  <th scope="col">Findings</th>
+                  <th scope="col">Pipelines</th>
+                  <th scope="col">Learn</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {entries.map((e) => (
+                  <tr key={e.id}>
+                    <td>
+                      <strong>{e.id}</strong> {e.name === e.id ? '' : e.name}
+                    </td>
+                    <td>{e.findings}</td>
+                    <td>{e.pipelines}</td>
+                    <td>
+                      <a href={e.mitreUrl} target="_blank" rel="noopener noreferrer">
+                        MITRE
+                      </a>
+                      {e.owaspUrl !== undefined && (
+                        <>
+                          {' · '}
+                          <a href={e.owaspUrl} target="_blank" rel="noopener noreferrer">
+                            OWASP Cheat Sheet
+                          </a>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </Card>
