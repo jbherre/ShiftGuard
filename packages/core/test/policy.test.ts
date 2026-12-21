@@ -20,7 +20,7 @@ describe('resolvePolicy', () => {
     expect(result).toMatchObject({
       ok: true,
       policy: {
-        tools: ['trivy', 'checkov'],
+        tools: ['trivy', 'checkov', 'gitleaks'],
         failOnSeverity: 'high',
         sources: { tools: 'default', failOnSeverity: 'default' },
       },
