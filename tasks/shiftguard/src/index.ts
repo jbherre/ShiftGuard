@@ -14,6 +14,9 @@ import { detectApplicableTools } from './detect/inventory.js';
 import { readTextFile } from './io/read-text.js';
 import { renderConsoleSummary } from './report/console.js';
 import { renderSummary } from './report/markdown.js';
+import { AdoPullRequestApi } from './pr/ado-client.js';
+import { pullRequestContext, type PullRequestMode } from './pr/context.js';
+import { decoratePullRequest } from './pr/decorate.js';
 import { ConfigurationError, runShiftGuard, type RunDeps } from './run.js';
 import { installTool, type InstallerDeps } from './tools/installer.js';
 
@@ -132,6 +135,7 @@ async function main(): Promise<void> {
   await publish(outcome.report, outcome.sarif, workDir);
   reportIssues(outcome.report);
   console.log(renderConsoleSummary(outcome.report));
+  await decorate(outcome.report, outcome.errors);
 
   tl.setVariable('ShiftGuardGateStatus', outcome.report.gate.status, false, true);
   tl.setVariable('ShiftGuardBlocking', String(outcome.report.gate.blocking), false, true);
@@ -177,6 +181,32 @@ async function publish(report: ScanReport, sarif: object, workDir: string): Prom
   if (tl.getBoolInput('publishSarifArtifact', false)) {
     // Conventional artifact name read by SARIF viewers in Azure DevOps.
     tl.uploadArtifact('CodeAnalysisLogs', sarifPath, 'CodeAnalysisLogs');
+  }
+}
+
+const PR_MODES: readonly PullRequestMode[] = ['comment-and-status', 'status', 'off'];
+
+/** Pull request comment and status. Best effort: a failure here never changes the gate. */
+async function decorate(report: ScanReport, errors: string[]): Promise<void> {
+  const input = tl.getInput('pullRequest') ?? '';
+  const mode = PR_MODES.find((m) => m === input) ?? 'comment-and-status';
+  const target = pullRequestContext(mode, (name) => tl.getVariable(name));
+  if (target.kind === 'skip') {
+    console.log(`Pull request decoration skipped: ${target.reason}`);
+    return;
+  }
+  // The job's own short-lived token (System.AccessToken); never a PAT.
+  const token = tl.getEndpointAuthorizationParameter('SystemVssConnection', 'AccessToken', true);
+  if (token === undefined || token === '') {
+    tl.warning('Pull request decoration skipped: the job access token is not available');
+    return;
+  }
+  tl.setSecret(token);
+  const api = new AdoPullRequestApi(target.context, token);
+  const problems = await decoratePullRequest(api, target.mode, target.context, report, errors);
+  for (const p of problems) tl.warning(`Pull request decoration: ${p}`);
+  if (problems.length === 0) {
+    console.log(`Pull request ${String(target.context.pullRequestId)} decorated (${mode})`);
   }
 }
 
