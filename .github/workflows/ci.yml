@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+      # In a real browser, with the security headers of the portal. The runner brings Chrome.
+      - run: npm run e2e -w @shiftguard/portal
       - run: npm run test:rules
       - run: npm run package
       # Dogfooding: scan this repository with the task just built (Linux, as on Azure Pipelines).

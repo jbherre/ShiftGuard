@@ -1,0 +1,37 @@
+{
+  "name": "@shiftguard/portal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShiftGuard web portal: static React app behind CloudFront. Holds no tokens; the API owns the session.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5175 --strictPort",
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@shiftguard/core": "0.1.0",
+    "@shiftguard/design": "0.1.0",
+    "@tanstack/react-query": "5.108.9",
+    "@tanstack/react-router": "1.171.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@shiftguard/api": "0.1.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.5"
+  }
+}
