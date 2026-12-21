@@ -81,12 +81,12 @@ steps:
       failOnSeverity: high # critical | high | medium | none
 ```
 
-| Input                  | Por defecto                       | Descripción                                                                                                                   |
-| ---------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `tools`                | de `shiftguard.yml`, si no `auto` | `auto` (cada escáner corre solo si el repo tiene archivos para él) o lista separada por comas: `trivy`, `checkov`, `gitleaks` |
-| `failOnSeverity`       | de `shiftguard.yml`, si no `high` | `critical`, `high`, `medium` o `none` (solo reporta)                                                                          |
-| `configFile`           | `shiftguard.yml` si existe        | Archivo de política, relativo a la raíz del repositorio                                                                       |
-| `publishSarifArtifact` | `true`                            | Publica el SARIF combinado como artefacto `CodeAnalysisLogs`                                                                  |
+| Input                  | Por defecto                       | Descripción                                                                                                                               |
+| ---------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`                | de `shiftguard.yml`, si no `auto` | `auto` (cada escáner corre solo si el repo tiene archivos para él) o lista separada por comas: `trivy`, `checkov`, `gitleaks`, `opengrep` |
+| `failOnSeverity`       | de `shiftguard.yml`, si no `high` | `critical`, `high`, `medium` o `none` (solo reporta)                                                                                      |
+| `configFile`           | `shiftguard.yml` si existe        | Archivo de política, relativo a la raíz del repositorio                                                                                   |
+| `publishSarifArtifact` | `true`                            | Publica el SARIF combinado como artefacto `CodeAnalysisLogs`                                                                              |
 
 La tarea publica dos variables de salida:
 
@@ -103,7 +103,9 @@ defecto. El log muestra de dónde salió cada valor efectivo.
 ```yaml
 version: 1
 
-tools: auto # o una lista: [trivy, checkov, gitleaks]
+tools: auto # o una lista: [trivy, checkov, gitleaks, opengrep]
+opengrep:
+  rules: [security/opengrep] # opcional: reglas propias, sumadas al paquete incluido
 failOnSeverity: high
 
 # Globs relativos al repositorio. Los hallazgos en estos archivos se descartan y cuentan como "excluded".

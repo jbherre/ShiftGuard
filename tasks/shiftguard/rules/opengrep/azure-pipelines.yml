@@ -1,0 +1,137 @@
+rules:
+  - id: sg-ado-persist-credentials
+    languages: [yaml]
+    severity: WARNING
+    message: >-
+      persistCredentials keeps the job's access token in the repository's git config, where
+      every later step (and any script or dependency it runs) can read it. Remove it, or
+      pass the token only to the step that pushes.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-522: Insufficiently Protected Credentials']
+      owasp-cicd: ['CICD-SEC-6: Insufficient Credential Hygiene']
+    pattern: |
+      persistCredentials: true
+
+  - id: sg-ado-access-token-inline
+    languages: [generic]
+    severity: WARNING
+    message: >-
+      $(System.AccessToken) is pasted into the script text, so it lands in the generated
+      script file and may reach logs. Map it to an environment variable
+      (env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)) and read it from there.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-532: Insertion of Sensitive Information into Log File']
+      owasp-cicd: ['CICD-SEC-6: Insufficient Credential Hygiene']
+    paths:
+      include: ['*.yml', '*.yaml']
+    patterns:
+      - pattern-regex: \$\(\s*System\.AccessToken\s*\)
+      - pattern-not-inside: 'SYSTEM_ACCESSTOKEN: $(System.AccessToken)'
+      - pattern-not-regex: (?i)^\s*[A-Z0-9_]+:\s*\$\(\s*System\.AccessToken\s*\)\s*$
+
+  - id: sg-ado-download-and-execute
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      A script downloads code and runs it in one step, without pinning or checking it.
+      Whoever controls that URL (or the network) controls the build agent. Download a
+      pinned version, verify its checksum or signature, then run it.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-494: Download of Code Without Integrity Check']
+      owasp-cicd: ['CICD-SEC-3: Dependency Chain Abuse']
+    paths:
+      include: ['*.yml', '*.yaml', '*.sh', '*.ps1']
+    pattern-either:
+      - pattern-regex: (?i)\b(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|k)?sh\b
+      - pattern-regex: (?i)\b(iex|invoke-expression)\b[^\n]*\b(iwr|invoke-webrequest|downloadstring|irm|invoke-restmethod)\b
+      - pattern-regex: (?i)\b(iwr|invoke-webrequest|irm|invoke-restmethod)\b[^\n|]*\|\s*(iex|invoke-expression)\b
+
+  - id: sg-ado-plaintext-secret-variable
+    languages: [yaml]
+    severity: ERROR
+    message: >-
+      A pipeline variable that looks like a credential has a literal value in the YAML, so
+      it is in the repository history and visible to anyone who can read it. Use a secret
+      variable, a variable group linked to Key Vault, or workload identity federation.
+    metadata:
+      security-severity: 9.5
+      cwe: ['CWE-798: Use of Hard-coded Credentials']
+      owasp-cicd: ['CICD-SEC-6: Insufficient Credential Hygiene']
+    pattern-either:
+      - patterns:
+          - pattern-inside: |
+              variables:
+                ...
+          - pattern: |
+              $NAME: $VALUE
+          - metavariable-regex:
+              metavariable: $NAME
+              regex: (?i).*(password|passwd|secret|token|api_?key|access_?key|private_?key|connection_?string).*
+          - metavariable-regex:
+              metavariable: $VALUE
+              regex: ^(?!\$\()(?!\$\{\{)(?!true$|false$)\S{6,}
+      - patterns:
+          - pattern-inside: |
+              variables:
+                ...
+          - pattern: |
+              - name: $NAME
+                value: $VALUE
+          - metavariable-regex:
+              metavariable: $NAME
+              regex: (?i).*(password|passwd|secret|token|api_?key|access_?key|private_?key|connection_?string).*
+          - metavariable-regex:
+              metavariable: $VALUE
+              regex: ^(?!\$\()(?!\$\{\{)(?!true$|false$)\S{6,}
+
+  - id: sg-ado-container-not-pinned
+    languages: [yaml]
+    severity: WARNING
+    message: >-
+      The job's container image is referenced by tag, which can be moved to different
+      content at any time. Pin it by digest (image@sha256:...) so every run uses the image
+      that was reviewed.
+    metadata:
+      security-severity: 5.5
+      cwe: ['CWE-829: Inclusion of Functionality from Untrusted Control Sphere']
+      owasp-cicd: ['CICD-SEC-3: Dependency Chain Abuse']
+    pattern-either:
+      # resources.containers: "container" is the alias, "image" is the reference.
+      - patterns:
+          - pattern-inside: |
+              resources:
+                containers:
+                  ...
+          - pattern: 'image: $IMG'
+          - metavariable-regex:
+              metavariable: $IMG
+              regex: ^(?!.*@sha256:[a-f0-9]{64})(?!\$)[\w./:-]+$
+      # Job-level "container:" is an image reference when it has a tag or a registry path
+      # (a bare word is a resource alias, checked above).
+      - patterns:
+          - pattern-inside: |
+              jobs:
+                ...
+          - pattern: 'container: $IMG'
+          - metavariable-regex:
+              metavariable: $IMG
+              regex: ^(?!.*@sha256:[a-f0-9]{64})(?!\$)[\w.-]+[:/][\w./:-]+$
+
+  - id: sg-ado-system-debug
+    languages: [yaml]
+    severity: INFO
+    message: >-
+      system.debug turns on verbose logs for every task, which can print internal
+      details. Enable it for a single run when troubleshooting, not in the YAML.
+    metadata:
+      security-severity: 3.0
+      cwe: ['CWE-532: Insertion of Sensitive Information into Log File']
+    pattern-either:
+      - pattern: |
+          system.debug: true
+      - pattern: |
+          - name: system.debug
+            value: true

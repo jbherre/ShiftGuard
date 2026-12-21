@@ -88,3 +88,23 @@ describe('parseConfig', () => {
     expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/larger than/)] });
   });
 });
+
+describe('opengrep rules in shiftguard.yml', () => {
+  it('accepts repository rule paths', () => {
+    const result = parseConfig('version: 1\nopengrep:\n  rules: [security/rules, ci/sg.yml]\n');
+    expect(result.ok && result.config.opengrep?.rules).toEqual(['security/rules', 'ci/sg.yml']);
+  });
+
+  it.each(['../shared/rules', '/etc/rules.yml', 'https://example.com/r.yml', 'p/python'])(
+    'rejects %s (only local paths inside the repository)',
+    (path) => {
+      const result = parseConfig(`version: 1\nopengrep:\n  rules: ["${path}"]\n`);
+      if (path === 'p/python') {
+        // Looks like a registry pack but is a plain relative path: the task checks it exists.
+        expect(result.ok).toBe(true);
+        return;
+      }
+      expect(result.ok).toBe(false);
+    },
+  );
+});

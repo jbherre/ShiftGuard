@@ -129,6 +129,18 @@ describe('scanner commands', () => {
     },
   );
 
+  it('opengrep uses the pinned pack, ignores in-code suppressions and adds repo rules locally', () => {
+    const cmd = buildCommand('opengrep', paths, { opengrepRules: ['p/python', 'ci/rules'] });
+    expect(cmd.sarifPath).toBe('/tmp/w/opengrep.sarif');
+    const args = cmd.args.join(' ');
+    expect(args).toContain('--config /task/rules/opengrep');
+    expect(args).toContain('--config ./p/python --config ./ci/rules');
+    expect(args).toContain('--disable-nosem');
+    expect(args).toContain('--x-ignore-semgrepignore-files');
+    expect(args).toContain('--no-rewrite-rule-ids');
+    expect(cmd.args.at(-1)).toBe('.');
+  });
+
   it('gitleaks ignores repository-controlled config and allowlists, and redacts', () => {
     const cmd = buildCommand('gitleaks', paths);
     expect(cmd.sarifPath).toBe('/tmp/w/gitleaks.sarif');
@@ -166,6 +178,7 @@ describe('installTool', () => {
         },
         checkov: { version: '1.0.0', platforms: {} },
         gitleaks: { version: '1.0.0', platforms: {} },
+        opengrep: { version: '1.0.0', platforms: {} },
       },
     };
   }
@@ -260,6 +273,8 @@ describe('runShiftGuard', () => {
           return readFile(join(FIXTURES, 'checkov.sarif'), 'utf8');
         if (path === '/work/gitleaks.sarif' && options.missingSarif !== 'gitleaks')
           return readFile(join(FIXTURES, 'gitleaks.sarif'), 'utf8');
+        if (path === '/work/opengrep.sarif' && options.missingSarif !== 'opengrep')
+          return readFile(join(FIXTURES, 'opengrep.sarif'), 'utf8');
         return files[path];
       },
       install: (tool) =>
@@ -269,6 +284,7 @@ describe('runShiftGuard', () => {
           path: `/bin/${tool}`,
         }),
       exec: options.exec ?? (() => Promise.resolve(options.exitCode ?? 0)),
+      resolveInRepo: (path) => Promise.resolve(path),
       detectTools: vi.fn((candidates: readonly ToolName[]) =>
         Promise.resolve(
           options.detect ?? {
@@ -298,13 +314,14 @@ describe('runShiftGuard', () => {
       configFile: null,
       sources: { failOnSeverity: 'default' },
     });
-    expect(report.summary.total).toBe(41);
+    expect(report.summary.total).toBe(49);
     expect(report.tools.map((t) => [t.name, t.status, t.findings])).toEqual([
       ['trivy', 'succeeded', 18],
       ['checkov', 'succeeded', 22],
       ['gitleaks', 'succeeded', 1],
+      ['opengrep', 'succeeded', 8],
     ]);
-    expect((sarif as { runs: unknown[] }).runs).toHaveLength(3);
+    expect((sarif as { runs: unknown[] }).runs).toHaveLength(4);
   });
 
   it('auto mode runs only the tools with something to scan', async () => {
@@ -334,7 +351,7 @@ describe('runShiftGuard', () => {
   it('auto mode reports why it ran everything', async () => {
     const deps = makeDeps({
       detect: {
-        selected: ['trivy', 'checkov', 'gitleaks'],
+        selected: ['trivy', 'checkov', 'gitleaks', 'opengrep'],
         skipped: [],
         evidence: {},
         complete: false,
@@ -344,6 +361,14 @@ describe('runShiftGuard', () => {
     const { report } = await runShiftGuard({ tools: '', failOnSeverity: '', configFile: '' }, deps);
     expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/running every tool/));
     expect(report.warnings).toContain('Repository has more than 10 entries; running every tool');
+  });
+
+  it('refuses repository rules that leave the repository', async () => {
+    const deps = makeDeps({ config: 'version: 1\nopengrep:\n  rules: [linked/rules]\n' });
+    deps.resolveInRepo = () => Promise.resolve(undefined);
+    await expect(
+      runShiftGuard({ tools: '', failOnSeverity: '', configFile: '' }, deps),
+    ).rejects.toThrow(/does not exist or points outside the repository/);
   });
 
   it('an explicit tool list skips detection', async () => {
@@ -366,7 +391,7 @@ describe('runShiftGuard', () => {
       { tools: '', failOnSeverity: '', configFile: '' },
       deps,
     );
-    expect(budgets).toEqual([20 * 60_000, 20 * 60_000, 10 * 60_000]);
+    expect(budgets).toEqual([20 * 60_000, 20 * 60_000, 10 * 60_000, 20 * 60_000]);
     expect(errors).toEqual(['trivy: stopped after 20 minute(s) (time budget exceeded)']);
     expect(report.gate.status).toBe('failed');
   });
@@ -374,6 +399,7 @@ describe('runShiftGuard', () => {
   it('applies shiftguard.yml: excludes, overrides and exceptions', async () => {
     const config = `
 version: 1
+tools: [trivy, checkov, gitleaks]
 failOnSeverity: critical
 exclude: ["demo/app/**"]
 severityOverrides:
@@ -461,6 +487,7 @@ describe('summaries', () => {
           : Promise.resolve(undefined),
       install: (tool) => Promise.resolve({ name: tool, version: '1', path: '/bin/x' }),
       exec: () => Promise.resolve(0),
+      resolveInRepo: (path) => Promise.resolve(path),
       detectTools: (candidates) =>
         Promise.resolve({ selected: [...candidates], skipped: [], evidence: {}, complete: true }),
       now: () => NOW,

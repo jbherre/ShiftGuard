@@ -102,6 +102,28 @@ export const TOOL_INFO: Readonly<Record<ToolName, ToolInfo>> = {
     // Secrets can be in any file type.
     appliesTo: 'always',
   },
+  opengrep: {
+    category: 'code',
+    title: 'Insecure code and pipeline patterns',
+    appliesTo: {
+      paths: [
+        '**/*.py',
+        '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+        '**/*.java',
+        '**/*.cs',
+        '**/*.go',
+        '**/*.{sh,ps1}',
+      ],
+      content: {
+        // Azure Pipelines YAML (any file name).
+        files: ['**/*.yml', '**/*.yaml'],
+        patterns: [
+          /^[ \t-]*(?:script|bash|pwsh|powershell|task|checkout|template):[ \t]/m,
+          /\$\(\s*System\.AccessToken\s*\)/,
+        ],
+      },
+    },
+  },
 };
 
 /** Bytes of a file read to apply content hints. */

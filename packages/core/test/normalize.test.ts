@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSarif, SarifValidationError } from '../src/index.js';
+import { normalizeSarif, SarifValidationError, type Finding } from '../src/index.js';
 import { fixture, sarif } from './helpers.js';
 
 describe('normalizeSarif with real Trivy output', () => {
@@ -291,5 +291,32 @@ describe('normalizeSarif with real Gitleaks output (redacted)', () => {
     const a = normalizeSarif(leak('generic-api-key', 2, { ...empty, commitSha: 'abc123' }));
     const b = normalizeSarif(leak('generic-api-key', 7, { ...empty, commitSha: 'abc123' }));
     expect(a.findings[0]?.fingerprint).toBe(b.findings[0]?.fingerprint);
+  });
+});
+
+describe('normalizeSarif with real Opengrep output (ShiftGuard rule pack)', () => {
+  const { findings, warnings } = normalizeSarif(fixture('opengrep.sarif'));
+
+  it('reads code and pipeline findings with their own rule ids', () => {
+    expect(warnings).toEqual([]);
+    expect(findings).toHaveLength(8);
+    expect(findings.every((f) => f.tool === 'opengrep')).toBe(true);
+    expect(findings.map((f) => f.ruleId)).toContain('sg-ado-persist-credentials');
+  });
+
+  it('uses the rule description as title instead of the generic "Opengrep Finding"', () => {
+    const sql = findings.find((f) => f.ruleId === 'sg-py-sql-injection');
+    expect(sql?.title).toBe('SQL built with string formatting');
+    expect(findings.some((f) => f.title.startsWith('Opengrep Finding'))).toBe(false);
+  });
+
+  it('takes severity from the rule security-severity score', () => {
+    const by = (id: string): Finding | undefined => findings.find((f) => f.ruleId === id);
+    expect(by('sg-ado-plaintext-secret-variable')).toMatchObject({
+      severity: 'critical',
+      severitySource: 'score',
+    });
+    expect(by('sg-py-sql-injection')).toMatchObject({ severity: 'high', file: 'app/views.py' });
+    expect(by('sg-ado-container-not-pinned')?.severity).toBe('medium');
   });
 });
