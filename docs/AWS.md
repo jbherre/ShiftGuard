@@ -20,7 +20,7 @@ flowchart LR
 
 ## 1. Desplegar
 
-El GUID de la organización está en `https://dev.azure.com/<organización>/_apis/connectionData`, campo `instanceId`.
+El GUID de la organización está en `https://dev.azure.com/<organización>/_apis/connectionData`, campo `instanceId`. Ábrelo en un navegador con la sesión iniciada en esa organización. No lo deduzcas de otros identificadores ni lo valides con `vstoken.dev.azure.com/<GUID>/.well-known/openid-configuration`: responde a cualquier GUID. Si es incorrecto, el paso de subida falla con `Could not assume role`, y su log muestra el emisor real (`OIDC Token generated: issuer`).
 
 ```bash
 export AWS_PROFILE=<perfil>
