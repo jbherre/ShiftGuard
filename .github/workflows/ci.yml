@@ -22,3 +22,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+      - run: npm run package
+      # Dogfooding: scan this repository with the task just built (Linux, as on Azure Pipelines).
+      - name: ShiftGuard scan
+        run: node .out/extension/tasks/shiftguard/dist/index.js
+        env:
+          BUILD_SOURCESDIRECTORY: ${{ github.workspace }}
+          AGENT_TEMPDIRECTORY: ${{ runner.temp }}
+          AGENT_TOOLSDIRECTORY: ${{ runner.tool_cache }}
+          INPUT_CONFIGFILE: shiftguard.yml
+          INPUT_PUBLISHSARIFARTIFACT: 'false'

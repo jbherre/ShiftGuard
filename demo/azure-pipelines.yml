@@ -1,0 +1,27 @@
+# Demo pipeline: copy demo/ into a repository of your Azure DevOps project, install the
+# ShiftGuard extension and run this pipeline. It is expected to FAIL: the demo is vulnerable
+# on purpose. Open the "ShiftGuard" tab of the run to explore the findings.
+trigger:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 1
+
+  - task: ShiftGuard@1
+    name: shiftguard # lets later steps read its output variables
+    displayName: ShiftGuard security scan
+    inputs:
+      # Empty values defer to shiftguard.yml in the repository root.
+      tools: '' # trivy,checkov
+      failOnSeverity: '' # critical | high | medium | none
+      configFile: shiftguard.yml
+      publishSarifArtifact: true
+
+  # Example: a later step that reads the task's output variables.
+  # - script: echo "Gate $(shiftguard.ShiftGuardGateStatus), $(shiftguard.ShiftGuardBlocking) blocking"
+  #   condition: always()

@@ -1,0 +1,9 @@
+# ShiftGuard policy for this repository (the CI scans ShiftGuard with ShiftGuard).
+version: 1
+
+tools: [trivy, checkov]
+failOnSeverity: high
+
+exclude:
+  - 'demo/**' # intentionally vulnerable sample, scanned by its own pipeline
+  - '**/test/fixtures/**' # scanner output used as test data
