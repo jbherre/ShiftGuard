@@ -1,7 +1,7 @@
 import type { Severity } from '../severity/severity.js';
 
 /** Scanners supported by this version of ShiftGuard. */
-export const TOOLS = ['trivy', 'checkov', 'gitleaks'] as const;
+export const TOOLS = ['trivy', 'checkov', 'gitleaks', 'opengrep'] as const;
 export type ToolName = (typeof TOOLS)[number];
 
 export const EXCEPTION_TYPES = [

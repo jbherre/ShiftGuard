@@ -22,6 +22,8 @@ export interface EffectivePolicy {
   exclude: string[];
   severityOverrides: Record<string, Severity>;
   exceptions: ExceptionEntry[];
+  /** Repository rule files or folders for Opengrep (in addition to the built-in pack). */
+  opengrepRules: string[];
   sources: { tools: SettingSource; failOnSeverity: SettingSource };
 }
 
@@ -97,6 +99,7 @@ export function resolvePolicy(inputs: PolicyInputs, config?: ShiftGuardConfig): 
       exclude: config?.exclude ?? [],
       severityOverrides: config?.severityOverrides ?? {},
       exceptions: config?.exceptions ?? [],
+      opengrepRules: config?.opengrep?.rules ?? [],
       sources: { tools: toolsSource, failOnSeverity: failSource },
     },
   };

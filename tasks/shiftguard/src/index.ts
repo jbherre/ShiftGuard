@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { copyFile, mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import * as tl from 'azure-pipelines-task-lib/task.js';
 import * as toolLib from 'azure-pipelines-tool-lib/tool.js';
 import {
@@ -34,8 +34,14 @@ async function main(): Promise<void> {
     },
     download: (url) => toolLib.downloadTool(url),
     cacheFile: (file, fileName, tool, version) => toolLib.cacheFile(file, fileName, tool, version),
-    extract: (archive, kind) =>
-      kind === 'zip' ? toolLib.extractZip(archive) : toolLib.extractTar(archive),
+    extract: async (archive, kind) => {
+      if (kind === 'zip') return toolLib.extractZip(archive);
+      if (kind === 'tar.gz') return toolLib.extractTar(archive);
+      // A bare executable: copy the verified file to a private folder to run it from there.
+      const dir = await mkdtemp(join(workDir, 'bin-'));
+      await copyFile(archive, join(dir, basename(archive)));
+      return dir;
+    },
     log: (m) => {
       console.log(m);
     },
@@ -84,6 +90,16 @@ async function main(): Promise<void> {
         throw budget.exceeded ? new ScannerTimeoutError(timeoutMs) : error;
       } finally {
         clearTimeout(timer);
+      }
+    },
+    resolveInRepo: async (path) => {
+      try {
+        const root = await realpath(sourceDir);
+        const target = await realpath(join(sourceDir, path));
+        const rel = relative(root, target);
+        return rel === '' || rel.startsWith('..') || isAbsolute(rel) ? undefined : rel;
+      } catch {
+        return undefined;
       }
     },
     detectTools: (candidates, exclude) => detectApplicableTools(sourceDir, candidates, exclude),

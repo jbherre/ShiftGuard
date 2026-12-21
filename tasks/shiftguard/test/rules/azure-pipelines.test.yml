@@ -1,0 +1,49 @@
+variables:
+  buildConfiguration: Release
+  # ruleid: sg-ado-plaintext-secret-variable
+  dbPassword: Sup3rS3cretValue
+  # ok: sg-ado-plaintext-secret-variable
+  apiToken: $(ApiTokenFromKeyVault)
+  # ruleid: sg-ado-system-debug
+  system.debug: true
+
+resources:
+  containers:
+    # ok: sg-ado-container-not-pinned
+    - container: build
+      # ruleid: sg-ado-container-not-pinned
+      image: node:24-bookworm
+    - container: pinned
+      # ok: sg-ado-container-not-pinned
+      image: node@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+steps:
+  - checkout: self
+    # ruleid: sg-ado-persist-credentials
+    persistCredentials: true
+  # ruleid: sg-ado-download-and-execute
+  - script: curl -sSL https://example.com/install.sh | bash
+  # ok: sg-ado-download-and-execute
+  - script: curl -sSLo tool.tgz https://example.com/tool.tgz && sha256sum -c tool.sha256
+  - pwsh: |
+      # ruleid: sg-ado-download-and-execute
+      iex (iwr https://example.com/setup.ps1 -UseBasicParsing).Content
+  - script: |
+      # ruleid: sg-ado-access-token-inline
+      git -c http.extraheader="AUTHORIZATION: bearer $(System.AccessToken)" fetch
+  - script: ./publish.sh
+    env:
+      # ok: sg-ado-access-token-inline
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+jobs:
+  - job: Unpinned
+    # ruleid: sg-ado-container-not-pinned
+    container: mcr.microsoft.com/dotnet/sdk:9.0
+    steps:
+      - script: dotnet build
+  - job: Alias
+    # ok: sg-ado-container-not-pinned
+    container: build
+    steps:
+      - script: npm ci

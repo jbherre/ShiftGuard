@@ -29,7 +29,19 @@ const DEFAULT_TIMEOUT_MINUTES = 20;
  * ShiftGuard controls: user input never reaches a scanner's command line.
  * Telemetry and update checks are disabled: a security scanner must not phone home.
  */
-export function buildCommand(tool: ToolName, paths: ScanPaths): ScannerCommand {
+export interface ScanOptions {
+  /** Repository-relative rule paths, already checked to stay inside the repository. */
+  opengrepRules: readonly string[];
+}
+
+/** Third-party and generated folders: never the project's own code. */
+const OPENGREP_SKIP = ['node_modules', 'bower_components', 'vendor', '.venv', 'venv', 'dist'];
+
+export function buildCommand(
+  tool: ToolName,
+  paths: ScanPaths,
+  options: ScanOptions = { opengrepRules: [] },
+): ScannerCommand {
   switch (tool) {
     case 'trivy': {
       const sarifPath = join(paths.workDir, 'trivy.sarif');
@@ -115,6 +127,37 @@ export function buildCommand(tool: ToolName, paths: ScanPaths): ScannerCommand {
           '--no-banner',
           '--log-level',
           'warn',
+        ],
+      };
+    }
+    case 'opengrep': {
+      const sarifPath = join(paths.workDir, 'opengrep.sarif');
+      return {
+        sarifPath,
+        okExitCodes: [0],
+        timeoutMinutes: DEFAULT_TIMEOUT_MINUTES,
+        args: [
+          'scan',
+          '--config',
+          join(paths.assetsDir, 'opengrep'),
+          // "./" keeps a local path like "p/python" from being read as a registry pack
+          // (which would download rules from the internet).
+          ...options.opengrepRules.flatMap((rule) => ['--config', `./${rule}`]),
+          // Keep the rule ids from the rule files ("sg-py-sql-injection"), not path-prefixed.
+          '--no-rewrite-rule-ids',
+          // A commit must not silence findings in the code under review: inline "nosem"
+          // comments and .semgrepignore files are ignored. Exceptions go in shiftguard.yml.
+          '--disable-nosem',
+          '--x-ignore-semgrepignore-files',
+          ...OPENGREP_SKIP.flatMap((dir) => ['--exclude', dir]),
+          '--max-target-bytes',
+          '1000000',
+          '--timeout',
+          '30',
+          '--sarif-output',
+          sarifPath,
+          '--quiet',
+          '.',
         ],
       };
     }

@@ -19,13 +19,14 @@ describe('detectApplicableTools (auto mode)', () => {
     const root = await repo({ 'README.md': '# hi', 'src/main.c': 'int main(){}' });
     const result = await detectApplicableTools(root, TOOLS, []);
     expect(result).toMatchObject({ complete: true, selected: ['gitleaks'] });
-    expect(result.skipped.map((s) => s.tool)).toEqual(['trivy', 'checkov']);
+    expect(result.skipped.map((s) => s.tool)).toEqual(['trivy', 'checkov', 'opengrep']);
   });
 
   it('finds lock files and IaC by name, in any folder', async () => {
     const root = await repo({ 'web/package-lock.json': '{}', 'infra/main.TF': '' });
     const result = await detectApplicableTools(root, TOOLS, []);
     expect(result.selected).toEqual(['trivy', 'checkov', 'gitleaks']);
+    expect(result.skipped.map((s) => s.tool)).toEqual(['opengrep']);
     expect(result.evidence).toMatchObject({
       trivy: 'web/package-lock.json',
       checkov: 'infra/main.TF',
@@ -42,6 +43,21 @@ describe('detectApplicableTools (auto mode)', () => {
   ])('recognizes %s by its content', async (path, content) => {
     const root = await repo({ [path]: content, 'config/app.yaml': 'name: x\n' });
     expect((await detectApplicableTools(root, ['checkov'], [])).evidence.checkov).toBe(path);
+  });
+
+  it.each([
+    ['src/api/handler.ts', 'export const x = 1;'],
+    ['svc/main.go', 'package main'],
+    ['ci/release.yml', 'steps:\n  - script: make\n'],
+    ['ci/token.yaml', 'value: $(System.AccessToken)\n'],
+  ])('runs code analysis for %s', async (path, content) => {
+    const root = await repo({ [path]: content });
+    expect((await detectApplicableTools(root, ['opengrep'], [])).evidence.opengrep).toBe(path);
+  });
+
+  it('does not take any YAML file for a pipeline', async () => {
+    const root = await repo({ 'config/app.yml': 'name: shop\nreplicas: 2\n' });
+    expect((await detectApplicableTools(root, ['opengrep'], [])).selected).toEqual([]);
   });
 
   it('ignores excluded paths, vendored folders and symlinks', async () => {

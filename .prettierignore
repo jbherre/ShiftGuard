@@ -9,3 +9,5 @@ demo/
 ui/public/sample-report.json
 # Raw scanner output, kept byte-for-byte
 **/test/fixtures/*.sarif
+# Opengrep rule tests: "ruleid" annotations point at exact lines
+tasks/shiftguard/test/rules/

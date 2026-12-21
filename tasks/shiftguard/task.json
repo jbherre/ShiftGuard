@@ -3,7 +3,7 @@
   "id": "94760efc-7d2f-4b59-b8e2-2a16103af3af",
   "name": "ShiftGuard",
   "friendlyName": "ShiftGuard security scan",
-  "description": "Runs Trivy, Checkov and Gitleaks, normalizes findings to SARIF, applies your shiftguard.yml policy and exceptions, and gates the build by severity.",
+  "description": "Runs Trivy, Checkov, Gitleaks and Opengrep, normalizes findings to SARIF, applies your shiftguard.yml policy and exceptions, and gates the build by severity.",
   "helpUrl": "https://github.com/jbherre/ShiftGuard",
   "helpMarkDown": "[ShiftGuard documentation](https://github.com/jbherre/ShiftGuard#readme)",
   "category": "Utility",
@@ -18,7 +18,7 @@
       "label": "Tools",
       "defaultValue": "",
       "required": false,
-      "helpMarkDown": "`auto` runs each scanner only when the repository has files for it. Or a comma-separated list: `trivy` (dependencies), `checkov` (IaC), `gitleaks` (secrets); listed tools always run. Empty uses shiftguard.yml, else `auto`."
+      "helpMarkDown": "`auto` runs each scanner only when the repository has files for it. Or a comma-separated list: `trivy` (dependencies), `checkov` (IaC), `gitleaks` (secrets), `opengrep` (code and pipeline YAML); listed tools always run. Empty uses shiftguard.yml, else `auto`."
     },
     {
       "name": "failOnSeverity",

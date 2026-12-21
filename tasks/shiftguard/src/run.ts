@@ -35,6 +35,11 @@ export interface RunDeps {
   install(tool: ToolName): Promise<InstalledTool>;
   /** Rejects when the scanner runs past timeoutMs (it is stopped first). */
   exec(binary: string, args: string[], cwd: string, timeoutMs: number): Promise<number>;
+  /**
+   * Resolves a repository-relative path on disk (symlinks included) and returns it only if
+   * it exists and stays inside the repository.
+   */
+  resolveInRepo(path: string): Promise<string | undefined>;
   /** Auto mode: which candidates have files to scan. */
   detectTools(candidates: readonly ToolName[], exclude: readonly string[]): Promise<DetectResult>;
   now(): Date;
@@ -68,6 +73,16 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
     throw new ConfigurationError(resolved.errors);
   }
   const policy = resolved.policy;
+  const opengrepRules: string[] = [];
+  for (const rule of policy.opengrepRules) {
+    const inside = await deps.resolveInRepo(rule);
+    if (inside === undefined) {
+      throw new ConfigurationError([
+        `opengrep.rules: "${rule}" does not exist or points outside the repository`,
+      ]);
+    }
+    opengrepRules.push(inside);
+  }
   deps.log(
     `Policy: tools=${policy.toolSelection === 'auto' ? `auto [${policy.tools.join(',')}]` : policy.tools.join(',')} (${policy.sources.tools}), failOnSeverity=${policy.failOnSeverity} (${policy.sources.failOnSeverity})`,
   );
@@ -105,7 +120,7 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
       try {
         const installed = await deps.install(tool);
         version = installed.version;
-        const command = buildCommand(tool, deps.paths);
+        const command = buildCommand(tool, deps.paths, { opengrepRules });
         const exitCode = await deps.exec(
           installed.path,
           command.args,
