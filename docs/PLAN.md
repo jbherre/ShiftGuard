@@ -145,7 +145,7 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 
 - Terraform: bucket S3 (KMS, versionado, bloqueo de acceso público, solo TLS), DynamoDB, Lambda de ingesta, Security Hub, rol IAM para el pipeline.
 - Service connection de AWS con **workload identity federation (OIDC)**: el pipeline obtiene credenciales temporales; ninguna llave guardada.
-- La tarea sube el SARIF a S3; la Lambda de ingesta guarda los hallazgos y los envía a Security Hub en formato ASFF (`BatchImportFindings`).
+- Un paso posterior a la tarea sube el reporte a S3; la Lambda de ingesta guarda los hallazgos y los envía a Security Hub en formato ASFF (`BatchImportFindings`). Decisiones en el [ADR 0009](adr/0009-aws-ingest.md), guía en [AWS.md](AWS.md).
 - Cruce con Amazon Inspector para imágenes en ECR (por digest de imagen).
 
 **Aceptación:** `terraform apply` crea todo en minutos y `terraform destroy` lo elimina sin residuos; los hallazgos aparecen en Security Hub; no existe ningún `AWS_ACCESS_KEY_ID` en ADO ni en el repo.

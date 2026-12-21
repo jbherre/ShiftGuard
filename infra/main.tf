@@ -1,0 +1,41 @@
+module "storage" {
+  source                = "./modules/storage"
+  account_id            = var.account_id
+  region                = var.region
+  report_retention_days = var.report_retention_days
+}
+
+module "pipeline_identity" {
+  source             = "./modules/pipeline-identity"
+  organization       = var.ado_organization
+  organization_id    = var.ado_organization_id
+  project            = var.ado_project
+  service_connection = var.ado_service_connection
+  reports_bucket_arn = module.storage.reports_bucket_arn
+  kms_key_arn        = module.storage.kms_key_arn
+  region             = var.region
+}
+
+module "security_services" {
+  source              = "./modules/security-services"
+  account_id          = var.account_id
+  manage_security_hub = var.manage_security_hub
+  enable_inspector    = var.enable_inspector
+}
+
+module "ingest" {
+  source              = "./modules/ingest"
+  account_id          = var.account_id
+  region              = var.region
+  bundle_dir          = "${path.root}/../services/ingest/dist"
+  reports_bucket_name = module.storage.reports_bucket_name
+  reports_bucket_arn  = module.storage.reports_bucket_arn
+  scans_table_name    = module.storage.scans_table_name
+  scans_table_arn     = module.storage.scans_table_arn
+  findings_table_name = module.storage.findings_table_name
+  findings_table_arn  = module.storage.findings_table_arn
+  kms_key_arn         = module.storage.kms_key_arn
+
+  # Imports fail until Security Hub is on.
+  depends_on = [module.security_services]
+}

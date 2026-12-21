@@ -82,10 +82,16 @@ steps:
 | `publishSarifArtifact` | `true`                             | Publish the merged SARIF as the `CodeAnalysisLogs` artifact                                                                        |
 
 Output variables: `ShiftGuardGateStatus` (`passed`, `passed-with-issues`, `failed`) and
-`ShiftGuardBlocking`, e.g. `$(shiftguard.ShiftGuardGateStatus)`.
+`ShiftGuardBlocking`, e.g. `$(shiftguard.ShiftGuardGateStatus)`. `ShiftGuardReportDir` is the folder
+with `shiftguard-report.json` and `shiftguard.sarif`, for later steps.
 
 Task inputs take precedence over `shiftguard.yml`, which takes precedence over the defaults.
 The log shows where each effective setting came from.
+
+### AWS Security Hub (optional)
+
+Send each main-branch report to AWS Security Hub with temporary credentials (OIDC, no stored
+keys). Terraform in `infra/` creates everything; the guide is [docs/AWS.md](docs/AWS.md) (Spanish).
 
 ### Project hub
 

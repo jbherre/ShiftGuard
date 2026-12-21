@@ -1,0 +1,69 @@
+variable "region" {
+  description = "AWS region for every resource."
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "account_id" {
+  description = "Expected AWS account; Terraform refuses to run against any other."
+  type        = string
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.account_id))
+    error_message = "account_id must have 12 digits."
+  }
+}
+
+variable "ado_organization" {
+  description = "Azure DevOps organization name, as in https://dev.azure.com/<name>."
+  type        = string
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9-]{0,49}$", var.ado_organization))
+    error_message = "ado_organization is the organization name only, without the URL."
+  }
+}
+
+variable "ado_organization_id" {
+  description = "Azure DevOps organization GUID (the OIDC issuer is vstoken.dev.azure.com/<GUID>)."
+  type        = string
+  validation {
+    condition     = can(regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", var.ado_organization_id))
+    error_message = "ado_organization_id must be a lowercase GUID."
+  }
+}
+
+variable "ado_project" {
+  description = "Azure DevOps project allowed to upload reports."
+  type        = string
+  validation {
+    # * and ? are wildcards in IAM resources; / would change the prefix.
+    condition     = can(regex("^[^/*?$]{1,64}$", var.ado_project))
+    error_message = "ado_project cannot contain / * ? or $."
+  }
+}
+
+variable "ado_service_connection" {
+  description = "Name of the AWS service connection (with OIDC) that may assume the pipeline role."
+  type        = string
+  validation {
+    condition     = can(regex("^[^/*?$]{1,100}$", var.ado_service_connection))
+    error_message = "ado_service_connection cannot contain / * ? or $."
+  }
+}
+
+variable "report_retention_days" {
+  description = "Days a report stays in S3."
+  type        = number
+  default     = 90
+}
+
+variable "manage_security_hub" {
+  description = "Enable Security Hub CSPM (without default standards). Set to false if the account already has it: destroy would disable it."
+  type        = bool
+  default     = true
+}
+
+variable "enable_inspector" {
+  description = "Enable Amazon Inspector for ECR images. Billed per image."
+  type        = bool
+  default     = false
+}
