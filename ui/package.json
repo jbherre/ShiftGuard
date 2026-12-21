@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json"
   },
   "devDependencies": {
-    "@types/react": "16.14.72",
+    "@types/react": "19.3.4",
     "@types/react-dom": "16.9.25",
     "esbuild": "0.28.2"
   },
@@ -20,7 +20,7 @@
     "azure-devops-extension-api": "5.282.0",
     "azure-devops-extension-sdk": "4.2.0",
     "azure-devops-ui": "2.283.0",
-    "react": "16.14.0",
+    "react": "19.3.1",
     "react-dom": "16.14.0",
     "zod": "4.6.7"
   }
