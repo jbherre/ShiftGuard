@@ -1,0 +1,82 @@
+/* Roles, not raw colors: components only use these variables. Severity colors were validated for
+   color blindness in both themes. */
+:root {
+  color-scheme: light;
+  --page: #fff;
+  --soft: #f1f6f6;
+  --raise: #fff;
+  --ink: #08262e;
+  --ink2: #48626a;
+  --line: #d3dfe1;
+  --line2: #8aa0a6;
+  --band: #08303a;
+  --band-ink: #f3f9f9;
+  --band-ink2: #a9c5cb;
+  --band-line: #2a5560;
+  --act: #0a6572;
+  --act-hover: #084e58;
+  --on-act: #fff;
+  --sel: #dcecee;
+  --critical: #8f0e58;
+  --high: #ea4218;
+  --medium: #dcaf0c;
+  --low: #1c72a6;
+  --info: #7f9297;
+  --bad: #b3261e;
+  --good: #17713f;
+  --bad-bg: #fdecea;
+  --good-bg: #e4f3ea;
+  --warn-bg: #fdf3d3;
+  --warn: #775800;
+  --r1: 4px;
+  --r2: 10px;
+  --sans: Archivo, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', Consolas, Menlo, monospace;
+  --gut: max(clamp(16px, 4vw, 56px), calc((100vw - 1360px) / 2));
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0a2129;
+  --soft: #102b34;
+  --raise: #122c33;
+  --ink: #eaf3f4;
+  --ink2: #a4bec4;
+  --line: #26444c;
+  --line2: #5e7c84;
+  --band-line: #2a5560;
+  --act: #62c6d2;
+  --act-hover: #8ad8e1;
+  --on-act: #04242b;
+  --sel: #1c434d;
+  --critical: #f551ad;
+  --high: #cf3a12;
+  --medium: #bc980f;
+  --low: #4b93de;
+  --info: #8fa6ab;
+  --bad: #ff9a8f;
+  --good: #7fd6a2;
+  --bad-bg: #40201f;
+  --good-bg: #12392a;
+  --warn-bg: #3a3010;
+  --warn: #f0cf6a;
+}
+.band {
+  --critical: #f551ad;
+  --high: #cf3a12;
+  --medium: #bc980f;
+  --low: #4b93de;
+  --info: #8fa6ab;
+  --ink: var(--band-ink);
+  --ink2: var(--band-ink2);
+  --line: var(--band-line);
+  --soft: #052229;
+  --bad: #ff9a8f;
+  --good: #7fd6a2;
+  --warn: #f0cf6a;
+  --line2: #5e8089;
+  --post: #fff;
+  --surface: var(--band);
+}
+.band {
+  color-scheme: dark;
+}

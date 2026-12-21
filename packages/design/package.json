@@ -1,0 +1,28 @@
+{
+  "name": "@shiftguard/design",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShiftGuard visual system: tokens, the gate, severities, states and motion. Shared by the portal and the Azure DevOps extension.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles/index.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shiftguard/core": "0.1.0",
+    "i18next": "27.2.16",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.4"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  }
+}

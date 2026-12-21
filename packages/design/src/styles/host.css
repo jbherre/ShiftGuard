@@ -1,0 +1,58 @@
+/* Inside Azure DevOps its typeface and blue win; the rest of the system does not change. */
+/* Dentro de Azure DevOps mandan su tipografía y su azul; el resto del sistema no cambia. */
+.host {
+  --sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --act: #0067b8;
+  --act-hover: #004e8c;
+  --sel: #e3eff9;
+  --ink: #1b1a19;
+  --ink2: #5a5856;
+  --line: #dfdedc;
+  --line2: #94918e;
+  --soft: #f6f5f4;
+  font-family: var(--sans);
+}
+:root[data-theme='dark'] .host {
+  --page: #1b1a19;
+  --soft: #252423;
+  --raise: #252423;
+  --act: #6cb8f6;
+  --act-hover: #9bd0fa;
+  --on-act: #0b2338;
+  --sel: #22394d;
+  --ink: #f3f2f1;
+  --ink2: #bebbb8;
+  --line: #3b3a39;
+  --line2: #797775;
+}
+.host h1,
+.host h2 {
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+.host h1 {
+  font-size: clamp(22px, 2.4vw, 28px);
+  max-width: none;
+}
+.host {
+  background: var(--page);
+  color: var(--ink);
+  font-size: 14px;
+  min-height: 100vh;
+}
+.host main {
+  padding: 24px 24px 72px;
+  gap: 36px;
+  max-width: 1500px;
+}
+.host .f input,
+.host .f select {
+  min-height: 36px;
+  font-size: 14px;
+}
+.host .tog span {
+  min-height: 36px;
+}
+.host td {
+  padding-block: 10px;
+}

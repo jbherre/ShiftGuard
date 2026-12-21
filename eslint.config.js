@@ -1,5 +1,6 @@
 // @ts-check
 import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
 import security from 'eslint-plugin-security';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -10,8 +11,11 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/coverage/**',
+      '**/test-results/**',
       '.out/**',
       'demo/**',
+      // Approved prototype, kept as reference: not shipped.
+      'design/**',
       // Intentionally insecure samples for the Opengrep rule tests (line-annotated).
       'tasks/shiftguard/test/rules/**',
     ],
@@ -53,7 +57,31 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/test/**/*.ts'],
+    files: ['ui/**/*.{ts,tsx}', 'portal/**/*.{ts,tsx}', 'packages/design/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    languageOptions: { globals: { ...globals.browser } },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      // React escapes texts; this is the way around it, and reports are untrusted.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'Reports are untrusted input: render them as text.',
+        },
+        {
+          selector: 'AssignmentExpression[left.property.name=/^(inner|outer)HTML$/]',
+          message: 'Reports are untrusted input: use textContent.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['portal/public/*.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    files: ['**/test/**/*.ts', '**/test/**/*.tsx'],
     rules: {
       // vitest mocks are asserted as properties (expect(fn).toHaveBeenCalled()).
       '@typescript-eslint/unbound-method': 'off',

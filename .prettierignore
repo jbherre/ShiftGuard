@@ -1,6 +1,9 @@
 node_modules
 dist
 coverage
+test-results
+# Approved prototype, kept as reference
+design/
 *.vsix
 package-lock.json
 

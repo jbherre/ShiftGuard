@@ -1,0 +1,550 @@
+/* La compuerta: un carril por pipeline, una celda por hallazgo, un poste para la política */
+.instrument {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 348px);
+  gap: clamp(28px, 3.5vw, 56px);
+  margin-top: clamp(20px, 2.5vw, 34px);
+  align-items: start;
+}
+.lanes {
+  --name: 148px;
+  --state: 158px;
+  --gap: 14px;
+  display: grid;
+  gap: var(--gap);
+}
+.scale-h {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 172px 12px 162px;
+  color: var(--ink2);
+  font-size: 13px;
+}
+.lane {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr) var(--state);
+  gap: 14px;
+  align-items: center;
+}
+.lane-name a,
+.lane-name b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lane-name a:hover {
+  text-decoration: underline;
+}
+.lane small {
+  display: block;
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track {
+  position: relative;
+  box-shadow: inset 0 1px 3px rgb(0 0 0/0.14);
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  border-radius: var(--r1);
+  background: var(--trk);
+  height: auto;
+}
+.cells {
+  --k: min(var(--cap, 30px), calc((100cqi - 30px) / (var(--A) + var(--B))));
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--R), var(--k));
+  grid-auto-columns: var(--k);
+  flex: none;
+  margin-block: 4px;
+  min-height: calc(var(--k) * var(--R));
+}
+.cells.a {
+  width: calc(var(--k) * var(--A));
+  direction: rtl;
+  margin-left: 4px;
+}
+.cells i {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.cells i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: calc(var(--z) * 100% - 2px);
+  height: calc(var(--z) * 100% - 2px);
+  border-radius: clamp(1px, calc(var(--k) * 0.14), 3px);
+  background: var(--c);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255/0.24),
+    inset 0 -1px 0 rgb(0 0 0/0.12);
+  transition:
+    opacity 0.16s ease,
+    transform 0.22s cubic-bezier(0.23, 1, 0.32, 1);
+  transition-delay: inherit;
+}
+@media (hover: hover) {
+  .lanes:not(.plain) .cells i:hover {
+    z-index: 2;
+  }
+  .lanes:not(.plain) .cells i:hover::before {
+    transform: scale(1.35);
+  }
+}
+.cells i.me::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+}
+.cells i[data-s='info']::before {
+  background: none;
+  border: 2px solid var(--c);
+}
+.plain .cells i {
+  cursor: default;
+}
+.post {
+  position: relative;
+  flex: none;
+  width: 6px;
+  align-self: stretch;
+  margin: 0 8px;
+}
+.post::before,
+.post::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--gap) / -2 - 0.5px) 0 50%;
+  background: var(--post);
+  transform-origin: top;
+  transition:
+    transform 0.5s cubic-bezier(0.77, 0, 0.175, 1),
+    background-color 0.3s ease;
+}
+.post::after {
+  inset: 50% 0 calc(var(--gap) / -2 - 0.5px);
+  transform-origin: bottom;
+}
+.lane:first-child .post::before {
+  top: -10px;
+  border-radius: 3px 3px 0 0;
+}
+.lane:last-child .post::after {
+  bottom: -10px;
+  border-radius: 0 0 3px 3px;
+}
+/* Carril libre: el poste se parte y deja el paso abierto */
+.lane.open .post::before,
+.lane.open .post::after {
+  transform: scaleY(0.3);
+  background: var(--good);
+}
+.sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--good) 55%, transparent));
+  transform-origin: left;
+  pointer-events: none;
+}
+.lanes.hl .cells i:not(.on)::before {
+  opacity: 0.16;
+}
+.cells i.gone::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--c);
+  opacity: 0.55;
+  transform: scale(0.72);
+}
+.lanes {
+  --trk: var(--soft);
+  --post: var(--ink);
+}
+.band .lanes {
+  --trk: #052229;
+  --post: #fff;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 22px 0 0 162px;
+}
+.keys a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.keys a:hover {
+  text-decoration: underline;
+}
+.keys .muted {
+  margin-left: auto;
+  align-self: center;
+}
+.sg {
+  width: 12px;
+  height: 12px;
+  fill: var(--c);
+  flex: none;
+}
+.sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: inherit;
+  white-space: nowrap;
+}
+[data-s='critical'] {
+  --c: var(--critical);
+  --z: 1;
+}
+[data-s='high'] {
+  --c: var(--high);
+  --z: 1;
+}
+[data-s='medium'] {
+  --c: var(--medium);
+  --z: 0.8;
+}
+[data-s='low'] {
+  --c: var(--low);
+  --z: 0.62;
+}
+[data-s='info'] {
+  --c: var(--info);
+  --z: 0.62;
+}
+.one.lanes {
+  margin-top: 16px;
+  padding-block: 8px;
+}
+.one .lane,
+.plain:not(.sim) .lane {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sim.lanes {
+  margin-top: 24px;
+}
+
+/* Vista de un pipeline: cada carril es una corrección que se puede marcar */
+.one-pipe h2 + .muted {
+  margin: 4px 0 26px;
+}
+.pick.lanes {
+  --gap: 8px;
+}
+.pick .lane {
+  grid-template-columns: minmax(200px, 268px) minmax(0, 1fr);
+  gap: 20px;
+}
+.one-pipe .keys {
+  margin-left: 0;
+}
+.lane-pick {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.lane-pick b {
+  display: block;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.verdict {
+  display: grid;
+  gap: 14px;
+}
+.verdict .hist {
+  margin-top: 4px;
+}
+.verdict h2 {
+  margin-top: 14px;
+}
+.lane-now .st {
+  font-size: 26px;
+  font-stretch: 108%;
+  gap: 10px;
+}
+.lane-now .st .i {
+  width: 28px;
+  height: 28px;
+}
+.lane-now small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink2);
+  font-size: 15px;
+}
+
+/* Plan de corrección */
+.plan {
+  display: grid;
+  gap: 12px;
+}
+.plan h2 + .muted {
+  margin-top: -6px;
+  font-size: 14px;
+}
+.plan ul {
+  border-top: 1px solid var(--line);
+}
+.plan ul.all {
+  max-height: 318px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: 10px;
+  scrollbar-width: thin;
+}
+.plan label {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.plan input,
+.lane-pick input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--ink2);
+  border-radius: var(--r1);
+  cursor: pointer;
+}
+.plan input::before,
+.lane-pick input::before {
+  content: '';
+  width: 10px;
+  height: 5px;
+  margin-top: -3px;
+  border: solid var(--chk);
+  border-width: 0 0 2.5px 2.5px;
+  transform: rotate(-45deg);
+  opacity: 0;
+}
+.plan,
+.pick {
+  --chk: var(--on-act);
+  --on: var(--act);
+}
+.band .plan,
+.band .pick {
+  --chk: #04242b;
+  --on: #5cc4d0;
+}
+.plan input:checked,
+.lane-pick input:checked {
+  background: var(--on);
+  border-color: var(--on);
+}
+.plan input:checked::before,
+.lane-pick input:checked::before {
+  opacity: 1;
+}
+.plan label:hover input,
+.lane-pick:hover input {
+  border-color: var(--ink);
+}
+.plan b {
+  display: block;
+  line-height: 1.3;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.plan small {
+  display: block;
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.gain {
+  text-align: right;
+}
+.gain b {
+  font-size: 18px;
+  font-stretch: 108%;
+}
+.plan-sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 14px;
+  min-height: 48px;
+}
+.band .btn.link {
+  color: #8ad8e1;
+}
+.plan .btn.link,
+.plan-sum .btn.link {
+  justify-self: start;
+  font-size: 14px;
+  flex: none;
+}
+
+/* Grupos por corrección */
+.groups details {
+  border-bottom: 1px solid var(--line);
+}
+.groups details:first-child {
+  border-top: 1px solid var(--line2);
+}
+.groups summary {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 130px;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.groups summary::-webkit-details-marker {
+  display: none;
+}
+.groups summary:hover {
+  background: var(--soft);
+}
+.chev {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+details[open] > summary .chev {
+  transform: rotate(90deg);
+}
+.g-t b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}
+.g-t small {
+  color: var(--ink2);
+  font-size: 13px;
+}
+.g-c {
+  display: flex;
+  gap: 16px;
+}
+.groups table {
+  margin: 0 0 20px 34px;
+  width: calc(100% - 34px);
+}
+.groups tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Historial de escaneos */
+.hist {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  max-width: 640px;
+  margin-bottom: 12px;
+}
+.hist li {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.hist i {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--good);
+}
+.hist i.bad {
+  background: var(--line2);
+}
+.hist [aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.hist [aria-current] i.bad {
+  background: var(--bad);
+}
+
+/* Compuerta pequeña, para filas */
+.mini {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+  height: 14px;
+}
+.mini i {
+  height: 8px;
+  background: var(--c);
+  margin-right: 2px;
+  border-radius: 2px;
+  min-width: 3px;
+}
+.mini b {
+  width: 3px;
+  height: 14px;
+  background: var(--ink);
+  border-radius: 2px;
+  margin: 0 3px 0 1px;
+  flex: none;
+}
+
+/* Estado de la compuerta */
+.st {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.st .i {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+}
+.st.fail {
+  color: var(--bad);
+}
+.st.ok {
+  color: var(--good);
+}
+.st.warn {
+  color: var(--warn);
+}
+.st.wait {
+  color: var(--act);
+}
+.st.off {
+  color: var(--ink2);
+}

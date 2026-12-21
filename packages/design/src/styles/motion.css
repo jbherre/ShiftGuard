@@ -1,0 +1,91 @@
+/* Capas de movimiento */
+.sparks {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 40;
+  pointer-events: none;
+}
+.roll {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.roll-now {
+  display: inline-block;
+}
+.roll-old {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r1);
+  background: none;
+  color: var(--ink2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.replay:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+.replay .i {
+  width: 14px;
+  height: 14px;
+}
+.scale-h {
+  align-items: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay {
+    display: none;
+  }
+}
+.scanning {
+  position: relative;
+}
+.scanning td {
+  background: linear-gradient(90deg, transparent 30%, var(--sel) 50%, transparent 70%) 100% 0/300vw
+    100% fixed;
+  animation: beam 1.6s linear infinite;
+}
+@keyframes beam {
+  from {
+    background-position: -150vw 0;
+  }
+  to {
+    background-position: 150vw 0;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+@keyframes line {
+  from {
+    transform: scaleY(0);
+  }
+}
+:root {
+  interpolate-size: allow-keywords;
+}
+.groups details::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 0.28s cubic-bezier(0.23, 1, 0.32, 1),
+    content-visibility 0.28s allow-discrete;
+}
+.groups details[open]::details-content {
+  height: auto;
+}
