@@ -9,7 +9,9 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./report-schema": "./src/report/schema.ts"
+    "./report-schema": "./src/report/schema.ts",
+    "./metrics": "./src/metrics/posture.ts",
+    "./roles": "./src/access/roles.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

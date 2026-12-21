@@ -1,0 +1,71 @@
+// Request and response shapes of a Lambda function URL, reduced to what the API uses.
+import { timingSafeEqual } from 'node:crypto';
+
+export interface Request {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  /** Lower-case names. */
+  headers: Record<string, string | undefined>;
+  cookies: Map<string, string>;
+}
+
+export interface Response {
+  status: number;
+  headers: Record<string, string>;
+  cookies?: string[];
+  body?: string;
+}
+
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+// Personal data and session state: never cached by CloudFront or the browser.
+const NO_STORE = { 'cache-control': 'no-store' };
+
+export function json(status: number, body: unknown, cookies?: string[]): Response {
+  return {
+    status,
+    headers: { ...NO_STORE, 'content-type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(body),
+    ...(cookies === undefined ? {} : { cookies }),
+  };
+}
+
+export function redirect(location: string, cookies: string[]): Response {
+  return { status: 302, headers: { ...NO_STORE, location }, cookies };
+}
+
+export function parseCookies(list: readonly string[]): Map<string, string> {
+  const cookies = new Map<string, string>();
+  for (const item of list) {
+    const at = item.indexOf('=');
+    if (at > 0) cookies.set(item.slice(0, at).trim(), item.slice(at + 1).trim());
+  }
+  return cookies;
+}
+
+/**
+ * __Host-: the browser only accepts it over https, for this exact host and for every path, so
+ * another subdomain cannot plant it.
+ */
+export function setCookie(
+  name: string,
+  value: string,
+  sameSite: 'Strict' | 'Lax',
+  maxAgeSeconds: number,
+): string {
+  return `__Host-${name}=${value}; Path=/; Secure; HttpOnly; SameSite=${sameSite}; Max-Age=${String(maxAgeSeconds)}`;
+}
+
+export function sameText(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
