@@ -11,9 +11,22 @@
 > build según la severidad. Cada ejecución tiene una pestaña **ShiftGuard** para explorar los
 > hallazgos.
 
-![Pestaña ShiftGuard en una ejecución del pipeline](docs/images/shiftguard-tab.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/portal-overview-dark.png" />
+  <img src="docs/images/portal-overview-light.png" alt="Portal de ShiftGuard: un carril por pipeline, una celda por hallazgo y los arreglos que abren la compuerta" />
+</picture>
 
-🚧 **Estado:** Fase 1 (MVP). La tarea, la pestaña y el demo funcionan. La extensión está en vista previa privada en el Marketplace.
+<sub>El portal web con datos de ejemplo. Cada celda es un hallazgo; lo que queda a la izquierda del poste detiene el build. Marca un arreglo y mira qué pipeline se abre.</sub>
+
+| Parte                                        | Estado                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------- |
+| Tarea de pipeline, pull requests y escáneres | Funciona. Vista previa privada en el Marketplace                          |
+| Pestaña del build y hub del proyecto         | Funciona. La interfaz nueva de estas imágenes sale con la próxima versión |
+| AWS: reportes, historial y Security Hub      | Funciona, opcional                                                        |
+| Portal web: resumen, pipelines y hallazgos   | Construido y probado, aún sin desplegar                                   |
+| Excepciones y auditoría en el portal         | Siguiente entrega                                                         |
+
+[Recorrido rápido](#recorrido-rápido) · [Cómo funciona](#cómo-funciona) · [Instalación](#instalación) · [Desarrollo](#desarrollo) · [Documentación](docs/README.md)
 
 ## Por qué
 
@@ -22,26 +35,56 @@ formato, su propia escala de severidad y su propia forma de ignorar hallazgos. L
 quedan ignorados para siempre y nadie sabe quién aceptó qué riesgo. ShiftGuard pone una sola
 política, un solo reporte y un solo proceso de excepciones delante de todos.
 
+## Recorrido rápido
+
+### Saber qué arreglar primero
+
+130 hallazgos no son 130 tareas. ShiftGuard los agrupa por el cambio que los cierra y pone primero
+los que desbloquean builds. Cada hallazgo muestra la actualización más pequeña que lo corrige.
+
+![Un hallazgo en el portal: cómo arreglarlo, dónde está y cuándo vence](docs/images/portal-finding.png)
+
+### En cada ejecución del pipeline
+
+La pestaña **ShiftGuard** muestra qué detuvo el build, archivo por archivo, y permite solicitar una
+excepción.
+
+![Pestaña ShiftGuard de un build: carriles por archivo y arreglos que abren la compuerta](docs/images/build-tab.png)
+
+### Para todo el proyecto
+
+El hub compara los pipelines y simula otra política antes de cambiar `shiftguard.yml`.
+
+![Hub del proyecto con el simulador de política, tema oscuro](docs/images/hub-dark.png)
+
+### Además
+
+|                                                         Un pipeline y sus últimos escaneos                                                          |                                         En el teléfono                                         |
+| :-------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------: |
+| <img src="docs/images/portal-pipeline.png" width="560" alt="Un pipeline: sus arreglos, su compuerta y los hallazgos que detuvieron cada escaneo" /> | <img src="docs/images/portal-phone.png" width="200" alt="Resumen del portal en un teléfono" /> |
+
+En español e inglés, con tema claro y oscuro, usable con teclado y probado con axe contra WCAG 2.2 AA.
+
 ## Cómo funciona
 
 ```mermaid
 flowchart LR
-    dev[Push / PR del desarrollador] --> pipe[Azure Pipeline]
-    subgraph agent[Agente Linux]
-        task[Tarea ShiftGuard@1]
-        lock[(tools.lock.json<br/>versiones fijas + SHA-256)]
-        trivy[Trivy<br/>dependencias / CVEs]
-        checkov[Checkov<br/>IaC / Dockerfile]
-        task -- verifica e instala --> lock
-        task --> trivy & checkov
-        trivy & checkov -- SARIF --> norm[Normaliza<br/>severidad, fingerprints]
-        norm --> policy[shiftguard.yml<br/>exclusiones, ajustes, excepciones]
+    dev[Push o pull request] --> task
+    subgraph ado[Azure DevOps]
+        task[Tarea ShiftGuard@1] --> scan[Trivy, Checkov,<br/>Gitleaks, Opengrep]
+        scan -- SARIF --> norm[Normaliza]
+        norm --> policy[Política y excepciones<br/>shiftguard.yml]
         policy --> gate{Gate de severidad}
+        gate --> views[Pestaña, hub<br/>y comentario en el PR]
     end
-    pipe --> task
-    gate -- pasa / falla --> pipe
-    gate --> out[Resumen del run · issues del pipeline<br/>SARIF en CodeAnalysisLogs · adjunto del reporte]
-    out --> tab[Pestaña ShiftGuard<br/>React + azure-devops-ui]
+    subgraph aws[AWS, opcional]
+        s3[(S3 reportes)] --> ingest[Lambda ingest]
+        ingest --> db[(DynamoDB)]
+        ingest --> hub[Security Hub]
+        db --> api[Lambda API]
+        api --> portal[Portal web]
+    end
+    gate -- reporte, OIDC --> s3
 ```
 
 1. **Instalación verificada.** Las versiones de los escáneres están fijadas en `tools.lock.json`,
@@ -102,7 +145,11 @@ defecto. El log muestra de dónde salió cada valor efectivo.
 
 ### AWS Security Hub (opcional)
 
-Envía el reporte de cada build de la rama principal a AWS Security Hub con credenciales temporales (OIDC, sin llaves guardadas). Terraform crea todo desde `infra/`; la guía está en [docs/AWS.md](docs/AWS.md).
+Envía el reporte de cada build de la rama principal a AWS Security Hub con credenciales temporales (OIDC, sin llaves guardadas). Terraform crea todo desde `infra/`; la guía, con cada servicio de AWS, su costo y sus límites, está en [docs/AWS.md](docs/AWS.md).
+
+### Portal web (opcional)
+
+Un solo lugar para los pipelines de todos los proyectos, con inicio de sesión, MFA y roles. Aún no está desplegado; puedes probarlo en tu computador con datos de ejemplo (ver [Desarrollo](#desarrollo)). Guía: [docs/PORTAL.md](docs/PORTAL.md).
 
 ### Hub del proyecto
 
@@ -202,6 +249,9 @@ Proceso completo: [docs/security/exception-management.md](docs/security/exceptio
   - Dependencias npm con versión exacta y scripts de instalación desactivados.
   - GitHub Actions fijadas por commit.
   - CodeQL, OpenSSF Scorecard y Dependabot con periodo de espera.
+- **Portal:**
+  - El navegador nunca recibe tokens.
+  - Content Security Policy estricta con Trusted Types; cada página se prueba en un navegador real con esa política.
 - **Entrada no confiable:**
   - El SARIF y el adjunto del reporte se validan con esquemas y límites de tamaño.
   - Las rutas no pueden salir del repositorio.
@@ -226,10 +276,14 @@ El gate falla con unos 130 hallazgos, y uno queda suprimido por una aceptación 
 ```text
 packages/core     Normalización SARIF, política, excepciones y gate (TypeScript puro, 99 % de cobertura)
 tasks/shiftguard  La tarea de pipeline ShiftGuard@1 (azure-pipelines-task-lib)
-ui                La pestaña ShiftGuard (React 16 + azure-devops-ui, las versiones que hospeda Azure DevOps)
+packages/design   Interfaz compartida: componentes, temas, movimiento y textos en dos idiomas (React 19)
+ui                La pestaña del build y el hub, dentro de Azure DevOps
+portal            El portal web (React 19 + Vite, estático)
+services          Lambdas de AWS: ingesta de reportes y API del portal
 demo              Ejemplo vulnerable a propósito y su pipeline
 docs              Plan, arquitectura, ADRs, modelo de amenazas, proceso de excepciones
-infra             Backend en AWS con Terraform (Fase 3)
+infra             Infraestructura de AWS con Terraform
+design            Prototipo aprobado de la interfaz
 ```
 
 ## Desarrollo
@@ -239,7 +293,10 @@ nvm use                  # Node 24 LTS
 npm ci                   # solo el lockfile, sin scripts de instalación
 npm run verify           # formato, lint, tipos y pruebas con cobertura
 npm run package          # compila la tarea y la UI, genera .out/*.vsix
-npm run dev -w @shiftguard/ui   # la pestaña con un reporte de ejemplo en http://localhost:5173
+npm run dev -w @shiftguard/ui          # pestaña y hub (?view=hub), http://localhost:5173
+npm run dev -w @shiftguard/portal      # portal con datos de ejemplo, sin AWS, http://localhost:5174
+npm run e2e -w @shiftguard/portal      # pruebas en navegador y accesibilidad (requiere Google Chrome)
+npm run screenshots -w @shiftguard/portal   # vuelve a tomar las imágenes de esta página
 ```
 
 ### Publicar una versión
@@ -257,13 +314,15 @@ corto. Si todo sale bien, crea un commit local y la etiqueta `vX.Y.Z`; el push l
 
 ## Hoja de ruta
 
-| Fase | Alcance                                                                                 |
-| ---- | --------------------------------------------------------------------------------------- |
-| 1    | Tarea con Trivy y Checkov, SARIF, gate, excepciones, pestaña del run y demo ✅          |
-| 2    | Gitleaks y Opengrep, integración con pull requests, hub de proyecto con tendencias ✅   |
-| 3    | AWS: Security Hub (ASFF), S3 para SARIF, Inspector para ECR y OIDC sin llaves guardadas |
-| 4    | Portal web: flujo de excepciones, tableros e inicio de sesión con Entra ID              |
-| 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints  |
+| Fase | Alcance                                                                                       |
+| ---- | --------------------------------------------------------------------------------------------- |
+| 1    | Tarea con Trivy y Checkov, SARIF, gate, excepciones, pestaña del run y demo ✅                |
+| 2    | Gitleaks y Opengrep, integración con pull requests, hub de proyecto con tendencias ✅         |
+| 3    | AWS: Security Hub (ASFF), S3 para SARIF, Inspector para ECR y OIDC sin llaves guardadas ✅    |
+| 4    | Portal web: hallazgos y arreglos (construido, sin desplegar), excepciones, auditoría y avisos |
+| 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints        |
+
+Toda la documentación, por tema: [docs/README.md](docs/README.md).
 
 Detalles: [docs/PLAN.md](docs/PLAN.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 [docs/POSTURE.md](docs/POSTURE.md) · [docs/PROVISIONING.md](docs/PROVISIONING.md) ·

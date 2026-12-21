@@ -4,6 +4,8 @@
 - Fecha: 2026-12-21
 - Depende de: [ADR 0001](0001-portal-hosting.md) (portal propio en AWS con patrón BFF)
 
+> El [ADR 0011](0011-shared-interface.md) reemplaza los componentes, tablas, gráficos y formularios de esta decisión. React, Vite, TanStack Router y Query siguen vigentes.
+
 ## Contexto y requisitos
 
 El portal es una **aplicación interna autenticada** (dashboard, tablas, formularios de excepciones, auditoría). Requisitos que filtran la elección:

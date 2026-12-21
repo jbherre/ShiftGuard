@@ -12,6 +12,54 @@ flowchart LR
   L -.->|tras 2 reintentos| Q["SQS failures"]
 ```
 
+## Servicios que usa
+
+| Servicio            | Para qué sirve aquí                                                              | Estado         |
+| ------------------- | -------------------------------------------------------------------------------- | -------------- |
+| IAM y STS           | El pipeline recibe credenciales temporales que solo permiten subir reportes      | Ingesta        |
+| S3                  | Guarda los reportes 90 días y el estado de Terraform                             | Ingesta        |
+| Lambda `ingest`     | Valida cada reporte y actualiza qué hallazgos siguen, se corrigieron o volvieron | Ingesta        |
+| DynamoDB            | Escaneos y hallazgos; con el portal, también pipelines y sesiones                | Ingesta/portal |
+| Security Hub        | Muestra los hallazgos junto a los demás de la cuenta                             | Ingesta        |
+| SQS                 | Conserva 14 días los reportes que fallaron                                       | Ingesta        |
+| KMS                 | Cifra reportes y tablas con una clave propia que rota                            | Ingesta        |
+| CloudWatch Logs     | Registros de las Lambdas, 30 días                                                | Ingesta        |
+| CloudFront          | Única entrada del portal: HTTPS, cabeceras de seguridad y caché                  | Portal         |
+| S3 (páginas)        | Archivos del portal; solo CloudFront puede leerlos                               | Portal         |
+| Lambda `api`        | Sesión, permisos y consultas                                                     | Portal         |
+| Cognito             | Usuarios, contraseña, MFA obligatorio y un grupo por rol                         | Portal         |
+| SSM Parameter Store | Configuración de la API, sin secretos                                            | Portal         |
+| Inspector           | Revisa imágenes de contenedor en ECR                                             | Apagado        |
+
+La parte **Ingesta** funciona hoy. La parte **Portal** está escrita en Terraform y aún no se ha desplegado.
+
+```mermaid
+flowchart LR
+  U["Navegador"] --> CF["CloudFront"]
+  CF --> W["S3 páginas"]
+  CF -->|"/api/*, petición firmada"| A["Lambda api"]
+  U -->|"contraseña y MFA"| C["Cognito"]
+  A -->|"canjea el código"| C
+  A --> D[("DynamoDB")]
+  A --> P["SSM configuración"]
+```
+
+## Capacidad
+
+Nadie ha hecho aún una prueba de carga. Estas cifras son una estimación.
+
+CloudFront, S3, Cognito y DynamoDB (bajo demanda) crecen solos. El límite es Lambda: una cuenta nueva puede tener **10 ejecuciones simultáneas**, que comparten `ingest` y `api`.
+
+| Si cada petición tarda | Peticiones por segundo con 10 ejecuciones | Personas usando el portal a la vez\* |
+| ---------------------- | ----------------------------------------: | -----------------------------------: |
+| 200 ms                 |                                        50 |                             unas 500 |
+| 500 ms                 |                                        20 |                             unas 200 |
+
+\* Suponiendo una petición cada 10 segundos por persona.
+
+- **Para crecer:** pedir a AWS que suba el límite de ejecuciones simultáneas. La solicitud no tiene costo; el uso adicional, sí.
+- **Siguiente límite:** la API lee todos los hallazgos para responder. Con muchos miles tardará más, y habrá que guardar resúmenes ya calculados.
+
 ## Requisitos
 
 - Una cuenta de AWS y un perfil con permisos de administración **de esa cuenta**.
