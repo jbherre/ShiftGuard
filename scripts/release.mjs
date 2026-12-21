@@ -117,6 +117,9 @@ if (dryRun) {
 }
 
 // 5. Publish. tfx only takes the PAT as an argument; it is not logged.
+// --no-wait-validation: once the upload is accepted the version exists. Waiting for the
+// Marketplace validation can time out after a successful upload, and treating that as a
+// failure would undo the bump of a version that was in fact published.
 const token = process.env.AZURE_DEVOPS_EXT_PAT || (await askSecret('Marketplace PAT (hidden): '));
 if (!token) {
   await restore();
@@ -125,7 +128,18 @@ if (!token) {
 try {
   execFileSync(
     join(root, 'node_modules/.bin/tfx'),
-    ['extension', 'publish', '--vsix', vsix, '--auth-type', 'pat', '--token', token, '--no-prompt'],
+    [
+      'extension',
+      'publish',
+      '--vsix',
+      vsix,
+      '--auth-type',
+      'pat',
+      '--token',
+      token,
+      '--no-prompt',
+      '--no-wait-validation',
+    ],
     { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] },
   );
 } catch {
@@ -139,7 +153,12 @@ if (bump !== 'keep') {
   git('commit', '-m', `chore(release): ${tag}`);
 }
 git('tag', '-a', tag, '-m', `ShiftGuard ${tag}`);
-console.log(`\nPublished ${next}. Organizations with the extension installed update on their own.`);
+console.log(
+  `\nUploaded ${next}. The Marketplace validates it in a few minutes; then organizations`,
+);
+console.log(
+  'with the extension installed update on their own (new scopes need an admin approval).',
+);
 console.log(`Local commit and tag ${tag} created. Push them with:`);
 console.log(`  git push && git push origin ${tag}`);
 
