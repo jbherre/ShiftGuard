@@ -18,6 +18,7 @@ import {
   sortFindings,
   type FindingFilter,
   type FindingStatus,
+  type StatusFilter,
 } from '../shared/filters.js';
 import { SEVERITIES, type Report, type ReportFinding, type Severity } from '../shared/report.js';
 
@@ -32,6 +33,7 @@ const GATE = {
 export function ShiftGuardView(props: { report: Report }): React.ReactElement {
   const { report } = props;
   const threshold = report.gate.threshold;
+  const scope = report.gate.scope ?? 'all';
   const [criteria, setCriteria] = React.useState<FindingFilter>(EMPTY_FILTER);
   const [limit, setLimit] = React.useState(PAGE_SIZE);
   const [selected, setSelected] = React.useState<ReportFinding | undefined>(undefined);
@@ -54,7 +56,7 @@ export function ShiftGuardView(props: { report: Report }): React.ReactElement {
         tools: filter.getFilterItemValue<string[]>('tool') ?? [],
         severities: filter.getFilterItemValue<Severity[]>('severity') ?? [],
         files: filter.getFilterItemValue<string[]>('file') ?? [],
-        statuses: filter.getFilterItemValue<FindingStatus[]>('status') ?? [],
+        statuses: filter.getFilterItemValue<StatusFilter[]>('status') ?? [],
       });
       setLimit(PAGE_SIZE);
     };
@@ -66,8 +68,8 @@ export function ShiftGuardView(props: { report: Report }): React.ReactElement {
 
   const sorted = React.useMemo(() => sortFindings(report.findings), [report]);
   const visible = React.useMemo(
-    () => applyFilter(sorted, criteria, threshold),
-    [sorted, criteria, threshold],
+    () => applyFilter(sorted, criteria, threshold, scope),
+    [sorted, criteria, threshold, scope],
   );
   const options = React.useMemo(
     () => ({
@@ -103,6 +105,15 @@ export function ShiftGuardView(props: { report: Report }): React.ReactElement {
             {' · '}
             {report.policy.configFile ?? 'no shiftguard.yml (task inputs / defaults)'}
           </div>
+          {report.comparison !== undefined && (
+            <div className="sg-muted">
+              vs <strong>{report.comparison.baseline.branch}</strong> (build{' '}
+              {report.comparison.baseline.buildId}): {report.comparison.new} new (
+              {report.comparison.newBlocking} at or above {threshold}) · {report.comparison.fixed}{' '}
+              fixed
+              {scope === 'new' ? ' · the gate blocks only new findings' : ''}
+            </div>
+          )}
         </div>
       </section>
 
@@ -176,6 +187,14 @@ export function ShiftGuardView(props: { report: Report }): React.ReactElement {
             { id: 'blocking', text: 'Blocking' },
             { id: 'active', text: 'Active, not blocking' },
             { id: 'suppressed', text: 'Suppressed' },
+            ...(report.comparison === undefined
+              ? []
+              : [
+                  {
+                    id: 'new',
+                    text: `New in this pull request (${String(report.comparison.new)})`,
+                  },
+                ]),
           ]}
           selection={selections.status}
           placeholder="Status"
@@ -208,7 +227,7 @@ export function ShiftGuardView(props: { report: Report }): React.ReactElement {
                 <FindingRow
                   key={f.fingerprint}
                   finding={f}
-                  status={findingStatus(f, threshold)}
+                  status={findingStatus(f, threshold, scope)}
                   onOpen={() => {
                     setSelected(f);
                   }}
@@ -238,6 +257,7 @@ export function ShiftGuardView(props: { report: Report }): React.ReactElement {
         <FindingDetail
           finding={selected}
           threshold={threshold}
+          scope={scope}
           onDismiss={() => {
             setSelected(undefined);
           }}
@@ -263,6 +283,7 @@ function FindingRow(props: {
       <td>
         <SeverityBadge severity={f.severity} muted={suppressed} />
         {props.status === 'blocking' && <span className="sg-blocking-tag">blocking</span>}
+        {f.introduced === true && <span className="sg-new-tag">new</span>}
       </td>
       <td>
         <button type="button" className="sg-link-button sg-rule" onClick={props.onOpen}>

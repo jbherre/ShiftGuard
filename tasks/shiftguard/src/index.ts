@@ -15,6 +15,7 @@ import { readTextFile } from './io/read-text.js';
 import { renderConsoleSummary } from './report/console.js';
 import { renderSummary } from './report/markdown.js';
 import { AdoPullRequestApi } from './pr/ado-client.js';
+import { baselineSource, loadBaseline } from './pr/baseline.js';
 import { pullRequestContext, type PullRequestMode } from './pr/context.js';
 import { decoratePullRequest } from './pr/decorate.js';
 import { ConfigurationError, runShiftGuard, type RunDeps } from './run.js';
@@ -106,6 +107,17 @@ async function main(): Promise<void> {
       }
     },
     detectTools: (candidates, exclude) => detectApplicableTools(sourceDir, candidates, exclude),
+    loadBaseline: async () => {
+      const target = baselineSource((name) => tl.getVariable(name));
+      if (target.kind === 'skip') return undefined;
+      const auth = jobToken();
+      if (!auth) return undefined;
+      const baseline = await loadBaseline(target.source, auth);
+      if (baseline === undefined) {
+        console.log(`No ShiftGuard report found on ${target.source.targetBranch} to compare with`);
+      }
+      return baseline;
+    },
     now: () => new Date(),
     log: (m) => {
       console.log(m);
@@ -128,6 +140,7 @@ async function main(): Promise<void> {
       tools: tl.getInput('tools') ?? '',
       failOnSeverity: tl.getInput('failOnSeverity') ?? '',
       configFile: tl.getInput('configFile') ?? '',
+      gateOn: tl.getInput('gateOn') ?? '',
     },
     deps,
   );
@@ -195,14 +208,12 @@ async function decorate(report: ScanReport, errors: string[]): Promise<void> {
     console.log(`Pull request decoration skipped: ${target.reason}`);
     return;
   }
-  // The job's own short-lived token (System.AccessToken); never a PAT.
-  const token = tl.getEndpointAuthorizationParameter('SystemVssConnection', 'AccessToken', true);
-  if (token === undefined || token === '') {
+  const auth = jobToken();
+  if (!auth) {
     tl.warning('Pull request decoration skipped: the job access token is not available');
     return;
   }
-  tl.setSecret(token);
-  const api = new AdoPullRequestApi(target.context, token);
+  const api = new AdoPullRequestApi(target.context, auth);
   const problems = await decoratePullRequest(api, target.mode, target.context, report, errors);
   for (const p of problems) tl.warning(`Pull request decoration: ${p}`);
   if (problems.length === 0) {
@@ -225,6 +236,14 @@ function reportIssues(report: ScanReport): void {
     const message = `[${f.severity.toUpperCase()}] ${f.ruleId}: ${f.title}`;
     tl.logIssue(type, message, f.file, f.startLine);
   });
+}
+
+/** The job's own short-lived token (System.AccessToken); never a PAT. */
+function jobToken(): string | undefined {
+  const token = tl.getEndpointAuthorizationParameter('SystemVssConnection', 'AccessToken', true);
+  if (token === undefined || token === '') return undefined;
+  tl.setSecret(token);
+  return token;
 }
 
 function requiredVariable(name: string): string {

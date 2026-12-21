@@ -96,6 +96,14 @@ On pull request builds of Azure Repos, ShiftGuard:
 - Keeps **one** summary comment up to date. The thread stays active while something blocks and
   resolves itself once the gate passes.
 
+- Compares with the latest ShiftGuard report of the **target branch** (same pipeline): each
+  finding is marked **new** or pre-existing by fingerprint, and the comment shows how many are
+  new and how many were fixed. With `gateOn: new`, only new findings block ("clean as you
+  code"); without a baseline report every finding can block.
+- Lists **material changes** that need a security reviewer even when no scanner complains: the
+  ShiftGuard policy, pipeline definitions, scanner ignore files and code owners; dependency
+  manifests and infrastructure files are mentioned too.
+
 It uses the job's own short-lived token, never a PAT. The build service identity
 (`<Project> Build Service`) needs **Contribute to pull requests** on the repository. If posting
 fails, the task logs a warning: the gate result never depends on it. GitHub repositories are

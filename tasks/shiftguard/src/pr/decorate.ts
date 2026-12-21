@@ -1,6 +1,7 @@
 import type { ScanReport } from '@shiftguard/core';
-import { renderSummary } from '../report/markdown.js';
+import { escapeMarkdown, renderSummary } from '../report/markdown.js';
 import type { PullRequestContext, PullRequestMode } from './context.js';
+import { classifyChanges, type MaterialChange } from './material.js';
 
 /** Marks ShiftGuard's own summary thread so later runs update it instead of adding one. */
 export const THREAD_MARKER = '<!-- shiftguard:summary -->';
@@ -30,6 +31,8 @@ export interface PullRequestApi {
   updateComment(threadId: number, commentId: number, content: string): Promise<void>;
   setThreadStatus(threadId: number, status: ThreadStatus): Promise<void>;
   latestIterationId(): Promise<number | undefined>;
+  /** Files changed by the whole pull request (latest iteration against the target). */
+  changedFiles(iterationId: number): Promise<string[]>;
   postStatus(status: PullRequestStatus): Promise<void>;
 }
 
@@ -58,17 +61,66 @@ export function statusFor(
     };
   }
   const state = gate.status === 'failed' ? 'failed' : 'succeeded';
+  const newOnly = gate.scope === 'new' ? ' new' : '';
   const description =
     gate.status === 'failed'
-      ? `${String(gate.blocking)} blocking finding(s) at or above ${gate.threshold}`
+      ? `${String(gate.blocking)}${newOnly} blocking finding(s) at or above ${gate.threshold}`
       : gate.status === 'passed-with-issues'
         ? `Passed with ${String(report.summary.active)} finding(s) below ${gate.threshold}`
         : 'No findings';
   return { state, description, targetUrl, context: STATUS_CONTEXT };
 }
 
-export function commentFor(report: ScanReport, scanErrors: string[], buildUrl: string): string {
-  const head = `${THREAD_MARKER}\n### 🛡️ ShiftGuard\n\n`;
+const KIND_LABEL: Record<MaterialChange['kind'], string> = {
+  'security-policy': 'ShiftGuard policy or exceptions',
+  pipeline: 'Pipeline definitions',
+  'scanner-config': 'Scanner configuration or ignore files',
+  'access-control': 'Code owners or update bots',
+  dependencies: 'Dependency manifests',
+  infrastructure: 'Infrastructure as code and containers',
+};
+
+/** "What changed against the target branch" and "what this PR touches that needs review". */
+export function contextSection(report: ScanReport, material: MaterialChange[]): string {
+  const lines: string[] = [];
+  const c = report.comparison;
+  if (c !== undefined) {
+    const scope = report.gate.scope === 'new' ? ' The gate blocks only new findings.' : '';
+    lines.push(
+      `**This pull request vs \`${escapeMarkdown(c.baseline.branch, 100)}\`:** 🆕 ${String(c.new)} new (${String(c.newBlocking)} at or above \`${report.gate.threshold}\`) · ✅ ${String(c.fixed)} fixed.${scope}`,
+      '',
+    );
+  }
+  const review = material.filter((m) => m.level === 'review');
+  const info = material.filter((m) => m.level === 'info');
+  if (review.length > 0) {
+    lines.push('**⚠️ Changes that need a security review**', '');
+    for (const m of review) lines.push(`- ${KIND_LABEL[m.kind]}: ${pathList(m.paths)}`);
+    lines.push('');
+  }
+  if (info.length > 0) {
+    lines.push(
+      `ℹ️ Also changes ${info.map((m) => `${KIND_LABEL[m.kind].toLowerCase()} (${String(m.paths.length)})`).join(', ')}.`,
+      '',
+    );
+  }
+  return lines.join('\n');
+}
+
+function pathList(paths: string[]): string {
+  const shown = paths.slice(0, 5).map((p) => `\`${escapeMarkdown(p, 120).replace(/`/g, '')}\``);
+  return paths.length > 5
+    ? `${shown.join(', ')} and ${String(paths.length - 5)} more`
+    : shown.join(', ');
+}
+
+export function commentFor(
+  report: ScanReport,
+  scanErrors: string[],
+  buildUrl: string,
+  material: MaterialChange[] = [],
+): string {
+  const head = `${THREAD_MARKER}\n### 🛡️ ShiftGuard\n\n${contextSection(report, material)}`;
   const errors =
     scanErrors.length === 0
       ? ''
@@ -115,16 +167,25 @@ export async function decoratePullRequest(
   scanErrors: string[],
 ): Promise<string[]> {
   const problems: string[] = [];
+  let iterationId: number | undefined;
   try {
-    const iterationId = await api.latestIterationId();
+    iterationId = await api.latestIterationId();
     const status = statusFor(report, scanErrors.length, context.buildUrl);
     await api.postStatus(iterationId === undefined ? status : { ...status, iterationId });
   } catch (error) {
     problems.push(`status: ${describe(error)}`);
   }
   if (mode === 'comment-and-status') {
+    let material: MaterialChange[] = [];
+    if (iterationId !== undefined) {
+      try {
+        material = classifyChanges(await api.changedFiles(iterationId), report.policy.configFile);
+      } catch (error) {
+        problems.push(`changed files: ${describe(error)}`);
+      }
+    }
     try {
-      const content = commentFor(report, scanErrors, context.buildUrl);
+      const content = commentFor(report, scanErrors, context.buildUrl, material);
       const threadStatus = threadStatusFor(report, scanErrors.length);
       const own = findOwnThread(await api.listThreads(), await api.selfId());
       if (own === undefined) {

@@ -3,6 +3,8 @@ import type { PullRequestApi, PullRequestStatus, Thread, ThreadStatus } from './
 
 const API_VERSION = '7.1';
 const TIMEOUT_MS = 30_000;
+const CHANGES_PAGE = 1000;
+const MAX_CHANGES = 5000;
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -100,6 +102,25 @@ export class AdoPullRequestApi implements PullRequestApi {
     return ids.length === 0 ? undefined : Math.max(...ids);
   }
 
+  async changedFiles(iterationId: number): Promise<string[]> {
+    const paths: string[] = [];
+    // $compareTo=0: everything the pull request changes, not only the last push.
+    for (let skip = 0; skip < MAX_CHANGES; skip += CHANGES_PAGE) {
+      const data = await this.call<{ changeEntries?: { item?: { path?: string } }[] }>(
+        'GET',
+        `${this.base}/iterations/${String(iterationId)}/changes`,
+        'Listing changed files',
+        undefined,
+        true,
+        { $compareTo: '0', $top: String(CHANGES_PAGE), $skip: String(skip) },
+      );
+      const entries = data.changeEntries ?? [];
+      for (const e of entries) if (typeof e.item?.path === 'string') paths.push(e.item.path);
+      if (entries.length < CHANGES_PAGE) break;
+    }
+    return paths;
+  }
+
   async postStatus(status: PullRequestStatus): Promise<void> {
     await this.call('POST', `${this.base}/statuses`, 'Posting the status', status);
   }
@@ -110,8 +131,12 @@ export class AdoPullRequestApi implements PullRequestApi {
     action: string,
     body?: unknown,
     versioned = true,
+    query: Record<string, string> = {},
   ): Promise<T> {
-    const target = versioned ? `${url}?api-version=${API_VERSION}` : url;
+    const params = new URLSearchParams(query);
+    if (versioned) params.set('api-version', API_VERSION);
+    const qs = params.toString();
+    const target = qs === '' ? url : `${url}?${qs}`;
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.token}`,
       Accept: 'application/json',

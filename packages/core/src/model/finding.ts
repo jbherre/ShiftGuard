@@ -49,4 +49,9 @@ export interface Finding {
   cve?: string;
   package?: PackageInfo;
   suppression?: Suppression;
+  /**
+   * Pull requests with a baseline only: true when the target branch did not have this finding
+   * (same fingerprint) in its latest ShiftGuard report.
+   */
+  introduced?: boolean;
 }

@@ -44,6 +44,18 @@
       "helpMarkDown": "Path to the ShiftGuard policy, relative to the repository root. Empty uses `shiftguard.yml` if present."
     },
     {
+      "name": "gateOn",
+      "type": "pickList",
+      "label": "Gate on (pull requests)",
+      "defaultValue": "all",
+      "required": false,
+      "options": {
+        "all": "All findings",
+        "new": "Only findings this pull request introduces"
+      },
+      "helpMarkDown": "On pull request builds, ShiftGuard compares with the latest report of the target branch (same pipeline). `new` blocks only the findings the pull request introduces; without a baseline report every finding can block."
+    },
+    {
       "name": "pullRequest",
       "type": "pickList",
       "label": "Pull request integration",

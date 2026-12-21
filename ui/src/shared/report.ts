@@ -44,6 +44,7 @@ const findingSchema = z.object({
     })
     .optional(),
   suppression: suppressionSchema.optional(),
+  introduced: z.boolean().optional(),
 });
 
 const countsBySeverity = z.object({
@@ -61,7 +62,20 @@ export const reportSchema = z.object({
     status: z.enum(['passed', 'passed-with-issues', 'failed']),
     threshold: z.enum(['critical', 'high', 'medium', 'none']),
     blocking: z.number().int().nonnegative(),
+    scope: z.enum(['all', 'new']).optional(),
   }),
+  comparison: z
+    .object({
+      baseline: z.object({
+        buildId: z.number().int().nonnegative(),
+        branch: text(250),
+        generatedAt: text(40),
+      }),
+      new: z.number().int().nonnegative(),
+      newBlocking: z.number().int().nonnegative(),
+      fixed: z.number().int().nonnegative(),
+    })
+    .optional(),
   policy: z.object({
     tools: z.array(text(50)).max(50),
     toolSelection: z.enum(['auto', 'explicit']).optional(),

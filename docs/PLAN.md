@@ -137,7 +137,7 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 - Integración con pull requests: comentario con el resumen y _status check_ `shiftguard/gate` (**hecho**, tarea 1.2.0; solo Azure Repos).
 - Hub del proyecto: tendencia por repo y severidad (a partir de los adjuntos de builds recientes) y botón "Escanear ahora" (`vso.build_execute`, se agrega aquí y no antes).
 
-- Funcionalidades de valor sin backend ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): formación por CWE, frescura de escáneres, simulador de política en el hub y detección de cambios materiales en PRs.
+- Funcionalidades de valor sin backend ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): formación por CWE, frescura de escáneres, simulador de política en el hub y detección de cambios materiales en PRs (**hecho**: cambios materiales, hallazgos nuevos/corregidos frente a la rama destino y `gateOn: new`).
 
 **Aceptación:** el demo detecta un secreto falso y un patrón inseguro de código; "Escanear ahora" encola el pipeline sin PAT.
 

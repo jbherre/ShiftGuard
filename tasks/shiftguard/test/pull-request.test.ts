@@ -5,6 +5,7 @@ import { pullRequestContext, type PullRequestContext } from '../src/pr/context.j
 import {
   THREAD_MARKER,
   commentFor,
+  contextSection,
   decoratePullRequest,
   findOwnThread,
   statusFor,
@@ -190,6 +191,7 @@ describe('decoratePullRequest', () => {
       setThreadStatus: vi.fn<PullRequestApi['setThreadStatus']>(() => Promise.resolve()),
       latestIterationId: vi.fn<PullRequestApi['latestIterationId']>(() => Promise.resolve(3)),
       postStatus: vi.fn<PullRequestApi['postStatus']>(() => Promise.resolve()),
+      changedFiles: vi.fn<PullRequestApi['changedFiles']>(() => Promise.resolve([])),
     };
   }
 
@@ -319,5 +321,87 @@ describe('AdoPullRequestApi', () => {
     await expect(api.selfId()).rejects.toThrow(/no id/);
     expect(await api.latestIterationId()).toBeUndefined();
     expect(await api.listThreads()).toEqual([]);
+  });
+});
+
+describe('pull request context section', () => {
+  const comparison = {
+    baseline: { buildId: 7, branch: 'main', generatedAt: 'x' },
+    new: 4,
+    newBlocking: 2,
+    fixed: 3,
+  };
+
+  it('shows the comparison and the changes that need review', () => {
+    const md = contextSection(report({ comparison }), [
+      { kind: 'security-policy', level: 'review', paths: ['shiftguard.yml'] },
+      {
+        kind: 'pipeline',
+        level: 'review',
+        paths: ['a.yml', 'b.yml', 'c.yml', 'd.yml', 'e.yml', 'f`.yml', 'g.yml'],
+      },
+      { kind: 'dependencies', level: 'info', paths: ['package.json', 'package-lock.json'] },
+    ]);
+    expect(md).toContain('vs `main`:** 🆕 4 new (2 at or above `high`) · ✅ 3 fixed.');
+    expect(md).toContain('**⚠️ Changes that need a security review**');
+    expect(md).toContain('- ShiftGuard policy or exceptions: `shiftguard.yml`');
+    expect(md).toContain('and 2 more');
+    expect(md).toContain('ℹ️ Also changes dependency manifests (2).');
+    expect(contextSection(report(), [])).toBe('');
+  });
+
+  it('says when the gate blocks only new findings', () => {
+    const r = report({
+      comparison,
+      gate: { status: 'failed', threshold: 'high', blocking: 2, scope: 'new' },
+    });
+    expect(contextSection(r, [])).toContain('The gate blocks only new findings.');
+    expect(statusFor(r, 0, 'u').description).toBe('2 new blocking finding(s) at or above high');
+  });
+
+  it('puts the section in the comment and reads all changes of the pull request', async () => {
+    const context = (pullRequestContext('status', vars()) as { context: PullRequestContext })
+      .context;
+    const api = {
+      selfId: vi.fn(() => Promise.resolve(SELF)),
+      listThreads: vi.fn(() => Promise.resolve([])),
+      createThread: vi.fn<PullRequestApi['createThread']>(() => Promise.resolve()),
+      updateComment: vi.fn(() => Promise.resolve()),
+      setThreadStatus: vi.fn(() => Promise.resolve()),
+      latestIterationId: vi.fn(() => Promise.resolve(2)),
+      postStatus: vi.fn(() => Promise.resolve()),
+      changedFiles: vi.fn(() => Promise.resolve(['/azure-pipelines.yml'])),
+    };
+    await decoratePullRequest(api, 'comment-and-status', context, report(), []);
+    expect(api.changedFiles).toHaveBeenCalledWith(2);
+    expect(api.createThread.mock.calls[0]?.[0]).toContain(
+      'Pipeline definitions: `azure-pipelines.yml`',
+    );
+
+    api.changedFiles.mockRejectedValue(new Error('boom'));
+    expect(await decoratePullRequest(api, 'comment-and-status', context, report(), [])).toEqual([
+      'changed files: boom',
+    ]);
+    expect(api.createThread).toHaveBeenCalledTimes(2);
+  });
+
+  it('pages through the changed files', async () => {
+    const context = (pullRequestContext('status', vars()) as { context: PullRequestContext })
+      .context;
+    const urls: string[] = [];
+    const page = (n: number) => ({
+      changeEntries: Array.from({ length: n }, (_, i) => ({ item: { path: `/f${String(i)}` } })),
+    });
+    const fetchFn: Fetch = (url) => {
+      urls.push(url);
+      const body = url.includes('%24skip=0') ? page(1000) : page(3);
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    };
+    const files = await new AdoPullRequestApi(context, 'tok', fetchFn).changedFiles(5);
+    expect(files).toHaveLength(1003);
+    expect(urls[0]).toContain(
+      '/iterations/5/changes?%24compareTo=0&%24top=1000&%24skip=0&api-version=7.1',
+    );
+    expect(urls).toHaveLength(2);
   });
 });

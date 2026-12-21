@@ -8,6 +8,14 @@ import {
 
 export type GateStatus = 'passed' | 'passed-with-issues' | 'failed';
 
+/**
+ * all: every active finding at or above the threshold blocks.
+ * new: only findings this pull request introduces block ("clean as you code"); findings with
+ * no baseline comparison (introduced undefined) still block, so a missing baseline fails safe.
+ */
+export const GATE_SCOPES = ['all', 'new'] as const;
+export type GateScope = (typeof GATE_SCOPES)[number];
+
 export interface Summary {
   total: number;
   active: number;
@@ -28,9 +36,15 @@ export interface GateResult {
  * The gate fails when at least one *non-suppressed* finding is at or above the threshold.
  * `none` never fails (report-only); any active finding then yields `passed-with-issues`.
  */
-export function evaluateGate(findings: readonly Finding[], threshold: FailThreshold): GateResult {
+export function evaluateGate(
+  findings: readonly Finding[],
+  threshold: FailThreshold,
+  scope: GateScope = 'all',
+): GateResult {
   const active = findings.filter((f) => f.suppression === undefined);
-  const blocking = active.filter((f) => meetsThreshold(f.severity, threshold));
+  const blocking = active.filter(
+    (f) => meetsThreshold(f.severity, threshold) && (scope === 'all' || f.introduced !== false),
+  );
 
   const bySeverity = Object.fromEntries(SEVERITIES.map((s) => [s, 0])) as Record<Severity, number>;
   const byTool: Record<string, number> = {};

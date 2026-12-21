@@ -11,6 +11,7 @@ export * from './config/parse.js';
 export * from './policy/effective.js';
 export * from './policy/exclude.js';
 export * from './policy/gate.js';
+export * from './policy/baseline.js';
 export * from './exceptions/rules.js';
 export * from './exceptions/evaluate.js';
 export * from './report/report.js';
