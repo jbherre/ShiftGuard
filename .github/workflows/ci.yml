@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  # The scanner update bot dispatches it on its branches (ADR 0007).
+  workflow_dispatch:
   push:
     branches: [main]
 

@@ -1,0 +1,65 @@
+{
+  "$comment": "Where each pinned scanner comes from and how the update bot verifies it. Read by packages/updater. Changing this file is a security decision: review like code (CODEOWNERS).",
+  "cosign": {
+    "version": "3.1.7",
+    "linux-x64": {
+      "url": "https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64",
+      "sha256": "51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe"
+    },
+    "darwin-arm64": {
+      "url": "https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-darwin-arm64",
+      "sha256": "b631fe3891235e5359c0564b789b958862b36cb16ef476954caac7e57c150522"
+    }
+  },
+  "tools": {
+    "trivy": {
+      "repo": "aquasecurity/trivy",
+      "tag": "v{version}",
+      "license": "Apache-2.0",
+      "assets": {
+        "linux-x64": "trivy_{version}_Linux-64bit.tar.gz",
+        "linux-arm64": "trivy_{version}_Linux-ARM64.tar.gz"
+      },
+      "verify": {
+        "kind": "sigstore-bundle",
+        "bundle": "{asset}.sigstore.json",
+        "identity": "^https://github\\.com/aquasecurity/trivy/\\.github/workflows/reusable-release\\.yaml@refs/tags/v.*$"
+      }
+    },
+    "checkov": {
+      "repo": "bridgecrewio/checkov",
+      "tag": "{version}",
+      "license": "Apache-2.0",
+      "assets": {
+        "linux-x64": "checkov_linux_X86_64.zip"
+      },
+      "verify": { "kind": "github-digest" }
+    },
+    "gitleaks": {
+      "repo": "gitleaks/gitleaks",
+      "tag": "v{version}",
+      "license": "MIT",
+      "assets": {
+        "linux-x64": "gitleaks_{version}_linux_x64.tar.gz",
+        "linux-arm64": "gitleaks_{version}_linux_arm64.tar.gz"
+      },
+      "verify": { "kind": "checksums", "file": "gitleaks_{version}_checksums.txt" },
+      "rules": { "path": "config/gitleaks.toml", "target": "tasks/shiftguard/rules/gitleaks.toml" }
+    },
+    "opengrep": {
+      "repo": "opengrep/opengrep",
+      "tag": "v{version}",
+      "license": "LGPL-2.1",
+      "assets": {
+        "linux-x64": "opengrep_linux_x86",
+        "linux-arm64": "opengrep_linux_aarch64"
+      },
+      "verify": {
+        "kind": "cosign-cert",
+        "certificate": "{asset}.cert",
+        "signature": "{asset}.sig",
+        "identity": "^https://github\\.com/opengrep/opengrep/\\.github/workflows/[A-Za-z0-9_-]+\\.ya?ml@refs/(heads/main|tags/v.*)$"
+      }
+    }
+  }
+}

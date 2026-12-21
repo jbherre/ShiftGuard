@@ -1,0 +1,160 @@
+# Scanner update bot (ADR 0007). Daily: for each pinned scanner, take the newest release
+# past its cooldown, verify it (Sigstore / checksums / GitHub digest), run the full test
+# suite and the demo contract test, then open or refresh a PR. The PR merges on its own only
+# when every guarantee holds (required checks still apply); anything unusual waits for a human.
+name: Scanner updates
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: scanner-updates
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Upstream health (archived repos, license changes)
+        id: health
+        run: node packages/updater/src/cli.ts health --out "$RUNNER_TEMP/health.md"
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Open or update the health issue
+        if: steps.health.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Scanner health: action needed"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$RUNNER_TEMP/health.md"
+          else
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/health.md"
+          fi
+
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # push the bot branch
+      pull-requests: write # open the PR and enable auto-merge
+      issues: write # labels
+      actions: write # dispatch CI on the bot branch (PRs opened with GITHUB_TOKEN do not trigger workflows)
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        tool: [trivy, checkov, gitleaks, opengrep]
+    env:
+      TOOL: ${{ matrix.tool }}
+      BRANCH: bot/scanner-${{ matrix.tool }}
+    steps:
+      # No persisted credentials: later steps run freshly downloaded scanner binaries.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install cosign (pinned, sha256-verified)
+        run: |
+          url=$(jq -r '.cosign["linux-x64"].url' packages/updater/tool-sources.json)
+          sha=$(jq -r '.cosign["linux-x64"].sha256' packages/updater/tool-sources.json)
+          curl -fsSL -o "$RUNNER_TEMP/cosign" "$url"
+          echo "$sha  $RUNNER_TEMP/cosign" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/cosign"
+          echo "COSIGN=$RUNNER_TEMP/cosign" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - name: Find, verify and pin a new release
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node packages/updater/src/cli.ts update --tool "$TOOL" --out "$RUNNER_TEMP/summary.json"
+          if git diff --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Full test suite
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          npm run verify
+          npm run test:rules
+          npm run package
+
+      - name: Demo contract test (packaged task, new scanner, demo/)
+        if: steps.update.outputs.changed == 'true'
+        id: contract
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          # The gate fails on purpose (the demo is vulnerable); the contract checks the report.
+          BUILD_SOURCESDIRECTORY="$GITHUB_WORKSPACE/demo" \
+          AGENT_TEMPDIRECTORY="$RUNNER_TEMP/smoke" \
+          AGENT_TOOLSDIRECTORY="$RUNNER_TEMP/tools" \
+          INPUT_CONFIGFILE=shiftguard.yml \
+          INPUT_PUBLISHSARIFARTIFACT=false \
+            node .out/extension/tasks/shiftguard/dist/index.js || true
+          node packages/updater/src/cli.ts contract --temp "$RUNNER_TEMP/smoke"
+
+      - name: Decide and write the PR body
+        if: steps.update.outputs.changed == 'true'
+        id: decide
+        run: |
+          decision=$(node packages/updater/src/cli.ts decide --summary "$RUNNER_TEMP/summary.json" \
+            --contract "${{ steps.contract.outcome == 'success' && 'passed' || 'failed' }}" \
+            --body "$RUNNER_TEMP/pr.md")
+          echo "auto_merge=$(echo "$decision" | jq -r .autoMerge)" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq -r .to "$RUNNER_TEMP/summary.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Push the branch and open or refresh the PR
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.decide.outputs.version }}
+          AUTO_MERGE: ${{ steps.decide.outputs.auto_merge }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add tasks/shiftguard/tools.lock.json tasks/shiftguard/rules
+          git commit -m "chore(scanners): update $TOOL to $VERSION"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+
+          gh label create scanner-update --color 0E8A16 --force >/dev/null
+          gh label create needs-review --color D93F0B --force >/dev/null
+          title="chore(scanners): update $TOOL to $VERSION"
+          if number=$(gh pr view "$BRANCH" --json number,state --jq 'select(.state == "OPEN") | .number' 2>/dev/null) && [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/pr.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr.md" --label scanner-update
+          fi
+          if [ "$AUTO_MERGE" = "true" ]; then
+            gh pr edit "$BRANCH" --remove-label needs-review
+            gh pr merge "$BRANCH" --auto --squash
+          else
+            # A refreshed PR may have had auto-merge from an earlier, clean run.
+            gh pr merge "$BRANCH" --disable-auto 2>/dev/null || true
+            gh pr edit "$BRANCH" --add-label needs-review
+          fi
+          # Required checks must run on the bot's commit.
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run codeql.yml --ref "$BRANCH"
