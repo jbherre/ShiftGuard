@@ -63,6 +63,18 @@ const countsBySeverity = z.object({
 export const reportSchema = z.object({
   schemaVersion: z.literal(1),
   generatedAt: text(40),
+  /** What was scanned. Missing in reports older than 1.6. */
+  source: z
+    .object({
+      repository: text(250).optional(),
+      branch: text(250).optional(),
+      commit: z
+        .string()
+        .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+        .optional(),
+      pipeline: text(260).optional(),
+    })
+    .optional(),
   gate: z.object({
     status: z.enum(['passed', 'passed-with-issues', 'failed']),
     threshold: z.enum(['critical', 'high', 'medium', 'none']),

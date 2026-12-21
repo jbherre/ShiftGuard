@@ -26,6 +26,9 @@ export interface StoredFinding {
   firstSeen: string;
   lastSeen: string;
   lastBuildId: number;
+  /** Set when it disappears from a later scan; cleared if it comes back. */
+  fixedAt?: string;
+  reopenedAt?: string;
   suppressionNote?: string;
 }
 
@@ -66,6 +69,14 @@ function types(f: Pick<StoredFinding, 'tool' | 'cve'>): string[] {
   return ['Software and Configuration Checks/Vulnerabilities'];
 }
 
+function reopened(
+  previous: StoredFinding | undefined,
+  seenAt: string,
+): Pick<StoredFinding, 'reopenedAt'> {
+  const at = previous?.status === 'fixed' ? seenAt : previous?.reopenedAt;
+  return at === undefined ? {} : { reopenedAt: at };
+}
+
 /** From a validated report finding to the record kept in DynamoDB. */
 export function toStored(
   f: ReportFinding,
@@ -100,6 +111,7 @@ export function toStored(
     firstSeen: previous?.firstSeen ?? seenAt,
     lastSeen: seenAt,
     lastBuildId: key.buildId,
+    ...reopened(previous, seenAt),
     ...(s === undefined
       ? {}
       : {

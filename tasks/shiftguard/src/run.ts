@@ -14,6 +14,7 @@ import {
   type Comparison,
   type Finding,
   type GateScope,
+  type ReportSource,
   type ScanReport,
   type ShiftGuardConfig,
   type ToolName,
@@ -33,6 +34,7 @@ export interface RunInputs {
   configFile: string;
   /** all (default) or new: on pull requests, block only findings the PR introduces. */
   gateOn?: string;
+  source?: ReportSource;
 }
 
 /** Everything that touches the outside world, injected so the orchestration is testable. */
@@ -207,6 +209,7 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
   const report: ScanReport = {
     schemaVersion: REPORT_SCHEMA_VERSION,
     generatedAt: deps.now().toISOString(),
+    ...(inputs.source === undefined ? {} : { source: inputs.source }),
     gate: {
       status,
       threshold: policy.failOnSeverity,

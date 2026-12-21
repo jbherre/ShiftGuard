@@ -20,6 +20,14 @@ export interface ScanRecord {
   blocking: number;
   bySeverity: Report['summary']['bySeverity'];
   tools: string[];
+  source?: Report['source'];
+}
+
+/** Latest state of a pipeline, so the portal lists them without reading every scan. */
+export interface PipelineRecord extends ScanRecord {
+  active: number;
+  suppressed: number;
+  updatedAt: string;
 }
 
 export interface FailedImport {
@@ -34,6 +42,7 @@ export interface Ports {
   latestBuildId: (pipeline: string) => Promise<number | undefined>;
   putScan: (scan: ScanRecord) => Promise<void>;
   listFindings: (pipeline: string) => Promise<StoredFinding[]>;
+  putPipeline: (record: PipelineRecord) => Promise<void>;
   putFindings: (findings: StoredFinding[]) => Promise<void>;
   /** BatchImportFindings, at most 100 per call. */
   importFindings: (findings: AwsSecurityFinding[]) => Promise<FailedImport[]>;
@@ -97,7 +106,8 @@ export async function ingestReport(
   }
 
   const latest = await ports.latestBuildId(key.pipeline);
-  await ports.putScan(scanRecord(key, report, objectKey));
+  const scan = scanRecord(key, report, objectKey);
+  await ports.putScan(scan);
   if (latest !== undefined && key.buildId < latest) {
     return skip(ports, `older than build ${String(latest)}, already ingested`, objectKey);
   }
@@ -114,7 +124,7 @@ export async function ingestReport(
   const fixed: StoredFinding[] = [];
   for (const [fingerprint, before] of previous) {
     if (!current.has(fingerprint) && before.status !== 'fixed') {
-      fixed.push({ ...before, status: 'fixed', lastBuildId: key.buildId });
+      fixed.push({ ...before, status: 'fixed', fixedAt: seenAt, lastBuildId: key.buildId });
     }
   }
 
@@ -160,13 +170,16 @@ export async function ingestReport(
   // Last on purpose: transitions (fixed, suppressed, reopened) are computed against the stored
   // state, so it may only advance once Security Hub accepted them. A retry then repeats them.
   await ports.putFindings([...current.values(), ...fixed]);
+  const active = [...current.values()].filter((f) => f.status === 'active').length;
+  const suppressed = current.size - active;
+  await ports.putPipeline({ ...scan, active, suppressed, updatedAt: seenAt });
 
   const result: IngestResult = {
     kind: 'ingested',
     pipeline: key.pipeline,
     buildId: key.buildId,
-    active: [...current.values()].filter((f) => f.status === 'active').length,
-    suppressed: [...current.values()].filter((f) => f.status === 'suppressed').length,
+    active,
+    suppressed,
     fixed: fixed.length,
     imported: records.length,
   };
@@ -209,6 +222,7 @@ function scanRecord(key: ReportKey, report: Report, objectKey: string): ScanReco
     blocking: report.gate.blocking,
     bySeverity: report.summary.bySeverity,
     tools: report.tools.filter((t) => t.status !== 'skipped').map((t) => t.name),
+    ...(report.source === undefined ? {} : { source: report.source }),
   };
 }
 
