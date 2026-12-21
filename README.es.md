@@ -89,15 +89,20 @@ steps:
 | `pullRequest`          | `comment-and-status`              | En builds de PR de Azure Repos: `comment-and-status`, `status` u `off` (ver abajo)                                                        |
 | `publishSarifArtifact` | `true`                            | Publica el SARIF combinado como artefacto `CodeAnalysisLogs`                                                                              |
 
-La tarea publica dos variables de salida:
+La tarea publica tres variables de salida:
 
 - `ShiftGuardGateStatus`: `passed`, `passed-with-issues` o `failed`.
 - `ShiftGuardBlocking`: cuántos hallazgos bloquean el build.
+- `ShiftGuardReportDir`: carpeta con `shiftguard-report.json` y `shiftguard.sarif`, para pasos posteriores.
 
 Se leen con el nombre del paso, por ejemplo `$(shiftguard.ShiftGuardGateStatus)`.
 
 Los inputs de la tarea tienen prioridad sobre `shiftguard.yml`, y este sobre los valores por
 defecto. El log muestra de dónde salió cada valor efectivo.
+
+### AWS Security Hub (opcional)
+
+Envía el reporte de cada build de la rama principal a AWS Security Hub con credenciales temporales (OIDC, sin llaves guardadas). Terraform crea todo desde `infra/`; la guía está en [docs/AWS.md](docs/AWS.md).
 
 ### Hub del proyecto
 

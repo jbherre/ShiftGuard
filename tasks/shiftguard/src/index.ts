@@ -152,6 +152,8 @@ async function main(): Promise<void> {
 
   tl.setVariable('ShiftGuardGateStatus', outcome.report.gate.status, false, true);
   tl.setVariable('ShiftGuardBlocking', String(outcome.report.gate.blocking), false, true);
+  // Lets a later step ship shiftguard-report.json elsewhere (e.g. S3, docs/AWS.md).
+  tl.setVariable('ShiftGuardReportDir', workDir, false, true);
 
   if (outcome.errors.length > 0) {
     tl.setResult(

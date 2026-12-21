@@ -1,0 +1,4 @@
+# Copy to backend.hcl with the output of bootstrap/ and run:
+#   terraform init -backend-config=backend.hcl
+bucket = "shiftguard-tfstate-<account>-<region>"
+region = "us-east-1"
