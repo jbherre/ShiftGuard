@@ -191,6 +191,19 @@ npm run package          # builds the task and the UI, creates .out/*.vsix
 npm run dev -w @shiftguard/ui   # the tab with a sample report at http://localhost:5173
 ```
 
+### Releasing
+
+```bash
+npm run release -- patch --dry-run   # bump, verify, package; restores the files, publishes nothing
+npm run release -- patch             # same, then publishes to the Marketplace (minor | major | keep)
+```
+
+The script bumps the extension and the task to the same version (agents only download a task
+again when its version changes), runs the same checks as CI, packages, and publishes with
+`tfx`. It asks for the Marketplace PAT without echoing it, or reads `AZURE_DEVOPS_EXT_PAT`.
+Create the PAT with only the **Marketplace (Publish)** scope and a short expiry. On success it
+creates a local commit and the `vX.Y.Z` tag; pushing them is up to you.
+
 ## Roadmap
 
 | Phase | Scope                                                                                |

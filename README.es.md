@@ -216,6 +216,19 @@ npm run package          # compila la tarea y la UI, genera .out/*.vsix
 npm run dev -w @shiftguard/ui   # la pestaña con un reporte de ejemplo en http://localhost:5173
 ```
 
+### Publicar una versión
+
+```bash
+npm run release -- patch --dry-run   # sube versión, valida y empaqueta; restaura todo y no publica
+npm run release -- patch             # lo mismo y además publica en el Marketplace (minor | major | keep)
+```
+
+El script sube la extensión y la tarea a la misma versión (los agentes solo vuelven a descargar
+una tarea cuando cambia su versión), corre las mismas validaciones que el CI, empaqueta y publica
+con `tfx`. Pide el PAT del Marketplace sin mostrarlo en pantalla, o lo lee de
+`AZURE_DEVOPS_EXT_PAT`. Crea el PAT solo con el permiso **Marketplace (Publish)** y vencimiento
+corto. Si todo sale bien, crea un commit local y la etiqueta `vX.Y.Z`; el push lo haces tú.
+
 ## Hoja de ruta
 
 | Fase | Alcance                                                                                       |
