@@ -3,6 +3,8 @@
 > Documento complementario de [PLAN.md](PLAN.md). Describe cómo funciona el sistema completo (Fases 1 a 4): componentes, flujos, datos, identidades, fronteras de confianza y estructura del código.
 > La gestión de excepciones tiene su propio documento: [security/exception-management.md](security/exception-management.md).
 
+> **Cambios de la Fase 4:** el portal usa Cognito en lugar de Entra ID, una Lambda con URL firmada en lugar de API Gateway y un registro propio de excepciones sin PR. Donde este documento difiera, manda el [ADR 0010](adr/0010-portal-identity-and-api.md).
+
 ## 0. Modos de operación
 
 ShiftGuard funciona en dos modos, para que la extensión sea útil sin desplegar nada en AWS:

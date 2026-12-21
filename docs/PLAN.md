@@ -152,12 +152,14 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 
 ### Fase 4 — Portal web
 
-- Login con Microsoft Entra ID (mismas identidades que Azure DevOps).
+> Se entrega en tres partes: **4a** consulta (login, dashboard, pipelines y hallazgos), **4b** excepciones y auditoría, **4c** automatización (vencimientos, avisos, KEV/EPSS y KPIs). El [ADR 0010](adr/0010-portal-identity-and-api.md) cambia el login a Cognito, quita API Gateway y los PRs de excepciones, y deja las políticas para la Fase 5.
+
+- Login con Amazon Cognito y MFA; Entra ID se puede federar después.
 - Dashboard: postura por proyecto/repo, tendencia, top de reglas, tiempo medio de corrección.
 - Explorador de hallazgos con filtros y detalle.
 - Excepciones con el proceso completo de [exception-management.md](security/exception-management.md): solicitud tipificada, matriz de aprobación de dos niveles, PR a `shiftguard.yml`, verificación de integridad en el pipeline, revalidación KEV/EPSS, avisos de vencimiento, KPIs de riesgo aceptado.
 - Políticas por proyecto (severidad de bloqueo, herramientas) también como PR.
-- "Escanear ahora" desde el portal.
+- Enlace a "Escanear ahora" del hub, donde el usuario ya tiene su identidad de Azure DevOps.
 - Auditoría: quién hizo qué y cuándo.
 - Funcionalidades de valor ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): inventario "¿dónde usamos X?", campañas de corrección, nota de seguridad A–F y playbook de secretos filtrados.
 

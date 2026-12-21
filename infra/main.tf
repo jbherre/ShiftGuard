@@ -24,18 +24,53 @@ module "security_services" {
 }
 
 module "ingest" {
-  source              = "./modules/ingest"
-  account_id          = var.account_id
-  region              = var.region
-  bundle_dir          = "${path.root}/../services/ingest/dist"
-  reports_bucket_name = module.storage.reports_bucket_name
-  reports_bucket_arn  = module.storage.reports_bucket_arn
-  scans_table_name    = module.storage.scans_table_name
-  scans_table_arn     = module.storage.scans_table_arn
-  findings_table_name = module.storage.findings_table_name
-  findings_table_arn  = module.storage.findings_table_arn
-  kms_key_arn         = module.storage.kms_key_arn
+  source               = "./modules/ingest"
+  account_id           = var.account_id
+  region               = var.region
+  bundle_dir           = "${path.root}/../services/ingest/dist"
+  reports_bucket_name  = module.storage.reports_bucket_name
+  reports_bucket_arn   = module.storage.reports_bucket_arn
+  scans_table_name     = module.storage.scans_table_name
+  scans_table_arn      = module.storage.scans_table_arn
+  findings_table_name  = module.storage.findings_table_name
+  findings_table_arn   = module.storage.findings_table_arn
+  pipelines_table_name = module.storage.pipelines_table_name
+  pipelines_table_arn  = module.storage.pipelines_table_arn
+  kms_key_arn          = module.storage.kms_key_arn
 
   # Imports fail until Security Hub is on.
   depends_on = [module.security_services]
+}
+
+# Portal. The API does not know the distribution (it would be a cycle): it reads its public
+# address and the login settings from an SSM parameter written by module.identity.
+module "api" {
+  source           = "./modules/api"
+  account_id       = var.account_id
+  region           = var.region
+  bundle_dir       = "${path.root}/../services/api/dist"
+  config_parameter = "/shiftguard/portal"
+  kms_key_arn      = module.storage.kms_key_arn
+  tables = {
+    sessions  = { name = module.storage.sessions_table_name, arn = module.storage.sessions_table_arn }
+    pipelines = { name = module.storage.pipelines_table_name, arn = module.storage.pipelines_table_arn }
+    scans     = { name = module.storage.scans_table_name, arn = module.storage.scans_table_arn }
+    findings  = { name = module.storage.findings_table_name, arn = module.storage.findings_table_arn }
+  }
+}
+
+module "portal" {
+  source            = "./modules/portal"
+  account_id        = var.account_id
+  region            = var.region
+  api_function_name = module.api.function_name
+  api_function_url  = module.api.function_url
+}
+
+module "identity" {
+  source           = "./modules/identity"
+  account_id       = var.account_id
+  region           = var.region
+  portal_origin    = module.portal.origin
+  config_parameter = "/shiftguard/portal"
 }
