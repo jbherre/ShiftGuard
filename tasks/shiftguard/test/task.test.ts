@@ -10,7 +10,14 @@ import { renderConsoleSummary } from '../src/report/console.js';
 import { escapeMarkdown, renderSummary } from '../src/report/markdown.js';
 import { ConfigurationError, runShiftGuard, type RunDeps } from '../src/run.js';
 import { ChecksumMismatchError, installTool, type InstallerDeps } from '../src/tools/installer.js';
-import { platformKey, resolveToolEntry, TOOLS_LOCK, type ToolsLock } from '../src/tools/lock.js';
+import {
+  assertCompatible,
+  platformKey,
+  resolveToolEntry,
+  runtimeGlibc,
+  TOOLS_LOCK,
+  type ToolsLock,
+} from '../src/tools/lock.js';
 import { buildCommand } from '../src/tools/scanners.js';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -63,6 +70,28 @@ describe('tools lock', () => {
     expect(resolveToolEntry('trivy', 'linux-x64').entry.url).toMatch(/^https:\/\/github\.com\//);
     expect(resolveToolEntry('checkov', 'linux-x64').version).toBe(TOOLS_LOCK.tools.checkov.version);
     expect(platformKey('linux', 'arm64')).toBe('linux-arm64');
+  });
+
+  it('checks the glibc a binary needs before downloading it', () => {
+    const { version, entry } = resolveToolEntry('checkov', 'linux-x64');
+    expect(entry.minGlibc).toBe('2.38');
+    expect(() => {
+      assertCompatible('checkov', version, entry, '2.39');
+    }).not.toThrow();
+    expect(() => {
+      assertCompatible('checkov', version, entry, '3.0');
+    }).not.toThrow();
+    expect(() => {
+      assertCompatible('checkov', version, entry, '2.35');
+    }).toThrow(/needs glibc 2\.38 or newer; this agent has 2\.35\. Use ubuntu-latest/);
+    expect(() => {
+      assertCompatible('checkov', version, entry, undefined);
+    }).toThrow(/no glibc/);
+    const trivy = resolveToolEntry('trivy', 'linux-x64');
+    expect(() => {
+      assertCompatible('trivy', trivy.version, trivy.entry, undefined);
+    }).not.toThrow();
+    expect(typeof runtimeGlibc()).toMatch(/string|undefined/);
   });
 
   it('explains unsupported agents', () => {

@@ -12,6 +12,11 @@ const platformEntry = z.strictObject({
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   archive: z.enum(['tar.gz', 'zip']),
   binary: z.string().regex(/^[a-z0-9_-]+$/),
+  /** Some binaries are built against a recent glibc; checked before downloading. */
+  minGlibc: z
+    .string()
+    .regex(/^\d+\.\d+$/)
+    .optional(),
 });
 
 const lockSchema = z.object({
@@ -51,4 +56,32 @@ export function resolveToolEntry(
     );
   }
   return { version: tool.version, entry };
+}
+
+/** glibc version of this agent, or undefined when not on glibc (e.g. Alpine/musl, macOS). */
+export function runtimeGlibc(): string | undefined {
+  const report = process.report.getReport() as { header?: { glibcVersionRuntime?: string } };
+  return report.header?.glibcVersionRuntime;
+}
+
+function versionAtLeast(actual: string, minimum: string): boolean {
+  const [a1 = 0, a2 = 0] = actual.split('.').map(Number);
+  const [m1 = 0, m2 = 0] = minimum.split('.').map(Number);
+  return a1 > m1 || (a1 === m1 && a2 >= m2);
+}
+
+/** Fails early, with an actionable message, instead of a cryptic loader error from the binary. */
+export function assertCompatible(
+  name: ToolName,
+  version: string,
+  entry: PlatformEntry,
+  glibc: string | undefined,
+): void {
+  if (entry.minGlibc === undefined) return;
+  if (glibc === undefined || !versionAtLeast(glibc, entry.minGlibc)) {
+    throw new Error(
+      `${name} ${version} needs glibc ${entry.minGlibc} or newer; this agent has ${glibc ?? 'no glibc'}. ` +
+        'Use ubuntu-latest (24.04) or a newer self-hosted image, or remove it from "tools".',
+    );
+  }
 }

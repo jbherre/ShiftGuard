@@ -25,7 +25,8 @@
           "url": "https://github.com/bridgecrewio/checkov/releases/download/3.4.5/checkov_linux_X86_64.zip",
           "sha256": "8b088b4b7c0ffffa47c5c463978057187c457b62ccdcc2137697d5b3be3de79e",
           "archive": "zip",
-          "binary": "checkov"
+          "binary": "checkov",
+          "minGlibc": "2.38"
         }
       }
     }

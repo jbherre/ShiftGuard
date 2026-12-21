@@ -32,3 +32,6 @@ shiftguard-results/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Extension packaging output
+.out/

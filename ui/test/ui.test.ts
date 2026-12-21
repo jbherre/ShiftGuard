@@ -22,7 +22,7 @@ const report = parseReport(SAMPLE);
 
 describe('parseReport (untrusted attachment)', () => {
   it('accepts the report produced by the task on the demo', () => {
-    expect(report.findings.length).toBe(122);
+    expect(report.findings.length).toBe(131);
     expect(report.gate.status).toBe('failed');
   });
 
@@ -71,7 +71,7 @@ describe('filters', () => {
 
   it('combines tool, severity, file, status and keyword', () => {
     const all = applyFilter(report.findings, EMPTY_FILTER, 'high');
-    expect(all).toHaveLength(122);
+    expect(all).toHaveLength(131);
     const checkov = applyFilter(report.findings, { ...EMPTY_FILTER, tools: ['checkov'] }, 'high');
     expect(checkov.every((f) => f.tool === 'checkov')).toBe(true);
     const django = applyFilter(

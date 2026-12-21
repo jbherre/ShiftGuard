@@ -2,7 +2,14 @@ import { chmod, readdir, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { ToolName } from '@shiftguard/core';
 import { sha256File } from './hash.js';
-import { resolveToolEntry, TOOLS_LOCK, type PlatformEntry, type ToolsLock } from './lock.js';
+import {
+  assertCompatible,
+  resolveToolEntry,
+  runtimeGlibc,
+  TOOLS_LOCK,
+  type PlatformEntry,
+  type ToolsLock,
+} from './lock.js';
 
 /** Side effects of the installer, injectable for tests. Defaults use azure-pipelines-tool-lib. */
 export interface InstallerDeps {
@@ -39,8 +46,10 @@ export async function installTool(
   deps: InstallerDeps,
   platform?: string,
   lock: ToolsLock = TOOLS_LOCK,
+  glibc: string | undefined = runtimeGlibc(),
 ): Promise<InstalledTool> {
   const { version, entry } = resolveToolEntry(name, platform, lock);
+  assertCompatible(name, version, entry, glibc);
   const cacheName = `shiftguard-${name}`;
   const fileName = basename(new URL(entry.url).pathname);
 

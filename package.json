@@ -19,7 +19,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage"
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
+    "package": "node scripts/package-extension.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -29,8 +30,16 @@
     "eslint-plugin-security": "4.2.1",
     "globals": "17.15.0",
     "prettier": "3.10.3",
+    "tfx-cli": "0.24.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "tfx-cli": {
+      "glob": "15.0.9",
+      "archiver": "8.0.0",
+      "minimatch": "11.0.20"
+    }
   }
 }
