@@ -29,3 +29,6 @@ shiftguard-results/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Claude Code local settings
+.claude/settings.local.json

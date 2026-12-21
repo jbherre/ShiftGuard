@@ -9,7 +9,8 @@
   },
   "workspaces": [
     "packages/*",
-    "tasks/*"
+    "tasks/*",
+    "ui"
   ],
   "scripts": {
     "lint": "eslint .",
