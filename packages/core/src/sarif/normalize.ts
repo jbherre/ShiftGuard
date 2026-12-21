@@ -118,6 +118,7 @@ function normalizeRun(run: SarifRun, options: NormalizeOptions, warnings: string
     );
     const description = rule?.fullDescription?.text;
     const helpUri = safeHttpsUrl(rule?.helpUri);
+    const cwe = cweIds(rule?.properties?.['tags'] ?? result.properties?.['tags']);
 
     const finding: Finding = {
       fingerprint: fingerprint([tool, ruleId, file ?? '', anchor]),
@@ -137,6 +138,7 @@ function normalizeRun(run: SarifRun, options: NormalizeOptions, warnings: string
       ...(endLine === undefined ? {} : { endLine }),
       ...(helpUri === undefined ? {} : { helpUri }),
       ...(VULN_ID.test(ruleId) ? { cve: ruleId } : {}),
+      ...(cwe.length === 0 ? {} : { cwe }),
       ...(pkg === undefined ? {} : { package: pkg }),
     };
     return finding;
@@ -181,6 +183,22 @@ function resolveSeverity(input: SeverityInput): { severity: Severity; source: Se
 
   const level = input.result.level ?? input.rule?.defaultConfiguration?.level;
   return { severity: severityFromSarifLevel(level), source: 'level' };
+}
+
+const CWE_TAG = /^CWE-(\d{1,5})\b/i;
+const MAX_CWES = 5;
+
+/** "CWE-89: SQL Injection" -> "CWE-89"; deduplicated and capped. */
+function cweIds(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return [];
+  const ids = new Set<string>();
+  for (const tag of tags) {
+    if (typeof tag !== 'string') continue;
+    const match = CWE_TAG.exec(tag.trim());
+    if (match?.[1] !== undefined) ids.add(`CWE-${String(Number(match[1]))}`);
+    if (ids.size === MAX_CWES) break;
+  }
+  return [...ids];
 }
 
 function severityFromTags(tags: unknown): Severity | undefined {

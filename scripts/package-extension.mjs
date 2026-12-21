@@ -22,7 +22,8 @@ if (!tab?.properties.supportsTasks.includes(task.id)) {
   throw new Error(`build-results-tab supportsTasks does not include the task id ${task.id}`);
 }
 // Least privilege: fail the build if someone widens the scopes without updating this check.
-const allowedScopes = ['vso.build'];
+// vso.build_execute (includes vso.build) is for the hub's "Scan now": ADR 0008.
+const allowedScopes = ['vso.build_execute'];
 const extra = manifest.scopes.filter((s) => !allowedScopes.includes(s));
 if (extra.length > 0) throw new Error(`Unexpected scopes: ${extra.join(', ')} (see docs/security)`);
 
@@ -41,6 +42,7 @@ const copies = [
   ['tasks/shiftguard/icon.png', 'tasks/shiftguard/icon.png'],
   ['tasks/shiftguard/dist', 'tasks/shiftguard/dist'],
   ['ui/dist/build-tab', 'ui/build-tab'],
+  ['ui/dist/hub', 'ui/hub'],
 ];
 for (const [from, to] of copies) {
   await cp(join(root, from), join(stage, to), { recursive: true });

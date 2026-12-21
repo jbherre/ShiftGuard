@@ -4,7 +4,7 @@
   "publisher": "jcbherre",
   "version": "1.3.0",
   "name": "ShiftGuard",
-  "description": "Shift-left security for Azure Pipelines: Trivy and Checkov in one task, a single SARIF, policy-as-code with time-boxed exceptions, a severity gate and a findings tab on every run.",
+  "description": "Shift-left security for Azure Pipelines: Trivy, Checkov, Gitleaks and Opengrep in one task, a severity gate with time-boxed exceptions, a findings tab and a project hub.",
   "public": false,
   "galleryFlags": ["Preview"],
   "categories": ["Azure Pipelines"],
@@ -21,10 +21,11 @@
     "repository": { "uri": "https://github.com/jbherre/ShiftGuard" }
   },
   "repository": { "type": "git", "uri": "https://github.com/jbherre/ShiftGuard" },
-  "scopes": ["vso.build"],
+  "scopes": ["vso.build_execute"],
   "files": [
     { "path": "tasks/shiftguard", "addressable": false },
     { "path": "ui/build-tab", "addressable": true },
+    { "path": "ui/hub", "addressable": true },
     { "path": "images", "addressable": true }
   ],
   "contributions": [
@@ -43,6 +44,17 @@
         "name": "ShiftGuard",
         "uri": "ui/build-tab/index.html",
         "supportsTasks": ["94760efc-7d2f-4b59-b8e2-2a16103af3af"]
+      }
+    },
+    {
+      "id": "shiftguard-hub",
+      "type": "ms.vss-web.hub",
+      "description": "ShiftGuard across the project's pipelines: gate status, trends, policy simulator, scanner freshness and training",
+      "targets": ["ms.vss-build-web.build-release-hub-group"],
+      "properties": {
+        "name": "ShiftGuard",
+        "uri": "ui/hub/index.html",
+        "icon": { "light": "images/icon.png", "dark": "images/icon.png" }
       }
     }
   ]

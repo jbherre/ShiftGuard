@@ -135,9 +135,9 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 - Gitleaks (secretos) y Opengrep (código y YAML de pipelines, [ADR 0006](adr/0006-code-analysis-engine.md)), mismo patrón de runner.
 - Catálogo congelado en **4 herramientas** (Trivy, Checkov, Gitleaks, Opengrep) hasta nueva decisión. Las demás evaluadas (OSV-Scanner, Syft, Hadolint, Kubescape, kube-linter, gosec, Grype, Dockle, cosign) quedan como candidatas; el SBOM CycloneDX se genera con Trivy, sin herramienta nueva.
 - Integración con pull requests: comentario con el resumen y _status check_ `shiftguard/gate` (**hecho**, tarea 1.2.0; solo Azure Repos).
-- Hub del proyecto: tendencia por repo y severidad (a partir de los adjuntos de builds recientes) y botón "Escanear ahora" (`vso.build_execute`, se agrega aquí y no antes).
+- Hub del proyecto: tendencia por repo y severidad (a partir de los adjuntos de builds recientes) y botón "Escanear ahora" (`vso.build_execute`, se agrega aquí y no antes) (**hecho**, 1.4.0, [ADR 0008](adr/0008-hub-build-execute-scope.md)).
 
-- Funcionalidades de valor sin backend ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): formación por CWE, frescura de escáneres, simulador de política en el hub y detección de cambios materiales en PRs (**hecho**: cambios materiales, hallazgos nuevos/corregidos frente a la rama destino y `gateOn: new`).
+- Funcionalidades de valor sin backend ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): formación por CWE, frescura de escáneres, simulador de política en el hub y detección de cambios materiales en PRs (**hecho**: todas; en PRs, hallazgos nuevos/corregidos frente a la rama destino y `gateOn: new`).
 
 **Aceptación:** el demo detecta un secreto falso y un patrón inseguro de código; "Escanear ahora" encola el pipeline sin PAT.
 

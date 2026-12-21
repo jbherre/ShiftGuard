@@ -47,6 +47,8 @@ export interface Finding {
   endLine?: number;
   helpUri?: string;
   cve?: string;
+  /** CWE ids from the rule's tags, e.g. ["CWE-89"] (Opengrep rules carry them). */
+  cwe?: string[];
   package?: PackageInfo;
   suppression?: Suppression;
   /**
