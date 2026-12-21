@@ -6,7 +6,15 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '.out/**', 'demo/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '.out/**',
+      'demo/**',
+      // Intentionally insecure samples for the Opengrep rule tests (line-annotated).
+      'tasks/shiftguard/test/rules/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,

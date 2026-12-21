@@ -3,12 +3,12 @@
   "id": "94760efc-7d2f-4b59-b8e2-2a16103af3af",
   "name": "ShiftGuard",
   "friendlyName": "ShiftGuard security scan",
-  "description": "Runs Trivy and Checkov, normalizes findings to SARIF, applies your shiftguard.yml policy and exceptions, and gates the build by severity.",
+  "description": "Runs Trivy, Checkov, Gitleaks and Opengrep, normalizes findings to SARIF, applies your shiftguard.yml policy and exceptions, and gates the build by severity.",
   "helpUrl": "https://github.com/jbherre/ShiftGuard",
   "helpMarkDown": "[ShiftGuard documentation](https://github.com/jbherre/ShiftGuard#readme)",
   "category": "Utility",
   "author": "jcbherre",
-  "version": { "Major": 1, "Minor": 0, "Patch": 0 },
+  "version": { "Major": 1, "Minor": 3, "Patch": 0 },
   "minimumAgentVersion": "3.232.1",
   "instanceNameFormat": "ShiftGuard security scan",
   "inputs": [
@@ -18,7 +18,7 @@
       "label": "Tools",
       "defaultValue": "",
       "required": false,
-      "helpMarkDown": "Comma-separated scanners: `trivy`, `checkov`. Empty uses shiftguard.yml, or all supported tools."
+      "helpMarkDown": "`auto` runs each scanner only when the repository has files for it. Or a comma-separated list: `trivy` (dependencies), `checkov` (IaC), `gitleaks` (secrets), `opengrep` (code and pipeline YAML); listed tools always run. Empty uses shiftguard.yml, else `auto`."
     },
     {
       "name": "failOnSeverity",
@@ -42,6 +42,31 @@
       "defaultValue": "",
       "required": false,
       "helpMarkDown": "Path to the ShiftGuard policy, relative to the repository root. Empty uses `shiftguard.yml` if present."
+    },
+    {
+      "name": "gateOn",
+      "type": "pickList",
+      "label": "Gate on (pull requests)",
+      "defaultValue": "all",
+      "required": false,
+      "options": {
+        "all": "All findings",
+        "new": "Only findings this pull request introduces"
+      },
+      "helpMarkDown": "On pull request builds, ShiftGuard compares with the latest report of the target branch (same pipeline). `new` blocks only the findings the pull request introduces; without a baseline report every finding can block."
+    },
+    {
+      "name": "pullRequest",
+      "type": "pickList",
+      "label": "Pull request integration",
+      "defaultValue": "comment-and-status",
+      "required": false,
+      "options": {
+        "comment-and-status": "Summary comment and status",
+        "status": "Status only",
+        "off": "Off"
+      },
+      "helpMarkDown": "On Azure Repos pull request builds, posts the `shiftguard/gate` status (usable as a required status in branch policies) and keeps one summary comment up to date. Uses the job's own token; the build service needs **Contribute to pull requests** on the repository. Failures here are warnings and never change the gate."
     },
     {
       "name": "publishSarifArtifact",

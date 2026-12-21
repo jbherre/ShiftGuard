@@ -70,14 +70,48 @@ export const CHECKOV_SEVERITY: Readonly<Record<string, Severity>> = {
   CKV_DOCKER_8: 'medium', // last USER is root
 };
 
+/**
+ * Gitleaks reports no severity. A leaked secret is at least high; credentials that give
+ * direct access to cloud accounts, source code, package registries or signing keys are
+ * critical. Matched by rule-id prefix (Gitleaks names rules "<provider>-<kind>").
+ */
+export const GITLEAKS_CRITICAL_PREFIXES: readonly string[] = [
+  'private-key',
+  'aws-',
+  'gcp-',
+  'azure-',
+  'alibaba-',
+  'digitalocean-',
+  'github-',
+  'gitlab-',
+  'bitbucket-',
+  'npm-access-token',
+  'pypi-upload-token',
+  'rubygems-api-token',
+  'nuget-',
+  'hashicorp-tf-api-token',
+  'vault-',
+  'kubernetes-secret',
+  'stripe-access-token',
+  'openai-api-key',
+  'anthropic-',
+];
+
 /** Fallback severity for a tool when nothing else says how severe a result is. */
 export const TOOL_DEFAULT_SEVERITY: Readonly<Record<string, Severity>> = {
   checkov: 'medium',
+  gitleaks: 'high',
 };
 
 export function builtinSeverity(tool: string, ruleId: string): Severity | undefined {
-  if (tool === 'checkov') {
-    return CHECKOV_SEVERITY[ruleId] ?? TOOL_DEFAULT_SEVERITY[tool];
+  switch (tool) {
+    case 'checkov':
+      return CHECKOV_SEVERITY[ruleId] ?? TOOL_DEFAULT_SEVERITY[tool];
+    case 'gitleaks':
+      return GITLEAKS_CRITICAL_PREFIXES.some((p) => ruleId.startsWith(p))
+        ? 'critical'
+        : TOOL_DEFAULT_SEVERITY[tool];
+    default:
+      return undefined;
   }
-  return undefined;
 }

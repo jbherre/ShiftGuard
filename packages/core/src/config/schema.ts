@@ -63,15 +63,38 @@ const globPattern = z
     'Exclude patterns must be relative to the repository root',
   );
 
+/** A file or folder inside the repository (checked again on disk by the task). */
+const rulePath = z
+  .string()
+  .trim()
+  .min(1)
+  .max(300)
+  .regex(/^[\w./-]+$/, 'Use a plain relative path (letters, digits, . _ - /)')
+  .refine(
+    (v) => !v.startsWith('/') && !v.split('/').includes('..'),
+    'Paths must be relative to the repository root',
+  );
+
 export const configSchema = z.strictObject({
   version: z.literal(1),
-  tools: z.array(z.enum(TOOLS)).min(1).max(TOOLS.length).optional(),
+  /** "auto" runs each tool only when the repository has files it covers. */
+  tools: z
+    .union([z.literal('auto'), z.array(z.enum(TOOLS)).min(1).max(TOOLS.length)], {
+      error: `Use "auto" or a list of: ${TOOLS.join(', ')}`,
+    })
+    .optional(),
   failOnSeverity: z.enum(FAIL_THRESHOLDS).optional(),
   exclude: z.array(globPattern).max(100).optional(),
   severityOverrides: z
     .record(z.string().regex(/^[A-Za-z0-9_.:/-]{1,200}$/, 'Invalid rule id'), z.enum(SEVERITIES))
     .optional(),
   exceptions: z.array(exceptionSchema).max(500).optional(),
+  /** Extra Opengrep/Semgrep rules kept in the repository, added to the built-in pack. */
+  opengrep: z
+    .strictObject({
+      rules: z.array(rulePath).min(1).max(20),
+    })
+    .optional(),
 });
 
 export type ShiftGuardConfig = z.infer<typeof configSchema>;

@@ -174,6 +174,16 @@ button.sg-card:focus-visible,
   color: var(--sg-high);
   text-transform: uppercase;
 }
+.sg-new-tag {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--status-info-foreground, #005a9e);
+  background: var(--status-info-background, #e6f2fb);
+  text-transform: uppercase;
+}
 .sg-status {
   font-size: 12px;
   font-weight: 600;

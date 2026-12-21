@@ -1,0 +1,94 @@
+rules:
+  - id: sg-java-sql-injection
+    languages: [java]
+    severity: ERROR
+    message: >-
+      SQL built by string concatenation. Use a PreparedStatement with ? placeholders so
+      input is never parsed as SQL.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-89: SQL Injection']
+      owasp: ['A03:2021 - Injection']
+    patterns:
+      - pattern-either:
+          - pattern: (java.sql.Statement $S).$Q($A + $B, ...)
+          - pattern: (Statement $S).$Q($A + $B, ...)
+          - pattern: $S.$Q(String.format(...), ...)
+          - pattern: $EM.createQuery($A + $B, ...)
+          - pattern: $EM.createNativeQuery($A + $B, ...)
+      - metavariable-regex:
+          metavariable: $Q
+          regex: ^(execute|executeQuery|executeUpdate|executeLargeUpdate|addBatch|prepareStatement|createQuery|createNativeQuery)$
+
+  - id: sg-java-command-injection
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A process is started from a command built with a non-literal value. Use
+      ProcessBuilder with a fixed program and separate arguments, never "sh -c" with input.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-78: OS Command Injection']
+      owasp: ['A03:2021 - Injection']
+    patterns:
+      - pattern-either:
+          - pattern: Runtime.getRuntime().exec($CMD, ...)
+          - pattern: new ProcessBuilder("sh", "-c", $CMD)
+          - pattern: new ProcessBuilder("bash", "-c", $CMD)
+          - pattern: new ProcessBuilder("cmd", "/c", $CMD)
+      - pattern-not: Runtime.getRuntime().exec("...", ...)
+      - pattern-not: new ProcessBuilder($SH, $C, "...")
+
+  - id: sg-java-insecure-deserialization
+    languages: [java]
+    severity: ERROR
+    message: >-
+      Java native deserialization of untrusted data can run code through gadget chains.
+      Use a data format (JSON) or an ObjectInputFilter allowlist.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-502: Deserialization of Untrusted Data']
+      owasp: ['A08:2021 - Software and Data Integrity Failures']
+    pattern-either:
+      - pattern: (ObjectInputStream $IN).readObject()
+      - pattern: (java.io.ObjectInputStream $IN).readObject()
+      - pattern: new ObjectInputStream(...).readObject()
+      - pattern: new XMLDecoder(...).readObject()
+      - pattern: (XMLDecoder $D).readObject()
+
+  - id: sg-java-weak-hash
+    languages: [java]
+    severity: WARNING
+    message: >-
+      MD5 and SHA-1 are broken for security use (collisions). Use SHA-256, or a password
+      hash (Argon2, bcrypt, PBKDF2) for passwords.
+    metadata:
+      security-severity: 5.5
+      cwe: ['CWE-328: Use of Weak Hash']
+      owasp: ['A02:2021 - Cryptographic Failures']
+    patterns:
+      - pattern: MessageDigest.getInstance("$ALG", ...)
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: (?i)^(md5|md2|md4|sha-?1)$
+
+  - id: sg-java-trust-all-certificates
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A TrustManager or HostnameVerifier accepts every certificate or host, which disables
+      TLS authentication. Use the platform defaults or pin a specific CA.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-295: Improper Certificate Validation']
+      owasp: ['A02:2021 - Cryptographic Failures']
+    pattern-either:
+      - pattern: |
+          public void checkServerTrusted(...) {}
+      - pattern: |
+          public boolean verify(String $H, SSLSession $S) { return true; }
+      - pattern: (String $H, SSLSession $S) -> true
+      - pattern: $C.setHostnameVerifier((...) -> true)
+      - pattern: |
+          HostnameVerifier $V = (...) -> true;
+      - pattern: NoopHostnameVerifier.INSTANCE

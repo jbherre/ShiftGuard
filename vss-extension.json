@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "shiftguard",
   "publisher": "jcbherre",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "name": "ShiftGuard",
   "description": "Shift-left security for Azure Pipelines: Trivy and Checkov in one task, a single SARIF, policy-as-code with time-boxed exceptions, a severity gate and a findings tab on every run.",
   "public": false,

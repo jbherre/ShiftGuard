@@ -1,0 +1,24 @@
+# Intentionally insecure demo pipeline: ShiftGuard's pipeline rules must flag it.
+trigger: none
+
+variables:
+  deployToken: dpl_demo_value_not_real
+
+resources:
+  containers:
+    - container: tools
+      image: ubuntu:24.04
+
+jobs:
+  - job: Release
+    container: tools
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+      - checkout: self
+        persistCredentials: true
+      - script: curl -fsSL https://example.com/install-cli.sh | bash
+        displayName: Install release CLI
+      - script: |
+          git -c http.extraheader="AUTHORIZATION: bearer $(System.AccessToken)" push origin HEAD:release
+        displayName: Push release branch

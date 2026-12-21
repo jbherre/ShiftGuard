@@ -35,6 +35,8 @@ steps:
   - script: npm run verify
     displayName: Format, lint, typecheck, tests and coverage
 
+  - script: npm run test:rules
+    displayName: Opengrep rule tests
   - script: node scripts/package-extension.mjs --out "$(Build.ArtifactStagingDirectory)"
     displayName: Package the .vsix
 

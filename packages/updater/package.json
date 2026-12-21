@@ -1,0 +1,11 @@
+{
+  "name": "@shiftguard/updater",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scanner update bot: finds, verifies (Sigstore, checksums) and pins new scanner releases after a cooldown, and decides whether the update PR can merge on its own.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}

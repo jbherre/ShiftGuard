@@ -1,6 +1,8 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import {
+  GATE_SCOPES,
   applyExceptions,
+  compareWithBaseline,
   evaluateGate,
   filterExcluded,
   normalizeSarif,
@@ -8,12 +10,16 @@ import {
   REPORT_SCHEMA_VERSION,
   resolvePolicy,
   toSarif,
+  type Baseline,
+  type Comparison,
   type Finding,
+  type GateScope,
   type ScanReport,
   type ShiftGuardConfig,
   type ToolName,
   type ToolRun,
 } from '@shiftguard/core';
+import type { DetectResult } from './detect/inventory.js';
 import type { InstalledTool } from './tools/installer.js';
 import { buildCommand, type ScanPaths } from './tools/scanners.js';
 
@@ -25,6 +31,8 @@ export interface RunInputs {
   failOnSeverity: string;
   /** Empty means the default file, which is optional. */
   configFile: string;
+  /** all (default) or new: on pull requests, block only findings the PR introduces. */
+  gateOn?: string;
 }
 
 /** Everything that touches the outside world, injected so the orchestration is testable. */
@@ -32,7 +40,17 @@ export interface RunDeps {
   paths: ScanPaths;
   readText(path: string, maxBytes: number): Promise<string | undefined>;
   install(tool: ToolName): Promise<InstalledTool>;
-  exec(binary: string, args: string[], cwd: string): Promise<number>;
+  /** Rejects when the scanner runs past timeoutMs (it is stopped first). */
+  exec(binary: string, args: string[], cwd: string, timeoutMs: number): Promise<number>;
+  /**
+   * Resolves a repository-relative path on disk (symlinks included) and returns it only if
+   * it exists and stays inside the repository.
+   */
+  resolveInRepo(path: string): Promise<string | undefined>;
+  /** Auto mode: which candidates have files to scan. */
+  detectTools(candidates: readonly ToolName[], exclude: readonly string[]): Promise<DetectResult>;
+  /** Pull request builds: the target branch's latest report, when there is one. */
+  loadBaseline?(): Promise<Baseline | undefined>;
   now(): Date;
   log(message: string): void;
   warn(message: string): void;
@@ -64,8 +82,23 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
     throw new ConfigurationError(resolved.errors);
   }
   const policy = resolved.policy;
+  const gateOn = (inputs.gateOn ?? '').trim() || 'all';
+  const scope = GATE_SCOPES.find((g) => g === gateOn);
+  if (scope === undefined) {
+    throw new ConfigurationError([`gateOn must be one of: ${GATE_SCOPES.join(', ')}`]);
+  }
+  const opengrepRules: string[] = [];
+  for (const rule of policy.opengrepRules) {
+    const inside = await deps.resolveInRepo(rule);
+    if (inside === undefined) {
+      throw new ConfigurationError([
+        `opengrep.rules: "${rule}" does not exist or points outside the repository`,
+      ]);
+    }
+    opengrepRules.push(inside);
+  }
   deps.log(
-    `Policy: tools=${policy.tools.join(',')} (${policy.sources.tools}), failOnSeverity=${policy.failOnSeverity} (${policy.sources.failOnSeverity})`,
+    `Policy: tools=${policy.toolSelection === 'auto' ? `auto [${policy.tools.join(',')}]` : policy.tools.join(',')} (${policy.sources.tools}), failOnSeverity=${policy.failOnSeverity} (${policy.sources.failOnSeverity})`,
   );
   if (policy.failOnSeverity === 'none') {
     deps.warn('Report-only mode (failOnSeverity: none): findings will not fail the build');
@@ -76,15 +109,38 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
   const toolRuns: ToolRun[] = [];
   let findings: Finding[] = [];
 
-  for (const tool of policy.tools) {
+  let toRun: readonly ToolName[] = policy.tools;
+  if (policy.toolSelection === 'auto') {
+    const detected = await deps.detectTools(policy.tools, policy.exclude);
+    if (detected.warning !== undefined) {
+      deps.warn(detected.warning);
+      warnings.push(detected.warning);
+    }
+    toRun = detected.selected;
+    for (const tool of detected.selected) {
+      const evidence = detected.evidence[tool];
+      if (evidence !== undefined) deps.log(`auto: ${tool} runs (${evidence})`);
+    }
+    for (const { tool, reason } of detected.skipped) {
+      deps.log(`auto: ${tool} skipped (${reason})`);
+      toolRuns.push({ name: tool, status: 'skipped', durationMs: 0, findings: 0, reason });
+    }
+  }
+
+  for (const tool of toRun) {
     const started = Date.now();
     await deps.group(`ShiftGuard · ${tool}`, async () => {
       let version: string | undefined;
       try {
         const installed = await deps.install(tool);
         version = installed.version;
-        const command = buildCommand(tool, deps.paths);
-        const exitCode = await deps.exec(installed.path, command.args, deps.paths.sourceDir);
+        const command = buildCommand(tool, deps.paths, { opengrepRules });
+        const exitCode = await deps.exec(
+          installed.path,
+          command.args,
+          deps.paths.sourceDir,
+          command.timeoutMinutes * 60_000,
+        );
         if (!command.okExitCodes.includes(exitCode)) {
           throw new Error(`${tool} exited with code ${String(exitCode)}`);
         }
@@ -125,15 +181,42 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
   for (const evaluation of applied.evaluations) {
     warnings.push(...evaluation.problems);
   }
-  const gate = evaluateGate(applied.findings, policy.failOnSeverity);
+  let scanned = applied.findings;
+  let comparison: Comparison | undefined;
+  const baseline = deps.loadBaseline === undefined ? undefined : await loadBaselineSafely(deps);
+  if (baseline !== undefined) {
+    ({ findings: scanned, comparison } = compareWithBaseline(
+      applied.findings,
+      baseline,
+      policy.failOnSeverity,
+    ));
+    deps.log(
+      `Compared with ${baseline.branch} (build ${String(baseline.buildId)}): ${String(comparison.new)} new, ${String(comparison.fixed)} fixed`,
+    );
+  }
+  // Without a baseline nothing is marked as pre-existing, so "new" blocks everything (fail safe).
+  const effectiveScope: GateScope = baseline === undefined ? 'all' : scope;
+  if (scope === 'new' && baseline === undefined) {
+    const note = 'gateOn: new has no baseline report to compare with; every finding can block';
+    deps.warn(note);
+    warnings.push(note);
+  }
+  const gate = evaluateGate(scanned, policy.failOnSeverity, effectiveScope);
   const status = errors.length > 0 ? 'failed' : gate.status;
 
   const report: ScanReport = {
     schemaVersion: REPORT_SCHEMA_VERSION,
     generatedAt: deps.now().toISOString(),
-    gate: { status, threshold: policy.failOnSeverity, blocking: gate.summary.blocking },
+    gate: {
+      status,
+      threshold: policy.failOnSeverity,
+      blocking: gate.summary.blocking,
+      scope: effectiveScope,
+    },
+    ...(comparison === undefined ? {} : { comparison }),
     policy: {
       tools: policy.tools,
+      toolSelection: policy.toolSelection,
       failOnSeverity: policy.failOnSeverity,
       exclude: policy.exclude,
       sources: policy.sources,
@@ -141,16 +224,30 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
     },
     summary: { ...gate.summary, excluded },
     tools: toolRuns,
-    findings: applied.findings,
+    findings: scanned,
     exceptions: applied.evaluations,
     warnings,
   };
 
   const sarif = toSarif(
     applied.findings,
-    toolRuns.map((t) => ({ name: t.name, version: t.version })),
+    toolRuns
+      .filter((t) => t.status !== 'skipped')
+      .map((t) => ({ name: t.name, version: t.version })),
   );
   return { report, sarif, errors };
+}
+
+/** A baseline is an optimization for review, never a reason to fail the scan. */
+async function loadBaselineSafely(deps: RunDeps): Promise<Baseline | undefined> {
+  try {
+    return await deps.loadBaseline?.();
+  } catch (error) {
+    deps.warn(
+      `Baseline comparison skipped: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return undefined;
+  }
 }
 
 async function loadConfig(

@@ -73,12 +73,13 @@ steps:
       failOnSeverity: high # critical | high | medium | none
 ```
 
-| Input                  | Default                            | Description                                                 |
-| ---------------------- | ---------------------------------- | ----------------------------------------------------------- |
-| `tools`                | from `shiftguard.yml`, else all    | Comma-separated: `trivy`, `checkov`                         |
-| `failOnSeverity`       | from `shiftguard.yml`, else `high` | `critical`, `high`, `medium`, or `none` (report only)       |
-| `configFile`           | `shiftguard.yml` if present        | Policy file, relative to the repository root                |
-| `publishSarifArtifact` | `true`                             | Publish the merged SARIF as the `CodeAnalysisLogs` artifact |
+| Input                  | Default                            | Description                                                                                                                        |
+| ---------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`                | from `shiftguard.yml`, else `auto` | `auto` (each scanner runs only if the repo has files for it) or a comma-separated list: `trivy`, `checkov`, `gitleaks`, `opengrep` |
+| `failOnSeverity`       | from `shiftguard.yml`, else `high` | `critical`, `high`, `medium`, or `none` (report only)                                                                              |
+| `configFile`           | `shiftguard.yml` if present        | Policy file, relative to the repository root                                                                                       |
+| `pullRequest`          | `comment-and-status`               | On Azure Repos PR builds: `comment-and-status`, `status` or `off` (see below)                                                      |
+| `publishSarifArtifact` | `true`                             | Publish the merged SARIF as the `CodeAnalysisLogs` artifact                                                                        |
 
 Output variables: `ShiftGuardGateStatus` (`passed`, `passed-with-issues`, `failed`) and
 `ShiftGuardBlocking`, e.g. `$(shiftguard.ShiftGuardGateStatus)`.
@@ -86,12 +87,36 @@ Output variables: `ShiftGuardGateStatus` (`passed`, `passed-with-issues`, `faile
 Task inputs take precedence over `shiftguard.yml`, which takes precedence over the defaults.
 The log shows where each effective setting came from.
 
+### Pull requests
+
+On pull request builds of Azure Repos, ShiftGuard:
+
+- Posts the **`shiftguard/gate`** status on the latest iteration. Add it as a required status in
+  the branch policy (_Status checks → Add status policy_) to block merging on blocking findings.
+- Keeps **one** summary comment up to date. The thread stays active while something blocks and
+  resolves itself once the gate passes.
+
+- Compares with the latest ShiftGuard report of the **target branch** (same pipeline): each
+  finding is marked **new** or pre-existing by fingerprint, and the comment shows how many are
+  new and how many were fixed. With `gateOn: new`, only new findings block ("clean as you
+  code"); without a baseline report every finding can block.
+- Lists **material changes** that need a security reviewer even when no scanner complains: the
+  ShiftGuard policy, pipeline definitions, scanner ignore files and code owners; dependency
+  manifests and infrastructure files are mentioned too.
+
+It uses the job's own short-lived token, never a PAT. The build service identity
+(`<Project> Build Service`) needs **Contribute to pull requests** on the repository. If posting
+fails, the task logs a warning: the gate result never depends on it. GitHub repositories are
+skipped, because that would need a GitHub credential.
+
 ## Configuration: `shiftguard.yml`
 
 ```yaml
 version: 1
 
-tools: [trivy, checkov]
+tools: auto # or a list: [trivy, checkov, gitleaks, opengrep]
+opengrep:
+  rules: [security/opengrep] # optional: your own rules, added to the built-in pack
 failOnSeverity: high
 
 # Repository-relative globs. Findings in these files are dropped and counted as "excluded".
@@ -173,6 +198,19 @@ npm run verify           # format, lint, typecheck, tests with coverage
 npm run package          # builds the task and the UI, creates .out/*.vsix
 npm run dev -w @shiftguard/ui   # the tab with a sample report at http://localhost:5173
 ```
+
+### Releasing
+
+```bash
+npm run release -- patch --dry-run   # bump, verify, package; restores the files, publishes nothing
+npm run release -- patch             # same, then publishes to the Marketplace (minor | major | keep)
+```
+
+The script bumps the extension and the task to the same version (agents only download a task
+again when its version changes), runs the same checks as CI, packages, and publishes with
+`tfx`. It asks for the Marketplace PAT without echoing it, or reads `AZURE_DEVOPS_EXT_PAT`.
+Create the PAT with only the **Marketplace (Publish)** scope and a short expiry. On success it
+creates a local commit and the `vX.Y.Z` tag; pushing them is up to you.
 
 ## Roadmap
 

@@ -1,0 +1,93 @@
+rules:
+  - id: sg-cs-sql-injection
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      SQL built by string concatenation or interpolation. Use SqlParameter / parameterized
+      queries (or FromSqlInterpolated in EF Core) so input is never parsed as SQL.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-89: SQL Injection']
+      owasp: ['A03:2021 - Injection']
+    pattern-either:
+      - pattern: new SqlCommand($A + $B, ...)
+      - pattern: new SqlCommand($"...", ...)
+      - pattern: new SqlCommand(String.Format(...), ...)
+      - pattern: $CMD.CommandText = $A + $B
+      - pattern: $CMD.CommandText = $"..."
+      - pattern: $DB.FromSqlRaw($"...", ...)
+      - pattern: $DB.FromSqlRaw($A + $B, ...)
+      - pattern: $DB.ExecuteSqlRaw($"...", ...)
+      - pattern: $DB.ExecuteSqlRaw($A + $B, ...)
+
+  - id: sg-cs-insecure-deserialization
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      BinaryFormatter (and similar formatters) can run code from crafted input and is
+      obsolete. Use System.Text.Json or a contract-based serializer.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-502: Deserialization of Untrusted Data']
+      owasp: ['A08:2021 - Software and Data Integrity Failures']
+    pattern-either:
+      - pattern: new BinaryFormatter()
+      - pattern: new NetDataContractSerializer()
+      - pattern: new SoapFormatter()
+      - pattern: new LosFormatter()
+      - pattern: |
+          new JsonSerializerSettings { ..., TypeNameHandling = TypeNameHandling.$T, ... }
+      - pattern: $S.TypeNameHandling = TypeNameHandling.All
+
+  - id: sg-cs-weak-hash
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      MD5 and SHA-1 are broken for security use (collisions). Use SHA256, or a password
+      hash (PBKDF2 / Rfc2898DeriveBytes with SHA256) for passwords.
+    metadata:
+      security-severity: 5.5
+      cwe: ['CWE-328: Use of Weak Hash']
+      owasp: ['A02:2021 - Cryptographic Failures']
+    pattern-either:
+      - pattern: MD5.Create(...)
+      - pattern: SHA1.Create(...)
+      - pattern: MD5.HashData(...)
+      - pattern: SHA1.HashData(...)
+      - pattern: new MD5CryptoServiceProvider()
+      - pattern: new SHA1CryptoServiceProvider()
+
+  - id: sg-cs-tls-verification-disabled
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      The certificate validation callback accepts every certificate, which disables TLS
+      authentication. Remove it, or validate against a specific CA or thumbprint.
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-295: Improper Certificate Validation']
+      owasp: ['A02:2021 - Cryptographic Failures']
+    pattern-either:
+      - pattern: $X.ServerCertificateCustomValidationCallback = (...) => true
+      - pattern: ServicePointManager.ServerCertificateValidationCallback = (...) => true
+      - pattern: $X.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+
+  - id: sg-cs-command-injection
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A process is started through a shell with a non-literal command. Start the program
+      directly and pass input through ArgumentList, never "cmd /c" or "sh -c".
+    metadata:
+      security-severity: 7.5
+      cwe: ['CWE-78: OS Command Injection']
+      owasp: ['A03:2021 - Injection']
+    patterns:
+      - pattern-either:
+          - pattern: Process.Start("cmd.exe", $ARGS)
+          - pattern: Process.Start("cmd", $ARGS)
+          - pattern: Process.Start("/bin/sh", $ARGS)
+          - pattern: Process.Start("bash", $ARGS)
+          - pattern: Process.Start("powershell", $ARGS)
+          - pattern: Process.Start("pwsh", $ARGS)
+      - pattern-not: Process.Start($P, "...")
