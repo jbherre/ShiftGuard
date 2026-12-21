@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as tl from 'azure-pipelines-task-lib/task.js';
 import * as toolLib from 'azure-pipelines-tool-lib/tool.js';
@@ -10,6 +10,7 @@ import {
   type ScanReport,
 } from '@shiftguard/core';
 import { SanitizingStream, scannerEnv } from './exec/sanitize.js';
+import { readTextFile } from './io/read-text.js';
 import { renderConsoleSummary } from './report/console.js';
 import { renderSummary } from './report/markdown.js';
 import { ConfigurationError, runShiftGuard, type RunDeps } from './run.js';
@@ -44,17 +45,7 @@ async function main(): Promise<void> {
 
   const deps: RunDeps = {
     paths: { sourceDir, workDir, cacheDir: join(toolsDir, 'shiftguard-cache') },
-    readText: async (path, maxBytes) => {
-      try {
-        const info = await stat(path);
-        if (!info.isFile()) return undefined;
-        if (info.size > maxBytes) throw new Error(`${path} exceeds ${String(maxBytes)} bytes`);
-        return await readFile(path, 'utf8');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-        throw error;
-      }
-    },
+    readText: readTextFile,
     install: (tool) => installTool(tool, installerDeps),
     exec: async (binary, args, cwd) => {
       const out = new SanitizingStream((line) => {

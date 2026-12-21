@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScanReport, ToolName } from '@shiftguard/core';
 import { neutralizeLoggingCommands, SanitizingStream, scannerEnv } from '../src/exec/sanitize.js';
+import { FileTooLargeError, readTextFile } from '../src/io/read-text.js';
 import { renderConsoleSummary } from '../src/report/console.js';
 import { escapeMarkdown, renderSummary } from '../src/report/markdown.js';
 import { ConfigurationError, runShiftGuard, type RunDeps } from '../src/run.js';
@@ -471,5 +472,26 @@ describe('summary variants', () => {
     stream.write(Buffer.from('bytes\n'));
     await new Promise<void>((resolve) => stream.end(resolve));
     expect(lines).toEqual(['bytes']);
+  });
+});
+
+describe('readTextFile (TOCTOU-safe reads)', () => {
+  it('reads regular files and reports missing ones as undefined', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sg-read-'));
+    await writeFile(join(dir, 'a.yml'), 'version: 1\n');
+    expect(await readTextFile(join(dir, 'a.yml'), 100)).toBe('version: 1\n');
+    expect(await readTextFile(join(dir, 'missing.yml'), 100)).toBeUndefined();
+  });
+
+  it('refuses directories, symbolic links and oversized files', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sg-read-'));
+    await writeFile(join(dir, 'big.sarif'), 'x'.repeat(101));
+    await writeFile(join(dir, 'target.yml'), 'secret');
+    await symlink(join(dir, 'target.yml'), join(dir, 'link.yml'));
+    expect(await readTextFile(dir, 100)).toBeUndefined();
+    expect(await readTextFile(join(dir, 'link.yml'), 100)).toBeUndefined();
+    await expect(readTextFile(join(dir, 'big.sarif'), 100)).rejects.toBeInstanceOf(
+      FileTooLargeError,
+    );
   });
 });
