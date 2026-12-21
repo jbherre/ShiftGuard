@@ -1,0 +1,95 @@
+# ShiftGuard — Modelo de amenazas
+
+- Versión: 0.1 (Fase 0)
+- Metodología: STRIDE por elemento del diagrama de flujo de datos + priorización por riesgo (probabilidad × impacto).
+- Revisión: al cerrar cada fase y ante cualquier cambio en fronteras de confianza, permisos o flujos de datos.
+
+## 1. Alcance
+
+Todo el sistema descrito en [ARCHITECTURE.md](../ARCHITECTURE.md): tarea de pipeline, UI dentro de Azure DevOps, backend en AWS, portal web y la cadena de suministro del propio proyecto. Cada amenaza indica en qué fase se implementa su control.
+
+## 2. Activos
+
+| ID  | Activo                                              | Por qué importa                                                       |
+| --- | --------------------------------------------------- | --------------------------------------------------------------------- |
+| A1  | Resultado del gate (pasa/falla)                     | Si se manipula, código vulnerable llega a producción                  |
+| A2  | Hallazgos (SARIF, DynamoDB, Security Hub)           | Revelan dónde atacar a la organización                                |
+| A3  | Registro de excepciones y auditoría                 | Es la evidencia de aceptación de riesgo; su integridad es crítica     |
+| A4  | Binarios de escáneres en el agente                  | Corren con acceso al código y a los secretos del pipeline             |
+| A5  | Credenciales temporales (OIDC, sesiones del portal) | Dan acceso a AWS y a ADO                                              |
+| A6  | Paquete `.vsix` publicado                           | Se instala en organizaciones de terceros                              |
+| A7  | Código fuente escaneado                             | Propiedad del cliente; nunca debe salir del agente salvo en hallazgos |
+
+## 3. Diagrama de flujo de datos
+
+```mermaid
+flowchart LR
+  subgraph TB1["Frontera 1 · Agente de build"]
+    REPO[("Código + shiftguard.yml")]
+    TASK["ShiftGuard@1"]
+    BIN["Escáneres"]
+  end
+  subgraph TB2["Frontera 2 · Azure DevOps"]
+    BUILD[("Build: adjuntos")]
+    UI["Pestaña / Hub"]
+  end
+  subgraph TB3["Frontera 3 · AWS"]
+    S3[("S3 reportes")]
+    API["API Gateway + Lambdas"]
+    DB[("DynamoDB")]
+  end
+  subgraph TB4["Frontera 4 · Internet"]
+    GH["Releases de escáneres"]
+    USER["Navegador"]
+  end
+
+  GH -- "DF1 binarios" --> TASK
+  REPO -- "DF2 código y config" --> BIN
+  BIN -- "DF3 SARIF" --> TASK
+  TASK -- "DF4 SARIF + resultado" --> BUILD
+  BUILD -- "DF5 SARIF" --> UI
+  TASK -- "DF6 SARIF (OIDC)" --> S3
+  TASK -- "DF7 consulta de excepciones (SigV4)" --> API
+  USER -- "DF8 HTTPS + cookie" --> API
+  API --> DB
+```
+
+## 4. Amenazas
+
+Riesgo: **A**lto, **M**edio, **B**ajo (antes de controles).
+
+| ID  | Elemento | STRIDE                           | Amenaza                                                                                                    | Riesgo | Control                                                                                                                              | Fase  |
+| --- | -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| T01 | DF1      | Tampering                        | Binario de escáner reemplazado (release comprometido, MITM, caché envenenada)                              | A      | Versión fija + SHA-256 en `tools.lock.json`, verificación antes de ejecutar y al leer de caché; solo HTTPS                           | 1     |
+| T02 | TASK     | Elevation                        | Inyección de comandos vía inputs o `shiftguard.yml` (p. ej. nombre de herramienta `trivy; curl …`)         | A      | Lista blanca de herramientas; argumentos en arreglo con `ToolRunner`, sin shell; validación zod                                      | 1     |
+| T03 | TASK     | Tampering                        | `shiftguard.yml` malicioso: YAML con alias masivos (_billion laughs_), tags personalizados o tamaño enorme | M      | Librería `yaml` con esquema `core`, límite de alias y de tamaño; validación estricta                                                 | 1     |
+| T04 | DF3      | Tampering                        | SARIF con rutas `../../`, URIs `javascript:`, textos gigantes                                              | M      | Normalización y rechazo de rutas fuera del repo; límites de tamaño; solo URIs `https`                                                | 1     |
+| T05 | TASK     | Spoofing                         | Excepción escrita a mano en el YAML para saltar el gate                                                    | A      | Standalone: PR con revisores y CODEOWNERS. Connected: verificación contra el registro central                                        | 1 / 3 |
+| T06 | TASK     | Repudiation                      | Alguien desactiva el gate (`failOnSeverity: none`) sin dejar rastro                                        | M      | El modo y la política efectiva se registran en el log, en el resumen y en el SARIF; el portal alerta cuando un repo baja su política | 1 / 4 |
+| T07 | UI       | Information disclosure / XSS     | Contenido del SARIF renderizado como HTML en la pestaña                                                    | A      | React con escape por defecto; prohibido `dangerouslySetInnerHTML` (lint); enlaces solo `https` hacia el repo                         | 1     |
+| T08 | UI       | Elevation                        | La extensión pide más permisos de los necesarios                                                           | M      | Solo `vso.build` en Fase 1; cada permiso nuevo requiere ADR                                                                          | 1     |
+| T09 | DF6      | Spoofing                         | Credenciales de AWS robadas del pipeline                                                                   | A      | OIDC con credenciales de corta duración; rol restringido por `sub` y por prefijo de S3                                               | 3     |
+| T10 | API      | Elevation (BOLA/IDOR)            | Usuario lee o aprueba excepciones de otro proyecto                                                         | A      | Autorización por recurso en cada endpoint; pruebas automáticas por rol                                                               | 4     |
+| T11 | API      | Elevation                        | Usuario aprueba su propia excepción                                                                        | A      | Regla de separación de funciones en el servidor + pruebas                                                                            | 4     |
+| T12 | DF8      | Spoofing                         | Robo de sesión por XSS o CSRF                                                                              | A      | BFF sin tokens en el navegador; cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`; token anti-CSRF; CSP estricta             | 4     |
+| T13 | DB       | Repudiation                      | Borrado o edición del historial de auditoría                                                               | A      | IAM solo `PutItem` en la tabla de auditoría; PITR; CloudTrail                                                                        | 3 / 4 |
+| T14 | API      | DoS / costo                      | Abuso de la API pública que dispara la factura                                                             | M      | Throttling, concurrencia reservada, límites de tamaño, alarma de presupuesto; WAF opcional                                           | 3 / 4 |
+| T15 | S3 / DB  | Information disclosure           | Hallazgos expuestos por un bucket público o mal cifrado                                                    | A      | Bloqueo de acceso público, KMS, política solo TLS, OAC                                                                               | 3     |
+| T16 | Repo     | Tampering (cadena de suministro) | Dependencia npm maliciosa (_typosquatting_, script de instalación)                                         | A      | `ignore-scripts=true`, lockfile, `npm ci`, versiones exactas, Dependabot con _cooldown_ de 7 días, revisión de dependencias nuevas   | 0     |
+| T17 | CI       | Tampering                        | GitHub Action comprometida o tag movido                                                                    | M      | Acciones fijadas por SHA; permisos mínimos del `GITHUB_TOKEN`; `persist-credentials: false`                                          | 0     |
+| T18 | A6       | Tampering                        | `.vsix` alterado entre el build y la publicación                                                           | M      | Build reproducible en CI, SBOM, firma y attestation de procedencia; publicación solo desde el pipeline con aprobación                | 1 / 4 |
+| T19 | A7       | Information disclosure           | La tarea envía código fuente a terceros                                                                    | M      | Solo se envían hallazgos (no código); el envío a AWS es opcional y va a la cuenta del propio cliente                                 | 1 / 3 |
+| T20 | Repo     | Information disclosure           | Un secreto se sube al repo de ShiftGuard                                                                   | M      | Secret scanning + push protection en GitHub; Gitleaks en el CI (Fase 2)                                                              | 0 / 2 |
+
+## 5. Supuestos
+
+- El agente de build es efímero y de confianza para el pipeline que lo usa (Microsoft-hosted o self-hosted administrado).
+- Azure DevOps y Entra ID aplican correctamente sus propios controles de identidad (MFA, acceso condicional).
+- La cuenta de AWS tiene CloudTrail activo y acceso root protegido con MFA.
+
+## 6. Riesgos aceptados
+
+| Riesgo                                                                             | Por qué se acepta                                                                                  | Revisión     |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------ |
+| Los escáneres de terceros pueden tener vulnerabilidades propias                    | Se mitiga fijando versiones y actualizando con Dependabot/Renovate; están fuera de nuestro control | Cada release |
+| En modo Standalone, la integridad de las excepciones depende de la revisión de PRs | Es el límite de no tener backend; documentado y con recomendación de branch policies               | Fase 4       |
