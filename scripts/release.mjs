@@ -164,18 +164,44 @@ function confirm(question) {
   });
 }
 
-/** Reads a line without echoing it. */
+/**
+ * Reads a secret with the terminal in raw mode: the terminal never echoes the keys, and nothing
+ * is written back except the prompt. Pasting works. Refuses to run without a TTY.
+ */
 function askSecret(question) {
   return new Promise((resolve) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    rl._writeToOutput = (text) => {
-      if (text.includes(question)) process.stdout.write(text);
-    };
-    rl.question(question, (answer) => {
-      rl.close();
+    const stdin = process.stdin;
+    if (!stdin.isTTY) {
+      resolve('');
+      return;
+    }
+    process.stdout.write(question);
+    let value = '';
+    const cleanup = () => {
+      stdin.off('data', onData);
+      stdin.setRawMode(false);
+      stdin.pause();
       process.stdout.write('\n');
-      resolve(answer.trim());
-    });
+    };
+    const onData = (chunk) => {
+      for (const ch of chunk) {
+        if (ch === '\r' || ch === '\n') {
+          cleanup();
+          resolve(value.trim());
+          return;
+        }
+        if (ch === '\u0003') {
+          cleanup();
+          process.exit(130); // Ctrl+C
+        }
+        if (ch === '\u007f' || ch === '\b') value = value.slice(0, -1);
+        else if (ch >= ' ') value += ch;
+      }
+    };
+    stdin.setRawMode(true);
+    stdin.setEncoding('utf8');
+    stdin.on('data', onData);
+    stdin.resume();
   });
 }
 
