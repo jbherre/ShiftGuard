@@ -7,7 +7,10 @@
 >
 > - [ARCHITECTURE.md](ARCHITECTURE.md): diagramas completos (contexto, contenedores, despliegue AWS, secuencias, datos, API, estructura).
 > - [security/exception-management.md](security/exception-management.md): proceso de excepciones de ciberseguridad.
-> - [adr/](adr/): decisiones de arquitectura (0001 dónde vive el portal, 0002 framework del portal).
+> - [adr/](adr/): decisiones de arquitectura.
+> - [POSTURE.md](POSTURE.md): ampliación a gestión de postura de Azure DevOps (Fase 5).
+> - [PROVISIONING.md](PROVISIONING.md): creación de repos, pipelines y permisos según estándar (Fase 5).
+> - [METRICS.md](METRICS.md): catálogo de métricas y mediciones.
 
 ## 1. Visión
 
@@ -155,6 +158,21 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 - Auditoría: quién hizo qué y cuándo.
 
 **Aceptación:** un usuario `Developer` no puede aprobar excepciones y nadie aprueba la suya (403 probado en pruebas); una excepción añadida a mano al YAML sin pasar por el registro no suprime el hallazgo; el portal obtiene A+ en securityheaders.com y pasa un escaneo OWASP ZAP sin hallazgos altos; pruebas e2e con Playwright en verde.
+
+### Fase 5 — ShiftGuard Posture + Blueprints (seguridad de Azure DevOps)
+
+Detalle en [POSTURE.md](POSTURE.md) y [ADR 0004](adr/0004-ado-posture-management.md).
+
+- Recolector de solo lectura (sin secretos), motor de reglas en `packages/core/posture`, políticas como código con editor en el portal (vía PR).
+- Paquetes `org-baseline`, CIS Software Supply Chain y OWASP Top 10 CI/CD.
+- Paneles de cumplimiento, desvíos y evidencias ([METRICS.md §2.6](METRICS.md#26-postura-de-azure-devops-fase-5)).
+- **Blueprints** ([PROVISIONING.md](PROVISIONING.md), [ADR 0005](adr/0005-provisioning-gitops-terraform.md)): autoservicio de repos, pipelines, entornos y permisos desde el portal, mediante PRs a un repo de estado deseado aplicado con Terraform; modelo estándar de permisos, solicitudes de acceso y revisiones periódicas.
+
+**Aceptación:** una política de rama eliminada en un repo aparece como hallazgo en menos de 24 h (o minutos con auditoría en streaming); relajar una regla exige una excepción aprobada; un repo creado con un blueprint cumple el 100 % de `org-baseline` desde el primer minuto.
+
+### Fase 6 — Extras de plataforma
+
+Remediación de postura con plan y aprobación, provenance SLSA, DAST como etapa, sugerencias de corrección asistidas por IA.
 
 ## 4. Diseño de seguridad
 
