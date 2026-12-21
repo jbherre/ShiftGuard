@@ -1,7 +1,7 @@
 # ShiftGuard policy for the demo repository.
 version: 1
 
-tools: [trivy, checkov]
+tools: [trivy, checkov, gitleaks]
 
 # Fail the build on high or critical findings that are not excepted.
 failOnSeverity: high

@@ -8,6 +8,8 @@ export interface ScanPaths {
   workDir: string;
   /** Persistent cache (Trivy vulnerability DB). */
   cacheDir: string;
+  /** Files shipped with the task (pinned rule sets), next to the bundle. */
+  assetsDir: string;
 }
 
 export interface ScannerCommand {
@@ -73,6 +75,39 @@ export function buildCommand(tool: ToolName, paths: ScanPaths): ScannerCommand {
           '--skip-download',
           '--quiet',
           '--compact',
+        ],
+      };
+    }
+    case 'gitleaks': {
+      const sarifPath = join(paths.workDir, 'gitleaks.sarif');
+      return {
+        sarifPath,
+        okExitCodes: [0],
+        args: [
+          'dir',
+          '.',
+          // Pinned rules shipped with the task. Without --config, Gitleaks would load
+          // .gitleaks.toml from the repository, letting a commit allowlist its own secrets.
+          '--config',
+          join(paths.assetsDir, 'gitleaks.toml'),
+          // Same for .gitleaksignore and inline "gitleaks:allow" comments: exceptions are
+          // approved in shiftguard.yml, not in the code under review.
+          '--gitleaks-ignore-path',
+          paths.workDir,
+          '--ignore-gitleaks-allow',
+          // The secret never reaches the SARIF, the logs or the ShiftGuard tab.
+          '--redact=100',
+          '--report-format',
+          'sarif',
+          '--report-path',
+          sarifPath,
+          '--max-target-megabytes',
+          '10',
+          '--exit-code',
+          '0',
+          '--no-banner',
+          '--log-level',
+          'warn',
         ],
       };
     }

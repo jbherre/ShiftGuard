@@ -231,3 +231,65 @@ describe('untrusted input handling', () => {
     });
   });
 });
+
+describe('normalizeSarif with real Gitleaks output (redacted)', () => {
+  const { findings } = normalizeSarif(fixture('gitleaks.sarif'));
+
+  it('reads the leak without the secret and rates it high', () => {
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      tool: 'gitleaks',
+      ruleId: 'generic-api-key',
+      file: 'app/settings.py',
+      startLine: 2,
+      severity: 'high',
+      severitySource: 'builtin-map',
+    });
+    expect(JSON.stringify(findings)).not.toMatch(/sg_live_|9f8b7c6d/);
+  });
+
+  const leak = (ruleId: string, startLine: number, partial: Record<string, string>): unknown =>
+    sarif({
+      tool: { driver: { name: 'gitleaks' } },
+      results: [
+        {
+          ruleId,
+          message: { text: `${ruleId} has detected secret` },
+          locations: [
+            {
+              physicalLocation: {
+                artifactLocation: { uri: 'app/config.py' },
+                region: { startLine, snippet: { text: 'REDACTED' } },
+              },
+            },
+          ],
+          partialFingerprints: partial,
+        },
+      ],
+    });
+  const empty = { commitSha: '', email: '', author: '', date: '', commitMessage: '' };
+
+  it('rates cloud, source-control and signing credentials as critical', () => {
+    for (const rule of [
+      'aws-access-token',
+      'github-pat',
+      'private-key',
+      'azure-ad-client-secret',
+    ]) {
+      expect(normalizeSarif(leak(rule, 1, empty)).findings[0]?.severity).toBe('critical');
+    }
+    expect(normalizeSarif(leak('slack-webhook-url', 1, empty)).findings[0]?.severity).toBe('high');
+  });
+
+  it('keeps two redacted secrets in one file apart (empty fingerprints, REDACTED snippet)', () => {
+    const a = normalizeSarif(leak('generic-api-key', 2, empty)).findings[0];
+    const b = normalizeSarif(leak('generic-api-key', 9, empty)).findings[0];
+    expect(a?.fingerprint).not.toBe(b?.fingerprint);
+  });
+
+  it('uses the commit when scanning history', () => {
+    const a = normalizeSarif(leak('generic-api-key', 2, { ...empty, commitSha: 'abc123' }));
+    const b = normalizeSarif(leak('generic-api-key', 7, { ...empty, commitSha: 'abc123' }));
+    expect(a.findings[0]?.fingerprint).toBe(b.findings[0]?.fingerprint);
+  });
+});

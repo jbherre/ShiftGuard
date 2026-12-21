@@ -3,12 +3,12 @@
   "id": "94760efc-7d2f-4b59-b8e2-2a16103af3af",
   "name": "ShiftGuard",
   "friendlyName": "ShiftGuard security scan",
-  "description": "Runs Trivy and Checkov, normalizes findings to SARIF, applies your shiftguard.yml policy and exceptions, and gates the build by severity.",
+  "description": "Runs Trivy, Checkov and Gitleaks, normalizes findings to SARIF, applies your shiftguard.yml policy and exceptions, and gates the build by severity.",
   "helpUrl": "https://github.com/jbherre/ShiftGuard",
   "helpMarkDown": "[ShiftGuard documentation](https://github.com/jbherre/ShiftGuard#readme)",
   "category": "Utility",
   "author": "jcbherre",
-  "version": { "Major": 1, "Minor": 0, "Patch": 0 },
+  "version": { "Major": 1, "Minor": 1, "Patch": 0 },
   "minimumAgentVersion": "3.232.1",
   "instanceNameFormat": "ShiftGuard security scan",
   "inputs": [
@@ -18,7 +18,7 @@
       "label": "Tools",
       "defaultValue": "",
       "required": false,
-      "helpMarkDown": "Comma-separated scanners: `trivy`, `checkov`. Empty uses shiftguard.yml, or all supported tools."
+      "helpMarkDown": "Comma-separated scanners: `trivy` (dependencies), `checkov` (IaC), `gitleaks` (secrets). Empty uses shiftguard.yml, or all supported tools."
     },
     {
       "name": "failOnSeverity",

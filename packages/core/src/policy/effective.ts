@@ -2,7 +2,8 @@ import type { ShiftGuardConfig, ExceptionEntry } from '../config/schema.js';
 import { TOOLS, type ToolName } from '../model/finding.js';
 import { isFailThreshold, type FailThreshold, type Severity } from '../severity/severity.js';
 
-export const DEFAULT_TOOLS: readonly ToolName[] = ['trivy', 'checkov'];
+/** With no tools configured, every supported scanner runs. */
+export const DEFAULT_TOOLS: readonly ToolName[] = TOOLS;
 export const DEFAULT_FAIL_ON: FailThreshold = 'high';
 
 export type SettingSource = 'input' | 'config' | 'default';

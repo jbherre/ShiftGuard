@@ -31,6 +31,9 @@ const LIMITS = { title: 300, message: 4000, description: 2000, id: 200 } as cons
 
 const VULN_ID = /^(?:CVE-\d{4}-\d{1,10}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})$/i;
 
+/** Snippets that secret scanners leave after redaction. */
+const REDACTED_SNIPPET = /^(?:REDACTED|\*+)$/i;
+
 /** Trivy message fields. Literal, anchored, linear-time patterns (no ReDoS). */
 const MESSAGE_FIELDS = {
   package: /^Package:[ \t]*(\S[^\n]{0,199})$/m,
@@ -239,8 +242,10 @@ function fingerprintAnchor(
   }
   const partial = result.partialFingerprints;
   if (partial !== undefined) {
-    const keys = Object.keys(partial).sort();
-    const first = keys[0];
+    // Gitleaks (dir mode) sends keys with empty values; those would make every result alike.
+    const first = Object.keys(partial)
+      .sort()
+      .find((key) => (partial[key] ?? '') !== '');
     if (first !== undefined) {
       return `fp:${first}=${partial[first] ?? ''}`;
     }
@@ -249,7 +254,8 @@ function fingerprintAnchor(
     ?.split('\n')
     .map((l) => l.trim())
     .find((l) => l !== '');
-  if (snippetLine !== undefined) {
+  // A redacted snippet ("REDACTED", "*****") says nothing about which secret it was.
+  if (snippetLine !== undefined && !REDACTED_SNIPPET.test(snippetLine)) {
     return `snippet:${snippetLine.replace(/\s+/g, ' ')}`;
   }
   return startLine === undefined ? '' : `line:${String(startLine)}`;

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import * as tl from 'azure-pipelines-task-lib/task.js';
 import * as toolLib from 'azure-pipelines-tool-lib/tool.js';
 import {
@@ -44,7 +44,13 @@ async function main(): Promise<void> {
   };
 
   const deps: RunDeps = {
-    paths: { sourceDir, workDir, cacheDir: join(toolsDir, 'shiftguard-cache') },
+    paths: {
+      sourceDir,
+      workDir,
+      cacheDir: join(toolsDir, 'shiftguard-cache'),
+      // The bundle runs as dist/index.js; pinned rules are copied to dist/rules.
+      assetsDir: join(dirname(process.argv[1] ?? '.'), 'rules'),
+    },
     readText: readTextFile,
     install: (tool) => installTool(tool, installerDeps),
     exec: async (binary, args, cwd) => {

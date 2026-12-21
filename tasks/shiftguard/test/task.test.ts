@@ -24,6 +24,12 @@ import { buildCommand } from '../src/tools/scanners.js';
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const NOW = new Date('2026-12-21T12:00:00Z');
 
+/** Maps the SARIF path a scanner writes to its recorded fixture. */
+function fixtureFor(sarifPath: string): string {
+  if (sarifPath.endsWith('results_sarif.sarif')) return 'checkov.sarif';
+  return sarifPath.slice(sarifPath.lastIndexOf('/') + 1);
+}
+
 describe('logging command sanitization', () => {
   it('neutralizes ##vso and ##[ commands from scanner output', () => {
     const evil = 'file ##vso[task.setvariable variable=x]pwned and ##[error]fake';
@@ -103,7 +109,12 @@ describe('tools lock', () => {
 });
 
 describe('scanner commands', () => {
-  const paths = { sourceDir: '/repo', workDir: '/tmp/w', cacheDir: '/cache' };
+  const paths = {
+    sourceDir: '/repo',
+    workDir: '/tmp/w',
+    cacheDir: '/cache',
+    assetsDir: '/task/rules',
+  };
 
   it.each(['trivy', 'checkov'] as ToolName[])(
     '%s runs offline-friendly, on ".", without telemetry',
@@ -116,6 +127,17 @@ describe('scanner commands', () => {
       );
     },
   );
+
+  it('gitleaks ignores repository-controlled config and allowlists, and redacts', () => {
+    const cmd = buildCommand('gitleaks', paths);
+    expect(cmd.sarifPath).toBe('/tmp/w/gitleaks.sarif');
+    const args = cmd.args.join(' ');
+    expect(args).toContain('--config /task/rules/gitleaks.toml');
+    expect(args).toContain('--gitleaks-ignore-path /tmp/w');
+    expect(args).toContain('--ignore-gitleaks-allow');
+    expect(args).toContain('--redact=100');
+    expect(cmd.args.slice(0, 2)).toEqual(['dir', '.']);
+  });
 });
 
 describe('installTool', () => {
@@ -142,6 +164,7 @@ describe('installTool', () => {
           },
         },
         checkov: { version: '1.0.0', platforms: {} },
+        gitleaks: { version: '1.0.0', platforms: {} },
       },
     };
   }
@@ -220,7 +243,7 @@ describe('runShiftGuard', () => {
   ): RunDeps {
     const files: Record<string, string | undefined> = {};
     return {
-      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache' },
+      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache', assetsDir: '/task/rules' },
       readText: async (path) => {
         if (path === '/repo/shiftguard.yml' || path === '/repo/policies/sg.yml')
           return options.config;
@@ -228,6 +251,8 @@ describe('runShiftGuard', () => {
           return readFile(join(FIXTURES, 'trivy.sarif'), 'utf8');
         if (path === '/work/checkov/results_sarif.sarif' && options.missingSarif !== 'checkov')
           return readFile(join(FIXTURES, 'checkov.sarif'), 'utf8');
+        if (path === '/work/gitleaks.sarif' && options.missingSarif !== 'gitleaks')
+          return readFile(join(FIXTURES, 'gitleaks.sarif'), 'utf8');
         return files[path];
       },
       install: (tool) =>
@@ -256,12 +281,13 @@ describe('runShiftGuard', () => {
       configFile: null,
       sources: { failOnSeverity: 'default' },
     });
-    expect(report.summary.total).toBe(40);
+    expect(report.summary.total).toBe(41);
     expect(report.tools.map((t) => [t.name, t.status, t.findings])).toEqual([
       ['trivy', 'succeeded', 18],
       ['checkov', 'succeeded', 22],
+      ['gitleaks', 'succeeded', 1],
     ]);
-    expect((sarif as { runs: unknown[] }).runs).toHaveLength(2);
+    expect((sarif as { runs: unknown[] }).runs).toHaveLength(3);
   });
 
   it('applies shiftguard.yml: excludes, overrides and exceptions', async () => {
@@ -347,13 +373,10 @@ exceptions:
 describe('summaries', () => {
   async function demoReport(): Promise<ScanReport> {
     const deps: RunDeps = {
-      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache' },
+      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache', assetsDir: '/task/rules' },
       readText: (path) =>
         path.endsWith('.sarif')
-          ? readFile(
-              join(FIXTURES, path.includes('trivy') ? 'trivy.sarif' : 'checkov.sarif'),
-              'utf8',
-            )
+          ? readFile(join(FIXTURES, fixtureFor(path)), 'utf8')
           : Promise.resolve(undefined),
       install: (tool) => Promise.resolve({ name: tool, version: '1', path: '/bin/x' }),
       exec: () => Promise.resolve(0),
