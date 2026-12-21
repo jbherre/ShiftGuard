@@ -217,6 +217,7 @@ describe('authorization', () => {
   const routes = [
     '/api/overview',
     '/api/pipelines',
+    '/api/pipeline?pipeline=acme/Shop/1',
     '/api/scans?pipeline=acme/Shop/1',
     '/api/findings',
     `/api/finding?pipeline=acme/Shop/1&fingerprint=${'1'.padStart(32, '0')}`,
@@ -286,6 +287,58 @@ describe('queries', () => {
     }
     const missing = `/api/finding?pipeline=acme/Shop/1&fingerprint=${'9'.repeat(32)}`;
     expect((await t.get(missing)).status).toBe(404);
+  });
+
+  it('draws a lane per pipeline and plans the fixes, by the policy of each pipeline', async () => {
+    const t = setup();
+    const { body } = await t.get('/api/overview');
+    expect(body).toMatchObject({
+      lanes: [
+        { pipeline: 'acme/Shop/1', active: 2, blocking: 1, cells: [{ blocks: true }, {}] },
+        { pipeline: 'acme/Shop/2', active: 1, blocking: 1 },
+      ],
+      fixes: [
+        { kind: 'config', name: 'src/Login.ts', unblocks: 1 },
+        { unblocks: 1 },
+        { unblocks: 0 },
+      ],
+      // Critical: seven days since 1 December.
+      due: [{ ruleId: 'CVE-2', dueAt: '2026-12-08T00:00:00.000Z' }, {}, {}],
+    });
+  });
+
+  it('shows one pipeline with its fixes and scan history', async () => {
+    const t = setup();
+    const { body } = await t.get('/api/pipeline?pipeline=acme/Shop/1');
+    expect(body).toMatchObject({
+      lane: { pipeline: 'acme/Shop/1', blocking: 1 },
+      history: [{ buildId: 5, blocking: 1, gate: 'failed' }],
+    });
+    expect((body as { fixes: unknown[] }).fixes).toHaveLength(2);
+    expect((await t.get('/api/pipeline?pipeline=other')).status).toBe(404);
+  });
+
+  it('groups findings by the change that closes them', async () => {
+    const t = setup();
+    const { body } = await t.get('/api/findings?group=fix&status=active,suppressed&limit=2');
+    expect(body).toMatchObject({
+      total: 4,
+      blocking: 2,
+      totalGroups: 4,
+      tools: ['checkov', 'trivy'],
+      groups: [
+        { total: 1, blocking: 1, items: [{ ruleId: 'CVE-2', blocks: true }] },
+        { total: 1, blocking: 1, items: [{ ruleId: 'CVE-3' }] },
+      ],
+    });
+  });
+
+  it('explains one finding with the fix of its group', async () => {
+    const t = setup();
+    const { body } = await t.get(
+      `/api/finding?pipeline=acme/Shop/1&fingerprint=${'2'.padStart(32, '0')}`,
+    );
+    expect(body).toMatchObject({ blocks: true, fix: { kind: 'config', closes: 1 } });
   });
 
   it('hides internal errors', async () => {

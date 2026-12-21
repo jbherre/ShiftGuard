@@ -3,8 +3,10 @@ import {
   compareSeverity,
   meetsThreshold,
   type Finding,
+  type PackageInfo,
   type ScanReport,
 } from '@shiftguard/core';
+import { upgradesFrom } from '@shiftguard/core/fixes';
 
 const ICON: Record<string, string> = {
   critical: '🟥',
@@ -81,12 +83,17 @@ export function renderSummary(report: ScanReport, topN = 10): string {
   return lines.join('\n');
 }
 
+/** The first upgrade that fixes it: scanners list one per maintained branch ("2.2.4, 3.0.1"). */
+function nextVersion(pkg: PackageInfo): string {
+  return upgradesFrom(pkg.installedVersion, pkg.fixedVersion)[0] ?? pkg.fixedVersion ?? '';
+}
+
 function ruleCell(f: Finding): string {
   const title = escapeMarkdown(f.title, 80);
   const pkg =
     f.package === undefined
       ? ''
-      : ` — ${escapeMarkdown(f.package.name, 60)} ${escapeMarkdown(f.package.installedVersion ?? '', 30)}${f.package.fixedVersion === undefined ? '' : ` → ${escapeMarkdown(f.package.fixedVersion, 40)}`}`;
+      : ` — ${escapeMarkdown(f.package.name, 60)} ${escapeMarkdown(f.package.installedVersion ?? '', 30)}${f.package.fixedVersion === undefined ? '' : ` → ${escapeMarkdown(nextVersion(f.package), 40)}`}`;
   return `\`${escapeMarkdown(f.ruleId, 60).replace(/`/g, '')}\` ${title}${pkg}`;
 }
 

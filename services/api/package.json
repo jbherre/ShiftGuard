@@ -5,6 +5,9 @@
   "description": "AWS Lambda: backend of the ShiftGuard portal (login, sessions, authorization and queries).",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./types": "./src/queries.ts"
+  },
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"

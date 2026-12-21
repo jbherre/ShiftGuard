@@ -71,6 +71,25 @@ export function timeToFix(
   return result;
 }
 
+/** Days to fix a finding, by severity (docs/METRICS.md, REM-1). Informational ones have none. */
+export const TARGET_DAYS: Readonly<Record<Severity, number | undefined>> = {
+  critical: 7,
+  high: 30,
+  medium: 90,
+  low: 180,
+  info: undefined,
+};
+
+/** When an active finding is due: it counts from the day it appeared, or came back. */
+export function dueAt(
+  f: Pick<MetricFinding, 'status' | 'severity' | 'firstSeen' | 'reopenedAt'>,
+): string | undefined {
+  const days = TARGET_DAYS[f.severity];
+  const start = Date.parse(f.reopenedAt ?? f.firstSeen);
+  if (f.status !== 'active' || days === undefined || Number.isNaN(start)) return undefined;
+  return new Date(start + days * DAY_MS).toISOString();
+}
+
 export interface RuleCount {
   tool: string;
   ruleId: string;

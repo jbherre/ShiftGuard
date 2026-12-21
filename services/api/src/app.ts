@@ -30,8 +30,10 @@ import {
   type Response,
 } from './http.js';
 import {
+  findingDetail,
   findingsQuery,
   overview,
+  pipelineDetail,
   selectFindings,
   type FindingRow,
   type PipelineRow,
@@ -73,6 +75,7 @@ const ROUTES: Record<string, { permission: Permission; handle: Handler }> = {
     permission: 'posture:read',
     handle: async ({ store }) => json(200, { items: await store.listPipelines() }),
   },
+  'GET /api/pipeline': { permission: 'posture:read', handle: getPipeline },
   'GET /api/scans': { permission: 'posture:read', handle: getScans },
   'GET /api/findings': { permission: 'posture:read', handle: getFindings },
   'GET /api/finding': { permission: 'posture:read', handle: getFinding },
@@ -191,6 +194,17 @@ function pipelineParam(request: Request): string {
   return pipeline;
 }
 
+async function getPipeline({ store }: AppDeps, request: Request): Promise<Response> {
+  const id = pipelineParam(request);
+  const pipeline = (await store.listPipelines()).find((p) => p.pipeline === id);
+  if (pipeline === undefined) throw new HttpError(404, 'not-found');
+  const [findings, scans] = await Promise.all([
+    store.listFindings(id),
+    store.listScans(id, SCANS_PER_PIPELINE),
+  ]);
+  return json(200, pipelineDetail(pipeline, findings, scans));
+}
+
 async function getScans({ store }: AppDeps, request: Request): Promise<Response> {
   return json(200, { items: await store.listScans(pipelineParam(request), SCANS_PER_PIPELINE) });
 }
@@ -198,18 +212,23 @@ async function getScans({ store }: AppDeps, request: Request): Promise<Response>
 async function getFindings({ store }: AppDeps, request: Request): Promise<Response> {
   const query = findingsQuery.safeParse(Object.fromEntries(request.query));
   if (!query.success) throw new HttpError(400, 'invalid-query');
-  const pipelines =
-    query.data.pipeline === undefined
-      ? (await store.listPipelines()).map((p) => p.pipeline)
-      : [query.data.pipeline];
-  const rows = await Promise.all(pipelines.map((p) => store.listFindings(p)));
-  return json(200, selectFindings(rows.flat(), query.data));
+  const wanted = query.data.pipeline;
+  const pipelines = (await store.listPipelines()).filter(
+    (p) => wanted === undefined || p.pipeline === wanted,
+  );
+  const rows = await Promise.all(pipelines.map((p) => store.listFindings(p.pipeline)));
+  return json(200, selectFindings(rows.flat(), query.data, pipelines));
 }
 
 async function getFinding({ store }: AppDeps, request: Request): Promise<Response> {
   const fingerprint = request.query.get('fingerprint') ?? '';
   if (!/^[a-f0-9]{32}$/.test(fingerprint)) throw new HttpError(400, 'invalid-query');
-  const finding = await store.getFinding(pipelineParam(request), fingerprint);
+  const pipeline = pipelineParam(request);
+  const finding = await store.getFinding(pipeline, fingerprint);
   if (finding === undefined) throw new HttpError(404, 'not-found');
-  return json(200, finding);
+  const [siblings, pipelines] = await Promise.all([
+    store.listFindings(pipeline),
+    store.listPipelines(),
+  ]);
+  return json(200, findingDetail(finding, siblings, pipelines));
 }
