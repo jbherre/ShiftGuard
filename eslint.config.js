@@ -17,7 +17,7 @@ export default tseslint.config(
       globals: { ...globals.node },
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['*.js', '*.ts'],
+          allowDefaultProject: ['*.js', '*.ts', 'tasks/shiftguard/build.mjs'],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -39,10 +39,20 @@ export default tseslint.config(
       // Noisy in TypeScript: keys are constrained by union types at compile time.
       // Untrusted keys are validated with type guards / zod before indexing.
       'security/detect-object-injection': 'off',
+      // Flags every computed path. File paths here come from agent directories plus fixed
+      // names; the only user-provided path (configFile) is validated to stay in the repo.
+      'security/detect-non-literal-fs-filename': 'off',
     },
   },
   {
-    files: ['**/*.js'],
+    files: ['**/test/**/*.ts'],
+    rules: {
+      // vitest mocks are asserted as properties (expect(fn).toHaveBeenCalled()).
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
+  {
+    files: ['**/*.js', '**/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
   },
 );

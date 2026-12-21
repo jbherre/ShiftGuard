@@ -1,6 +1,6 @@
 # ADR 0005 — Aprovisionamiento de Azure DevOps con GitOps y Terraform
 
-- Estado: **propuesto** (2026-12-21)
+- Estado: **aceptado** (2026-12-21)
 - Relacionado: [ADR 0004](0004-ado-posture-management.md), [PROVISIONING.md](../PROVISIONING.md)
 
 ## Contexto

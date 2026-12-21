@@ -1,6 +1,6 @@
 # ADR 0004 — Ampliar ShiftGuard a gestión de postura de Azure DevOps
 
-- Estado: **propuesto** (2026-12-21)
+- Estado: **aceptado** (2026-12-21)
 
 ## Contexto
 

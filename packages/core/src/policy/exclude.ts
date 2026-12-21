@@ -9,8 +9,9 @@ export function filterExcluded(
   if (patterns.length === 0) {
     return { kept: [...findings], excluded: 0 };
   }
-  const kept = findings.filter(
-    (f) => f.file === undefined || !patterns.some((p) => minimatch(f.file ?? '', p, { dot: true })),
-  );
+  const kept = findings.filter((f) => {
+    const file = f.file;
+    return file === undefined || !patterns.some((p) => minimatch(file, p, { dot: true }));
+  });
   return { kept, excluded: findings.length - kept.length };
 }

@@ -1,6 +1,6 @@
 # ShiftGuard Blueprints — Repos, pipelines y permisos que nacen seguros
 
-> Propuesta en [ADR 0005](adr/0005-provisioning-gitops-terraform.md). Complementa a [POSTURE.md](POSTURE.md):
+> Aprobado en [ADR 0005](adr/0005-provisioning-gitops-terraform.md). Complementa a [POSTURE.md](POSTURE.md):
 > **Blueprints** hace que lo nuevo nazca cumpliendo las políticas; **Posture** detecta lo que deja de cumplirlas.
 
 ## 1. Qué resuelve

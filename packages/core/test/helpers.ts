@@ -4,7 +4,6 @@ import type { Finding } from '../src/index.js';
 
 export function fixture(name: string): unknown {
   const path = fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixture names are test constants
   return JSON.parse(readFileSync(path, 'utf8')) as unknown;
 }
 

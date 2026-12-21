@@ -1,6 +1,6 @@
 # ShiftGuard Posture — Seguridad de la plataforma Azure DevOps
 
-> Ampliación de alcance aprobada como propuesta en [ADR 0004](adr/0004-ado-posture-management.md).
+> Ampliación de alcance aprobada en [ADR 0004](adr/0004-ado-posture-management.md).
 > Objetivo: que ShiftGuard no solo escanee el **código** que pasa por los pipelines, sino que verifique
 > y gobierne la **configuración de Azure DevOps** en sí: organización, proyectos, repos, pipelines,
 > conexiones, permisos y extensiones. Es la mitad de DevSecOps que casi nadie revisa.

@@ -8,7 +8,8 @@
     "node": ">=22.12.0"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "tasks/*"
   ],
   "scripts": {
     "lint": "eslint .",
