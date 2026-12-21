@@ -12,7 +12,7 @@
   },
   "devDependencies": {
     "@types/react": "16.14.72",
-    "@types/react-dom": "16.9.25",
+    "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2"
   },
   "dependencies": {
@@ -21,7 +21,7 @@
     "azure-devops-extension-sdk": "4.2.0",
     "azure-devops-ui": "2.283.0",
     "react": "16.14.0",
-    "react-dom": "16.14.0",
+    "react-dom": "19.3.1",
     "zod": "4.6.7"
   }
 }
