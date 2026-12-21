@@ -1,0 +1,27 @@
+{
+  "name": "@shiftguard/ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ShiftGuard views inside Azure DevOps (build results tab)",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/react": "16.14.72",
+    "@types/react-dom": "16.9.25",
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "@shiftguard/core": "0.1.0",
+    "azure-devops-extension-api": "5.282.0",
+    "azure-devops-extension-sdk": "4.2.0",
+    "azure-devops-ui": "2.283.0",
+    "react": "16.14.0",
+    "react-dom": "16.14.0",
+    "zod": "4.6.7"
+  }
+}

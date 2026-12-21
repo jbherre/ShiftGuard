@@ -1,0 +1,222 @@
+# ShiftGuard
+
+[![CI](https://github.com/jbherre/ShiftGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/jbherre/ShiftGuard/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jbherre/ShiftGuard/badge)](https://scorecard.dev/viewer/?uri=github.com/jbherre/ShiftGuard)
+[![Licencia: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[English](README.md) · **Español**
+
+> Seguridad _shift-left_ para Azure DevOps. Una tarea de pipeline ejecuta los escáneres, une sus
+> resultados en un solo SARIF, aplica tu política y tus excepciones con vencimiento, y detiene el
+> build según la severidad. Cada ejecución tiene una pestaña **ShiftGuard** para explorar los
+> hallazgos.
+
+![Pestaña ShiftGuard en una ejecución del pipeline](docs/images/shiftguard-tab.png)
+
+🚧 **Estado:** Fase 1 (MVP). La tarea, la pestaña y el demo funcionan. La extensión está en vista previa privada en el Marketplace.
+
+## Por qué
+
+Agregar escáneres de seguridad es fácil; convivir con ellos no tanto. Cada uno tiene su propio
+formato, su propia escala de severidad y su propia forma de ignorar hallazgos. Los hallazgos
+quedan ignorados para siempre y nadie sabe quién aceptó qué riesgo. ShiftGuard pone una sola
+política, un solo reporte y un solo proceso de excepciones delante de todos.
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    dev[Push / PR del desarrollador] --> pipe[Azure Pipeline]
+    subgraph agent[Agente Linux]
+        task[Tarea ShiftGuard@1]
+        lock[(tools.lock.json<br/>versiones fijas + SHA-256)]
+        trivy[Trivy<br/>dependencias / CVEs]
+        checkov[Checkov<br/>IaC / Dockerfile]
+        task -- verifica e instala --> lock
+        task --> trivy & checkov
+        trivy & checkov -- SARIF --> norm[Normaliza<br/>severidad, fingerprints]
+        norm --> policy[shiftguard.yml<br/>exclusiones, ajustes, excepciones]
+        policy --> gate{Gate de severidad}
+    end
+    pipe --> task
+    gate -- pasa / falla --> pipe
+    gate --> out[Resumen del run · issues del pipeline<br/>SARIF en CodeAnalysisLogs · adjunto del reporte]
+    out --> tab[Pestaña ShiftGuard<br/>React + azure-devops-ui]
+```
+
+1. **Instalación verificada.** Las versiones de los escáneres están fijadas en `tools.lock.json`,
+   que va empaquetado dentro de la tarea. Cada descarga, y cada uso de la caché, se verifica con
+   su SHA-256 antes de ejecutarse.
+2. **Escaneo.** Cada escáner corre desde la raíz del repositorio con un entorno mínimo: sin
+   variables ni secretos del pipeline y sin telemetría. Además, su salida no puede inyectar
+   comandos `##vso`.
+3. **Normalización.** Los resultados pasan a un solo modelo, con una sola escala de severidad.
+   Los fingerprints sobreviven a cambios de línea, así que las excepciones no se rompen cuando
+   el código se mueve.
+4. **Política.** Se aplican las exclusiones, los ajustes de severidad y las excepciones de
+   `shiftguard.yml`.
+5. **Gate.** El build falla si hay hallazgos con severidad igual o mayor al umbral. Si un
+   escáner no puede correr, el gate **falla cerrado** (_fail-closed_).
+6. **Publicación.** Se publican:
+   - el resumen del run;
+   - los issues en el pipeline, con archivo y línea;
+   - el SARIF combinado, como artefacto `CodeAnalysisLogs`;
+   - el reporte que alimenta la pestaña.
+
+## Instalación
+
+1. Instala **ShiftGuard** (publisher `jcbherre`) desde el Visual Studio Marketplace en tu
+   organización de Azure DevOps. Durante la vista previa, pide que se comparta con tu organización.
+2. Agrega la tarea a un pipeline que corra en Linux:
+
+```yaml
+pool:
+  vmImage: ubuntu-latest # Checkov necesita glibc 2.38+ (Ubuntu 24.04)
+
+steps:
+  - checkout: self
+  - task: ShiftGuard@1
+    name: shiftguard
+    inputs:
+      failOnSeverity: high # critical | high | medium | none
+```
+
+| Input                  | Por defecto                       | Descripción                                                  |
+| ---------------------- | --------------------------------- | ------------------------------------------------------------ |
+| `tools`                | de `shiftguard.yml`, si no todas  | Lista separada por comas: `trivy`, `checkov`                 |
+| `failOnSeverity`       | de `shiftguard.yml`, si no `high` | `critical`, `high`, `medium` o `none` (solo reporta)         |
+| `configFile`           | `shiftguard.yml` si existe        | Archivo de política, relativo a la raíz del repositorio      |
+| `publishSarifArtifact` | `true`                            | Publica el SARIF combinado como artefacto `CodeAnalysisLogs` |
+
+La tarea publica dos variables de salida:
+
+- `ShiftGuardGateStatus`: `passed`, `passed-with-issues` o `failed`.
+- `ShiftGuardBlocking`: cuántos hallazgos bloquean el build.
+
+Se leen con el nombre del paso, por ejemplo `$(shiftguard.ShiftGuardGateStatus)`.
+
+Los inputs de la tarea tienen prioridad sobre `shiftguard.yml`, y este sobre los valores por
+defecto. El log muestra de dónde salió cada valor efectivo.
+
+## Configuración: `shiftguard.yml`
+
+```yaml
+version: 1
+
+tools: [trivy, checkov]
+failOnSeverity: high
+
+# Globs relativos al repositorio. Los hallazgos en estos archivos se descartan y cuentan como "excluded".
+exclude:
+  - 'tests/fixtures/**'
+
+# Hace una regla más estricta o más laxa en este repositorio.
+severityOverrides:
+  CKV_DOCKER_7: high
+
+# Cada excepción es una decisión formal y con vencimiento.
+exceptions:
+  - id: EXC-2026-0001
+    type: risk-acceptance # false-positive | remediation-pending | risk-acceptance
+    scope: # exactamente uno: fingerprint | rule + path | rule + package
+      rule: CKV_AWS_24
+      path: terraform/main.tf
+    reason: 'Bastion accesible solo por la VPN corporativa (control compensatorio)'
+    approvedBy: [security.lead, risk.owner]
+    ticket: https://dev.azure.com/org/project/_workitems/edit/123
+    expires: 2027-02-28
+```
+
+### Reglas de las excepciones
+
+Duración máxima de una excepción, según su tipo y la severidad del hallazgo:
+
+| Tipo                  | Crítica | Alta | Media | Baja / info |
+| --------------------- | ------: | ---: | ----: | ----------: |
+| `false-positive`      |    365d | 365d |  365d |        365d |
+| `remediation-pending` |     14d |  30d |   90d |        180d |
+| `risk-acceptance`     |     30d |  90d |  180d |        365d |
+
+- El alcance no admite comodines. Los secretos solo se pueden exceptuar como `false-positive`.
+- Las excepciones **vencen**: después de `expires`, el hallazgo vuelve a bloquear. La pestaña y
+  el resumen avisan 14 días antes.
+- Las excepciones viven en el repositorio, así que **se aprueban en un pull request**. Para eso,
+  usa políticas de rama y `CODEOWNERS` sobre `shiftguard.yml`.
+- La pestaña ofrece una entrada lista para pegar, limitada al fingerprint del hallazgo.
+- Los hallazgos suprimidos siguen visibles, con el ID de la excepción, quién la aprobó y cuándo vence.
+
+Proceso completo: [docs/security/exception-management.md](docs/security/exception-management.md).
+
+## Diseño de seguridad
+
+- **Mínimo privilegio:**
+  - La extensión solo pide `vso.build` (lectura).
+  - La pestaña lee el adjunto del run con la sesión del propio usuario.
+  - La extensión no guarda tokens y no se usan PATs.
+- **Cadena de suministro:**
+  - Versiones de escáneres fijadas y verificadas con SHA-256.
+  - Dependencias npm con versión exacta y scripts de instalación desactivados.
+  - GitHub Actions fijadas por commit.
+  - CodeQL, OpenSSF Scorecard y Dependabot con periodo de espera.
+- **Entrada no confiable:**
+  - El SARIF y el adjunto del reporte se validan con esquemas y límites de tamaño.
+  - Las rutas no pueden salir del repositorio.
+  - Solo se muestran enlaces `https`.
+- **Dogfooding:** el CI escanea este repositorio con la tarea compilada en la misma ejecución.
+
+Modelo de amenazas: [docs/security/threat-model.md](docs/security/threat-model.md).
+
+## Probar el demo
+
+[`demo/`](demo/) es una aplicación vulnerable a propósito:
+
+- Django, lodash y express en versiones viejas.
+- Un Dockerfile inseguro.
+- En Terraform, un S3 público y security groups abiertos.
+
+Cópiala a un repositorio de Azure DevOps y ejecuta [`demo/azure-pipelines.yml`](demo/azure-pipelines.yml).
+El gate falla con unos 130 hallazgos, y uno queda suprimido por una aceptación de riesgo.
+
+## Estructura del repositorio
+
+```text
+packages/core     Normalización SARIF, política, excepciones y gate (TypeScript puro, 99 % de cobertura)
+tasks/shiftguard  La tarea de pipeline ShiftGuard@1 (azure-pipelines-task-lib)
+ui                La pestaña ShiftGuard (React 16 + azure-devops-ui, las versiones que hospeda Azure DevOps)
+demo              Ejemplo vulnerable a propósito y su pipeline
+docs              Plan, arquitectura, ADRs, modelo de amenazas, proceso de excepciones
+infra             Backend en AWS con Terraform (Fase 3)
+```
+
+## Desarrollo
+
+```bash
+nvm use                  # Node 24 LTS
+npm ci                   # solo el lockfile, sin scripts de instalación
+npm run verify           # formato, lint, tipos y pruebas con cobertura
+npm run package          # compila la tarea y la UI, genera .out/*.vsix
+npm run dev -w @shiftguard/ui   # la pestaña con un reporte de ejemplo en http://localhost:5173
+```
+
+## Hoja de ruta
+
+| Fase | Alcance                                                                                       |
+| ---- | --------------------------------------------------------------------------------------------- |
+| 1    | Tarea con Trivy y Checkov, SARIF, gate, excepciones, pestaña del run y demo ✅                |
+| 2    | Gitleaks y Semgrep, comentarios en pull requests, hub de proyecto con tendencias y "Scan now" |
+| 3    | AWS: Security Hub (ASFF), S3 para SARIF, Inspector para ECR y OIDC sin llaves guardadas       |
+| 4    | Portal web: flujo de excepciones, tableros e inicio de sesión con Entra ID                    |
+| 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints        |
+
+Detalles: [docs/PLAN.md](docs/PLAN.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
+[docs/POSTURE.md](docs/POSTURE.md) · [docs/PROVISIONING.md](docs/PROVISIONING.md) ·
+[docs/METRICS.md](docs/METRICS.md).
+
+## Contribuir y seguridad
+
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md). Reporta vulnerabilidades en privado como se
+describe en [SECURITY.md](SECURITY.md).
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Juan Camilo Barrientos Herrera

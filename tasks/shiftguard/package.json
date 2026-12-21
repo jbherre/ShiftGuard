@@ -1,0 +1,21 @@
+{
+  "name": "@shiftguard/task",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ShiftGuard@1 Azure Pipelines task",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "@shiftguard/core": "0.1.0",
+    "azure-pipelines-task-lib": "5.283.3",
+    "azure-pipelines-tool-lib": "2.284.0",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,9 @@
+# Default owner for everything
+*                       @jbherre
+
+# Security-sensitive areas: changes always need an explicit owner review
+/shiftguard.yml         @jbherre
+/infra/                 @jbherre
+/.github/               @jbherre
+/tasks/shiftguard/tools.lock.json @jbherre
+/vss-extension.json     @jbherre
