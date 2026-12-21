@@ -99,6 +99,18 @@ Se leen con el nombre del paso, por ejemplo `$(shiftguard.ShiftGuardGateStatus)`
 Los inputs de la tarea tienen prioridad sobre `shiftguard.yml`, y este sobre los valores por
 defecto. El log muestra de dónde salió cada valor efectivo.
 
+### Hub del proyecto
+
+**Pipelines → ShiftGuard** muestra el último resultado de cada pipeline del proyecto que usa ShiftGuard (sin validaciones de PR), leído de los reportes de los builds recientes:
+
+- **Overview:** gate, hallazgos bloqueantes y conteos por severidad de cada pipeline, con **Scan now** para encolar un build en la rama por defecto (tras confirmar).
+- **Trends:** hallazgos activos por severidad y día, de un pipeline o de todo el proyecto.
+- **Policy simulator:** cuántos pipelines fallarían con otro umbral o alcance `gateOn`.
+- **Scanners:** versiones de los escáneres del último build de cada pipeline frente a las fijadas.
+- **Training:** las debilidades (CWE) más frecuentes, con enlaces a MITRE y a los OWASP Cheat Sheets.
+
+No tiene backend: cada usuario ve solo los pipelines que ya puede ver.
+
 ### Pull requests
 
 En los builds de pull requests de Azure Repos, ShiftGuard:
@@ -177,8 +189,8 @@ Proceso completo: [docs/security/exception-management.md](docs/security/exceptio
 ## Diseño de seguridad
 
 - **Mínimo privilegio:**
-  - La extensión solo pide `vso.build` (lectura).
-  - La pestaña lee el adjunto del run con la sesión del propio usuario.
+  - La extensión solo pide `vso.build_execute`, que incluye `vso.build` (lectura). "Escanear ahora" solo encola si el usuario ya tiene ese permiso ([ADR 0008](docs/adr/0008-hub-build-execute-scope.md)).
+  - La pestaña y el hub leen los reportes con la sesión del propio usuario.
   - La extensión no guarda tokens y no se usan PATs.
 - **Cadena de suministro:**
   - Versiones de escáneres fijadas y verificadas con SHA-256.
@@ -240,13 +252,13 @@ corto. Si todo sale bien, crea un commit local y la etiqueta `vX.Y.Z`; el push l
 
 ## Hoja de ruta
 
-| Fase | Alcance                                                                                       |
-| ---- | --------------------------------------------------------------------------------------------- |
-| 1    | Tarea con Trivy y Checkov, SARIF, gate, excepciones, pestaña del run y demo ✅                |
-| 2    | Gitleaks y Semgrep, comentarios en pull requests, hub de proyecto con tendencias y "Scan now" |
-| 3    | AWS: Security Hub (ASFF), S3 para SARIF, Inspector para ECR y OIDC sin llaves guardadas       |
-| 4    | Portal web: flujo de excepciones, tableros e inicio de sesión con Entra ID                    |
-| 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints        |
+| Fase | Alcance                                                                                 |
+| ---- | --------------------------------------------------------------------------------------- |
+| 1    | Tarea con Trivy y Checkov, SARIF, gate, excepciones, pestaña del run y demo ✅          |
+| 2    | Gitleaks y Opengrep, integración con pull requests, hub de proyecto con tendencias ✅   |
+| 3    | AWS: Security Hub (ASFF), S3 para SARIF, Inspector para ECR y OIDC sin llaves guardadas |
+| 4    | Portal web: flujo de excepciones, tableros e inicio de sesión con Entra ID              |
+| 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints  |
 
 Detalles: [docs/PLAN.md](docs/PLAN.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 [docs/POSTURE.md](docs/POSTURE.md) · [docs/PROVISIONING.md](docs/PROVISIONING.md) ·

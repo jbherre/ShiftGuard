@@ -87,6 +87,20 @@ Output variables: `ShiftGuardGateStatus` (`passed`, `passed-with-issues`, `faile
 Task inputs take precedence over `shiftguard.yml`, which takes precedence over the defaults.
 The log shows where each effective setting came from.
 
+### Project hub
+
+**Pipelines → ShiftGuard** shows the latest result of every pipeline in the project that runs
+ShiftGuard (pull request validations excluded), read from the reports of recent runs:
+
+- **Overview:** gate, blocking findings and counts by severity per pipeline, with **Scan now**
+  to queue a run on the default branch (after a confirmation).
+- **Trends:** active findings by severity per day, for one pipeline or the whole project.
+- **Policy simulator:** how many pipelines would fail with another threshold or `gateOn` scope.
+- **Scanners:** the scanner versions of each pipeline's latest run against the pinned ones.
+- **Training:** the most frequent weaknesses (CWE), with MITRE and OWASP Cheat Sheet links.
+
+It has no backend: each user sees only the pipelines they can already see.
+
 ### Pull requests
 
 On pull request builds of Azure Repos, ShiftGuard:
@@ -160,8 +174,10 @@ Full process: [docs/security/exception-management.md](docs/security/exception-ma
 
 ## Security design
 
-- **Least privilege:** the extension requests only `vso.build` (read). The tab reads the run's
-  attachment with the user's own session; the extension holds no token, and there are no PATs.
+- **Least privilege:** the extension requests only `vso.build_execute`, which includes
+  `vso.build` (read). The tab and the hub read reports with the user's own session, and "Scan
+  now" can queue a pipeline only if that user already may; the extension holds no token, and
+  there are no PATs ([ADR 0008](docs/adr/0008-hub-build-execute-scope.md)).
 - **Supply chain:** pinned scanner versions with SHA-256 checks; pinned npm dependencies with
   install scripts disabled; GitHub Actions pinned by commit; CodeQL and OpenSSF Scorecard;
   Dependabot with a cooldown.
@@ -217,7 +233,7 @@ creates a local commit and the `vX.Y.Z` tag; pushing them is up to you.
 | Phase | Scope                                                                                |
 | ----- | ------------------------------------------------------------------------------------ |
 | 1     | Task with Trivy and Checkov, SARIF, gate, exceptions, run tab, demo ✅               |
-| 2     | Gitleaks and Semgrep, pull request comments, project hub with trends and "Scan now"  |
+| 2     | Gitleaks and Opengrep, pull request integration, project hub with trends ✅          |
 | 3     | AWS: Security Hub (ASFF), S3 for SARIF, Inspector for ECR, OIDC with no stored keys  |
 | 4     | Web portal: exception workflow, dashboards, Entra ID sign-in                         |
 | 5–6   | Azure DevOps posture management and standardized repos and pipelines from blueprints |

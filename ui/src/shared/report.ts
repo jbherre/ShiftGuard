@@ -36,6 +36,10 @@ const findingSchema = z.object({
   endLine: z.number().int().nonnegative().optional(),
   helpUri: text(2048).optional(),
   cve: text(100).optional(),
+  cwe: z
+    .array(z.string().regex(/^CWE-\d{1,5}$/))
+    .max(5)
+    .optional(),
   package: z
     .object({
       name: text(300),
