@@ -43,6 +43,7 @@ export interface Ports {
     status: 'SUPPRESSED' | 'NEW',
     note: string | undefined,
   ) => Promise<FailedImport[]>;
+  sleep: (ms: number) => Promise<void>;
   log: (message: string, fields?: Record<string, unknown>) => void;
 }
 
@@ -59,6 +60,7 @@ export type IngestResult =
     };
 
 const BATCH = 100;
+const NOT_FOUND_DELAYS_MS = [2000, 4000, 8000, 16_000];
 
 export class IngestError extends Error {}
 
@@ -138,11 +140,11 @@ export async function ingestReport(
   }
   for (const [note, ids] of suppress) {
     for (const batch of chunks(ids, BATCH))
-      failures.push(...(await ports.setWorkflow(batch, 'SUPPRESSED', note)));
+      failures.push(...(await setWorkflow(ports, batch, 'SUPPRESSED', note)));
   }
   for (const batch of chunks(reopen, BATCH)) {
     failures.push(
-      ...(await ports.setWorkflow(batch, 'NEW', 'ShiftGuard exception expired or removed')),
+      ...(await setWorkflow(ports, batch, 'NEW', 'ShiftGuard exception expired or removed')),
     );
   }
 
@@ -170,6 +172,30 @@ export async function ingestReport(
   };
   ports.log('report ingested', { ...result });
   return result;
+}
+
+/**
+ * Security Hub accepts an import a few seconds before the finding can be updated: until then
+ * BatchUpdateFindings answers FindingNotFound. Only those are retried here.
+ */
+async function setWorkflow(
+  ports: Ports,
+  ids: string[],
+  status: 'SUPPRESSED' | 'NEW',
+  note: string,
+): Promise<FailedImport[]> {
+  const rejected: FailedImport[] = [];
+  let pending = ids;
+  for (const delay of [...NOT_FOUND_DELAYS_MS, undefined]) {
+    const failures = await ports.setWorkflow(pending, status, note);
+    const notFound = failures.filter((f) => f.code === 'FindingNotFound');
+    rejected.push(...failures.filter((f) => f.code !== 'FindingNotFound'));
+    if (notFound.length === 0) return rejected;
+    if (delay === undefined) return [...rejected, ...notFound];
+    pending = notFound.map((f) => f.id);
+    await ports.sleep(delay);
+  }
+  return rejected;
 }
 
 function scanRecord(key: ReportKey, report: Report, objectKey: string): ScanRecord {

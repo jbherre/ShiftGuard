@@ -58,6 +58,7 @@ function fakePorts(objects: Record<string, string>) {
       workflow.push({ ids, status, note });
       return Promise.resolve([]);
     },
+    sleep: () => Promise.resolve(),
     log: (message) => {
       logs.push(message);
     },
@@ -300,6 +301,26 @@ describe('ingestReport', () => {
     fake.imported.length = 0;
     expect(await ingestReport(fake.ports, ctx, 'b', next)).toMatchObject({ fixed: 1 });
     expect(fake.imported.filter((f) => f.RecordState === 'ARCHIVED')).toHaveLength(1);
+  });
+
+  it('waits for imported findings to become updatable, but not forever', async () => {
+    const fake = fakePorts({ [KEY]: report() });
+    const waits: number[] = [];
+    fake.ports.sleep = (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    };
+    let calls = 0;
+    const notFound = (ids: string[]) =>
+      ids.map((id) => ({ id, code: 'FindingNotFound', message: 'Finding Not Found' }));
+    fake.ports.setWorkflow = (ids) => Promise.resolve((calls += 1) < 3 ? notFound(ids) : []);
+    expect(await ingestReport(fake.ports, ctx, 'b', KEY)).toMatchObject({ kind: 'ingested' });
+    expect(waits).toEqual([2000, 4000]);
+
+    const stuck = fakePorts({ [KEY]: report() });
+    stuck.ports.setWorkflow = (ids) => Promise.resolve(notFound(ids));
+    await expect(ingestReport(stuck.ports, ctx, 'b', KEY)).rejects.toBeInstanceOf(IngestError);
+    expect(stuck.findings.size).toBe(0);
   });
 
   it('lets storage errors through for a retry', async () => {

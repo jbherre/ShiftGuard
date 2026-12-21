@@ -136,6 +136,7 @@ function ports(ctx: AsffContext): Ports {
         message: f.ErrorMessage ?? '',
       }));
     },
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     log,
   };
 }
