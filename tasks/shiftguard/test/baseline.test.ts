@@ -277,3 +277,30 @@ describe('classifyChanges', () => {
     expect(classifyChanges(['/src/a.ts'], null)).toEqual([]);
   });
 });
+
+describe('summary order with gateOn: new', () => {
+  it('lists blocking new findings before pre-existing ones and marks them', async () => {
+    const { renderSummary } = await import('../src/report/markdown.js');
+    const all = await runShiftGuard(inputs(''), deps());
+    const crit = all.report.findings.filter((f) => f.severity === 'critical');
+    const high = all.report.findings.find((f) => f.severity === 'high');
+    if (high === undefined || crit.length === 0) throw new Error('fixture changed');
+    const existing: Baseline = {
+      buildId: 3,
+      branch: 'main',
+      generatedAt: 'x',
+      fingerprints: new Set(
+        all.report.findings.filter((f) => f !== high).map((f) => f.fingerprint),
+      ),
+    };
+    const { report } = await runShiftGuard(
+      inputs('new'),
+      deps(() => Promise.resolve(existing)),
+    );
+    const rows = renderSummary(report)
+      .split('\n')
+      .filter((l) => l.endsWith('| trivy |'));
+    expect(rows[0]).toContain('high 🆕');
+    expect(rows[1]).toContain('critical |');
+  });
+});
