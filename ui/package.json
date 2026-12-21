@@ -18,7 +18,7 @@
   "dependencies": {
     "@shiftguard/core": "0.1.0",
     "azure-devops-extension-api": "5.282.0",
-    "azure-devops-extension-sdk": "4.2.0",
+    "azure-devops-extension-sdk": "5.0.0",
     "azure-devops-ui": "2.283.0",
     "react": "16.14.0",
     "react-dom": "16.14.0",
