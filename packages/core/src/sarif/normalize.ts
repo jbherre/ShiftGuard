@@ -1,0 +1,281 @@
+import { createHash } from 'node:crypto';
+import type { Finding, PackageInfo, SeveritySource } from '../model/finding.js';
+import { builtinSeverity } from '../severity/builtin-map.js';
+import {
+  isSeverity,
+  severityFromSarifLevel,
+  severityFromScore,
+  type Severity,
+} from '../severity/severity.js';
+import { normalizeArtifactPath } from './paths.js';
+import { sarifLogSchema, type SarifResult, type SarifRule, type SarifRun } from './schema.js';
+
+export class SarifValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SarifValidationError';
+  }
+}
+
+export interface NormalizeOptions {
+  /** ruleId → severity, from shiftguard.yml. Highest priority. */
+  severityOverrides?: Readonly<Record<string, Severity>> | undefined;
+}
+
+export interface NormalizeResult {
+  findings: Finding[];
+  warnings: string[];
+}
+
+const LIMITS = { title: 300, message: 4000, description: 2000, id: 200 } as const;
+
+const VULN_ID = /^(?:CVE-\d{4}-\d{1,10}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})$/i;
+
+/** Trivy message fields. Literal, anchored, linear-time patterns (no ReDoS). */
+const MESSAGE_FIELDS = {
+  package: /^Package:[ \t]*(\S[^\n]{0,199})$/m,
+  installed: /^Installed Version:[ \t]*(\S[^\n]{0,199})$/m,
+  fixed: /^Fixed Version:[ \t]*(\S[^\n]{0,199})$/m,
+} as const;
+
+/** Parses an untrusted SARIF log and returns tool-agnostic findings. */
+export function normalizeSarif(input: unknown, options: NormalizeOptions = {}): NormalizeResult {
+  const parsed = sarifLogSchema.safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const where = issue ? issue.path.join('.') || '(root)' : '(root)';
+    throw new SarifValidationError(`Invalid SARIF at ${where}: ${issue?.message ?? 'unknown'}`);
+  }
+
+  const findings: Finding[] = [];
+  const warnings: string[] = [];
+  const seen = new Set<string>();
+
+  for (const run of parsed.data.runs) {
+    for (const finding of normalizeRun(run, options, warnings)) {
+      if (seen.has(finding.fingerprint)) {
+        continue; // same issue reported twice (e.g. duplicated dependency paths)
+      }
+      seen.add(finding.fingerprint);
+      findings.push(finding);
+    }
+  }
+  return { findings, warnings };
+}
+
+function normalizeRun(run: SarifRun, options: NormalizeOptions, warnings: string[]): Finding[] {
+  const tool = truncate(run.tool.driver.name.trim().toLowerCase(), 50);
+  const toolVersion = run.tool.driver.version ?? run.tool.driver.semanticVersion;
+  const rules = run.tool.driver.rules ?? [];
+  const rulesById = new Map(rules.map((r) => [r.id, r]));
+
+  return (run.results ?? []).map((result) => {
+    const rule =
+      (result.ruleIndex === undefined ? undefined : rules[result.ruleIndex]) ??
+      (result.ruleId === undefined ? undefined : rulesById.get(result.ruleId));
+    const ruleId = truncate(result.ruleId ?? rule?.id ?? 'unknown-rule', LIMITS.id);
+
+    const physical = result.locations?.[0]?.physicalLocation;
+    const rawUri = physical?.artifactLocation?.uri;
+    const file = normalizeArtifactPath(
+      rawUri,
+      physical?.artifactLocation?.uriBaseId,
+      run.originalUriBaseIds,
+    );
+    if (rawUri !== undefined && file === undefined) {
+      warnings.push(
+        `${tool}/${ruleId}: ignored unsafe or non-file location "${truncate(rawUri, 120)}"`,
+      );
+    }
+
+    const messageText = truncate(
+      result.message.text ?? result.message.markdown ?? '',
+      LIMITS.message,
+    );
+    const pkg = extractPackage(result, messageText);
+    const score = extractScore(rule, result);
+    const { severity, source } = resolveSeverity({
+      tool,
+      ruleId,
+      rule,
+      result,
+      score,
+      overrides: options.severityOverrides,
+    });
+
+    const startLine = physical?.region?.startLine;
+    const endLine = physical?.region?.endLine;
+    const anchor = fingerprintAnchor(result, pkg, physical?.region?.snippet?.text, startLine);
+    const title = truncate(
+      rule?.shortDescription?.text ?? firstLine(messageText) ?? ruleId,
+      LIMITS.title,
+    );
+    const description = rule?.fullDescription?.text;
+    const helpUri = safeHttpsUrl(rule?.helpUri);
+
+    const finding: Finding = {
+      fingerprint: fingerprint([tool, ruleId, file ?? '', anchor]),
+      tool,
+      ruleId,
+      title,
+      message: messageText,
+      severity,
+      severitySource: source,
+      ...(toolVersion === undefined ? {} : { toolVersion }),
+      ...(description === undefined
+        ? {}
+        : { description: truncate(description, LIMITS.description) }),
+      ...(score === undefined ? {} : { score }),
+      ...(file === undefined ? {} : { file }),
+      ...(startLine === undefined ? {} : { startLine }),
+      ...(endLine === undefined ? {} : { endLine }),
+      ...(helpUri === undefined ? {} : { helpUri }),
+      ...(VULN_ID.test(ruleId) ? { cve: ruleId } : {}),
+      ...(pkg === undefined ? {} : { package: pkg }),
+    };
+    return finding;
+  });
+}
+
+interface SeverityInput {
+  tool: string;
+  ruleId: string;
+  rule: SarifRule | undefined;
+  result: SarifResult;
+  score: number | undefined;
+  overrides: Readonly<Record<string, Severity>> | undefined;
+}
+
+/**
+ * Priority: explicit override (shiftguard.yml) → the tool's own label (e.g. Trivy "HIGH" tag)
+ * → numeric score (CVSS bands) → ShiftGuard built-in map → SARIF level.
+ */
+function resolveSeverity(input: SeverityInput): { severity: Severity; source: SeveritySource } {
+  const override = input.overrides?.[input.ruleId];
+  if (override !== undefined) {
+    return { severity: override, source: 'override' };
+  }
+
+  const tagged = severityFromTags(
+    input.rule?.properties?.['tags'] ?? input.result.properties?.['tags'],
+  );
+  if (tagged !== undefined) {
+    return { severity: tagged, source: 'tool-tag' };
+  }
+
+  const fromScore = input.score === undefined ? undefined : severityFromScore(input.score);
+  if (fromScore !== undefined) {
+    return { severity: fromScore, source: 'score' };
+  }
+
+  const builtin = builtinSeverity(input.tool, input.ruleId);
+  if (builtin !== undefined) {
+    return { severity: builtin, source: 'builtin-map' };
+  }
+
+  const level = input.result.level ?? input.rule?.defaultConfiguration?.level;
+  return { severity: severityFromSarifLevel(level), source: 'level' };
+}
+
+function severityFromTags(tags: unknown): Severity | undefined {
+  if (!Array.isArray(tags)) {
+    return undefined;
+  }
+  for (const tag of tags) {
+    if (typeof tag === 'string' && /^[A-Z]+$/.test(tag)) {
+      const lower = tag.toLowerCase();
+      if (isSeverity(lower)) {
+        return lower;
+      }
+    }
+  }
+  return undefined;
+}
+
+function extractScore(rule: SarifRule | undefined, result: SarifResult): number | undefined {
+  const raw = result.properties?.['security-severity'] ?? rule?.properties?.['security-severity'];
+  const value = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : Number.NaN;
+  return Number.isFinite(value) && value >= 0 && value <= 10 ? value : undefined;
+}
+
+/** Package coordinates from Trivy-style messages ("Package: x", "Installed Version: y"). */
+function extractPackage(result: SarifResult, message: string): PackageInfo | undefined {
+  const field = (pattern: RegExp): string | undefined => pattern.exec(message)?.[1]?.trim();
+  let name = field(MESSAGE_FIELDS.package);
+  let installedVersion = field(MESSAGE_FIELDS.installed);
+  const fixedVersion = field(MESSAGE_FIELDS.fixed);
+
+  if (name === undefined) {
+    // Fallback: location message "path: name@version" (scoped npm names start with @)
+    const locationText = result.locations?.[0]?.message?.text;
+    const match = locationText === undefined ? null : /: (@?[^@\s]+)@(\S+)$/.exec(locationText);
+    if (match?.[1] !== undefined) {
+      name = match[1];
+      installedVersion ??= match[2];
+    }
+  }
+  if (name === undefined) {
+    return undefined;
+  }
+  return {
+    name,
+    ...(installedVersion === undefined ? {} : { installedVersion }),
+    ...(fixedVersion === undefined || fixedVersion === '' ? {} : { fixedVersion }),
+  };
+}
+
+/**
+ * What makes a finding "the same" across runs, independent of line numbers:
+ * the vulnerable package, a scanner-provided fingerprint, or the code snippet's first line.
+ */
+function fingerprintAnchor(
+  result: SarifResult,
+  pkg: PackageInfo | undefined,
+  snippet: string | undefined,
+  startLine: number | undefined,
+): string {
+  if (pkg !== undefined) {
+    return `pkg:${pkg.name}@${pkg.installedVersion ?? ''}`;
+  }
+  const partial = result.partialFingerprints;
+  if (partial !== undefined) {
+    const keys = Object.keys(partial).sort();
+    const first = keys[0];
+    if (first !== undefined) {
+      return `fp:${first}=${partial[first] ?? ''}`;
+    }
+  }
+  const snippetLine = snippet
+    ?.split('\n')
+    .map((l) => l.trim())
+    .find((l) => l !== '');
+  if (snippetLine !== undefined) {
+    return `snippet:${snippetLine.replace(/\s+/g, ' ')}`;
+  }
+  return startLine === undefined ? '' : `line:${String(startLine)}`;
+}
+
+function fingerprint(parts: string[]): string {
+  return createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 32);
+}
+
+function safeHttpsUrl(value: string | undefined): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function firstLine(text: string): string | undefined {
+  const line = text.split('\n')[0]?.trim();
+  return line === undefined || line === '' ? undefined : line;
+}
+
+function truncate(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}

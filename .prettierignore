@@ -3,3 +3,6 @@ dist
 coverage
 *.vsix
 package-lock.json
+
+# Intentionally vulnerable sample, kept as-is
+demo/
