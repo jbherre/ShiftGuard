@@ -78,6 +78,7 @@ steps:
 | `tools`                | from `shiftguard.yml`, else `auto` | `auto` (each scanner runs only if the repo has files for it) or a comma-separated list: `trivy`, `checkov`, `gitleaks`, `opengrep` |
 | `failOnSeverity`       | from `shiftguard.yml`, else `high` | `critical`, `high`, `medium`, or `none` (report only)                                                                              |
 | `configFile`           | `shiftguard.yml` if present        | Policy file, relative to the repository root                                                                                       |
+| `pullRequest`          | `comment-and-status`               | On Azure Repos PR builds: `comment-and-status`, `status` or `off` (see below)                                                      |
 | `publishSarifArtifact` | `true`                             | Publish the merged SARIF as the `CodeAnalysisLogs` artifact                                                                        |
 
 Output variables: `ShiftGuardGateStatus` (`passed`, `passed-with-issues`, `failed`) and
@@ -85,6 +86,20 @@ Output variables: `ShiftGuardGateStatus` (`passed`, `passed-with-issues`, `faile
 
 Task inputs take precedence over `shiftguard.yml`, which takes precedence over the defaults.
 The log shows where each effective setting came from.
+
+### Pull requests
+
+On pull request builds of Azure Repos, ShiftGuard:
+
+- Posts the **`shiftguard/gate`** status on the latest iteration. Add it as a required status in
+  the branch policy (_Status checks → Add status policy_) to block merging on blocking findings.
+- Keeps **one** summary comment up to date. The thread stays active while something blocks and
+  resolves itself once the gate passes.
+
+It uses the job's own short-lived token, never a PAT. The build service identity
+(`<Project> Build Service`) needs **Contribute to pull requests** on the repository. If posting
+fails, the task logs a warning: the gate result never depends on it. GitHub repositories are
+skipped, because that would need a GitHub credential.
 
 ## Configuration: `shiftguard.yml`
 

@@ -86,6 +86,7 @@ steps:
 | `tools`                | de `shiftguard.yml`, si no `auto` | `auto` (cada escáner corre solo si el repo tiene archivos para él) o lista separada por comas: `trivy`, `checkov`, `gitleaks`, `opengrep` |
 | `failOnSeverity`       | de `shiftguard.yml`, si no `high` | `critical`, `high`, `medium` o `none` (solo reporta)                                                                                      |
 | `configFile`           | `shiftguard.yml` si existe        | Archivo de política, relativo a la raíz del repositorio                                                                                   |
+| `pullRequest`          | `comment-and-status`              | En builds de PR de Azure Repos: `comment-and-status`, `status` u `off` (ver abajo)                                                        |
 | `publishSarifArtifact` | `true`                            | Publica el SARIF combinado como artefacto `CodeAnalysisLogs`                                                                              |
 
 La tarea publica dos variables de salida:
@@ -97,6 +98,21 @@ Se leen con el nombre del paso, por ejemplo `$(shiftguard.ShiftGuardGateStatus)`
 
 Los inputs de la tarea tienen prioridad sobre `shiftguard.yml`, y este sobre los valores por
 defecto. El log muestra de dónde salió cada valor efectivo.
+
+### Pull requests
+
+En los builds de pull requests de Azure Repos, ShiftGuard:
+
+- Publica el status **`shiftguard/gate`** en la última iteración. Agrégalo como status obligatorio
+  en la política de la rama (_Status checks → Add status policy_) para impedir el merge con
+  hallazgos bloqueantes.
+- Mantiene **un solo** comentario de resumen actualizado. El hilo queda activo mientras algo
+  bloquea y se resuelve solo cuando el gate pasa.
+
+Usa el token de corta duración del propio job, nunca un PAT. La identidad del servicio de build
+(`<Proyecto> Build Service`) necesita **Contribute to pull requests** en el repositorio. Si la
+publicación falla, la tarea deja una advertencia: el resultado del gate nunca depende de ella. Los
+repositorios de GitHub se omiten, porque requerirían una credencial de GitHub.
 
 ## Configuración: `shiftguard.yml`
 

@@ -8,7 +8,7 @@
   "helpMarkDown": "[ShiftGuard documentation](https://github.com/jbherre/ShiftGuard#readme)",
   "category": "Utility",
   "author": "jcbherre",
-  "version": { "Major": 1, "Minor": 1, "Patch": 0 },
+  "version": { "Major": 1, "Minor": 2, "Patch": 0 },
   "minimumAgentVersion": "3.232.1",
   "instanceNameFormat": "ShiftGuard security scan",
   "inputs": [
@@ -42,6 +42,19 @@
       "defaultValue": "",
       "required": false,
       "helpMarkDown": "Path to the ShiftGuard policy, relative to the repository root. Empty uses `shiftguard.yml` if present."
+    },
+    {
+      "name": "pullRequest",
+      "type": "pickList",
+      "label": "Pull request integration",
+      "defaultValue": "comment-and-status",
+      "required": false,
+      "options": {
+        "comment-and-status": "Summary comment and status",
+        "status": "Status only",
+        "off": "Off"
+      },
+      "helpMarkDown": "On Azure Repos pull request builds, posts the `shiftguard/gate` status (usable as a required status in branch policies) and keeps one summary comment up to date. Uses the job's own token; the build service needs **Contribute to pull requests** on the repository. Failures here are warnings and never change the gate."
     },
     {
       "name": "publishSarifArtifact",
