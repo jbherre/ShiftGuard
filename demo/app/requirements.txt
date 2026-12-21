@@ -1,5 +1,5 @@
 # Intentionally outdated versions with known vulnerabilities (demo only)
-Django==2.2.0
+Django==5.2.20
 requests==2.19.1
 PyYAML==5.3
 Jinja2==2.10
