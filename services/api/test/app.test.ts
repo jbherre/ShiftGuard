@@ -6,6 +6,7 @@ import { IDLE_SECONDS, SESSION_SECONDS, newSession, type Session } from '../src/
 import { portalConfigSchema } from '../src/config.js';
 import { parseCookies, type Request } from '../src/http.js';
 import type { FindingRow, PipelineRow } from '../src/queries.js';
+import { codeUrl, repositoryOf } from '../src/repositories.js';
 
 const ORIGIN = 'https://portal.example.test';
 const config = portalConfigSchema.parse({
@@ -67,6 +68,11 @@ function setup(roles: Role[] = ['Viewer']) {
         if (s !== undefined) sessions.set(id, { ...s, lastUsed });
         return Promise.resolve();
       },
+      setDataSource: (id, dataSource) => {
+        const s = sessions.get(id);
+        if (s !== undefined) sessions.set(id, { ...s, dataSource });
+        return Promise.resolve();
+      },
       deleteSession: (id) => Promise.resolve(void sessions.delete(id)),
       listPipelines: () => Promise.resolve(pipelines),
       listScans: (p) => Promise.resolve(pipelines.filter((x) => x.pipeline === p)),
@@ -106,7 +112,18 @@ function setup(roles: Role[] = ['Viewer']) {
     const r = await send('GET', target);
     return { status: r.status, body: JSON.parse(r.body ?? 'null') as never };
   };
-  return { deps, sessions, session, logs, clock, send, get, touches: () => touches };
+  return {
+    deps,
+    sessions,
+    session,
+    pipelines,
+    findings,
+    logs,
+    clock,
+    send,
+    get,
+    touches: () => touches,
+  };
 }
 
 describe('authentication', () => {
@@ -217,6 +234,8 @@ describe('authorization', () => {
   const routes = [
     '/api/overview',
     '/api/pipelines',
+    '/api/repositories',
+    '/api/repository?id=?acme/Shop/1',
     '/api/pipeline?pipeline=acme/Shop/1',
     '/api/scans?pipeline=acme/Shop/1',
     '/api/findings',
@@ -232,6 +251,16 @@ describe('authorization', () => {
     for (const r of routes) expect((await nobody.get(r)).status, r).toBe(403);
     // They can still see who they are, so the page can explain it.
     expect((await nobody.get('/api/auth/me')).status).toBe(200);
+  });
+
+  it('lets only administrators manage the portal', async () => {
+    for (const role of ['Viewer', 'Developer', 'SecurityApprover', 'RiskOwner'] as const) {
+      const t = setup([role]);
+      expect((await t.get('/api/admin')).status, role).toBe(403);
+      const headers = { 'x-csrf-token': t.session.csrf, origin: ORIGIN };
+      const change = await t.send('POST', '/api/admin/data?source=sample', { headers });
+      expect(change.status, role).toBe(403);
+    }
   });
 
   it('has no other routes', async () => {
@@ -289,13 +318,13 @@ describe('queries', () => {
     expect((await t.get(missing)).status).toBe(404);
   });
 
-  it('draws a lane per pipeline and plans the fixes, by the policy of each pipeline', async () => {
+  it('draws a lane per repository and plans the fixes, by the policy of each pipeline', async () => {
     const t = setup();
     const { body } = await t.get('/api/overview');
     expect(body).toMatchObject({
       lanes: [
-        { pipeline: 'acme/Shop/1', active: 2, blocking: 1, cells: [{ blocks: true }, {}] },
-        { pipeline: 'acme/Shop/2', active: 1, blocking: 1 },
+        { id: '?acme/Shop/1', active: 2, blocking: 1, cells: [{ blocks: true }, {}] },
+        { id: '?acme/Shop/2', active: 1, blocking: 1 },
       ],
       fixes: [
         { kind: 'config', name: 'src/Login.ts', unblocks: 1 },
@@ -347,5 +376,126 @@ describe('queries', () => {
     const r = await t.get('/api/pipelines');
     expect(r).toEqual({ status: 500, body: { error: 'internal' } });
     expect(t.logs.join()).toContain('shiftguard-pipelines');
+  });
+});
+
+describe('repositories', () => {
+  const COMMIT = 'c'.repeat(40);
+  /** Pipelines 1 and 2 scan the same repository, and both find problem 1. */
+  const shared = () => {
+    const t = setup(['Admin']);
+    const source = { repository: 'web', provider: 'azure-repos', commit: COMMIT } as const;
+    t.pipelines.forEach((p, i) => {
+      p.source = { ...source, pipeline: `web-${String(i + 1)}` };
+    });
+    t.findings.push(
+      finding('2', 1, { status: 'fixed', fixedAt: '2026-12-02T00:00:00Z' }),
+      finding('2', 2, { severity: 'critical', file: 'src/Login.ts', startLine: 7 }),
+    );
+    return t;
+  };
+
+  it('counts once what several pipelines of a repository find', async () => {
+    const { get } = shared();
+    const { body } = await get('/api/repositories');
+    expect(body).toMatchObject({
+      items: [
+        {
+          ...{ id: 'acme/Shop/web', name: 'web', project: 'acme/Shop' },
+          // 1 (still open in pipeline 1), 2 and 3.
+          ...{ active: 3, blocking: 2, suppressed: 1, files: 1, threshold: 'high' },
+          pipelines: [{ pipeline: 'acme/Shop/1' }, { pipeline: 'acme/Shop/2' }],
+        },
+      ],
+    });
+    expect((await get('/api/overview')).body).toMatchObject({
+      active: { critical: 1, high: 1, low: 1 },
+      lanes: [{ id: 'acme/Shop/web', active: 3 }],
+    });
+  });
+
+  it('shows its vulnerable files with a link to the scanned line', async () => {
+    const { get } = shared();
+    const { body } = await get('/api/repository?id=acme/Shop/web');
+    expect(body).toMatchObject({
+      pipelines: [{}, {}],
+      files: [{ file: 'src/Login.ts', active: 1, blocking: 1 }],
+    });
+    const fingerprint = '2'.padStart(32, '0');
+    const one = await get(`/api/finding?pipeline=acme/Shop/2&fingerprint=${fingerprint}`);
+    expect(one.body).toMatchObject({
+      blocks: true,
+      repository: 'acme/Shop/web',
+      pipelines: ['acme/Shop/1', 'acme/Shop/2'],
+      fix: { closes: 1, total: 1 },
+      codeUrl:
+        'https://dev.azure.com/acme/Shop/_git/web?path=%2Fsrc%2FLogin.ts' +
+        `&version=GC${COMMIT}&line=7&lineEnd=8&lineStartColumn=1&lineEndColumn=1`,
+    });
+    expect((await get('/api/repository?id=other')).status).toBe(404);
+    expect((await get('/api/repository')).status).toBe(400);
+  });
+
+  it('filters findings by repository', async () => {
+    const { get } = shared();
+    const { body } = await get('/api/findings?repository=acme/Shop/web');
+    expect(body).toMatchObject({ total: 3, items: [{ repository: 'acme/Shop/web' }, {}, {}] });
+    expect((await get('/api/findings?repository=other')).body).toMatchObject({ total: 0 });
+  });
+
+  it('links only to hosts it knows, with every part escaped', () => {
+    const from = (source: PipelineRow['source']) => ({ pipeline: 'acme/My Shop/1', source });
+    const f = finding('1', 1, { file: './a b/#x.ts', startLine: 3 });
+    const github = { repository: 'acme/web', provider: 'github', commit: COMMIT } as const;
+    expect(codeUrl(from(github), f)).toBe(
+      `https://github.com/acme/web/blob/${COMMIT}/a%20b/%23x.ts#L3`,
+    );
+    expect(repositoryOf(from(github)).id).toBe('github.com/acme/web');
+    const azure = codeUrl(from({ ...github, provider: 'azure-repos' }), f);
+    expect(azure).toContain(
+      'https://dev.azure.com/acme/My%20Shop/_git/acme%2Fweb?path=%2Fa%20b%2F%23x.ts',
+    );
+    expect(codeUrl(from({ repository: 'web', commit: COMMIT }), f)).toBeUndefined();
+    expect(codeUrl(from({ repository: 'web', provider: 'github' }), f)).toBeUndefined();
+    expect(codeUrl(from(github), { ...f, status: 'fixed' })).toBeUndefined();
+    const whole = finding('1', 1, { file: 'x.ts' });
+    expect(codeUrl(from(github), whole)).not.toContain('#L');
+    expect(codeUrl(from({ ...github, provider: 'azure-repos' }), whole)).not.toContain('line=');
+  });
+});
+
+describe('sample data', () => {
+  it('changes only the session of the administrator who asked, never the real tables', async () => {
+    const t = setup(['Admin']);
+    const headers = { 'x-csrf-token': t.session.csrf, origin: ORIGIN };
+    const change = (source: string, h = headers) =>
+      t.send('POST', `/api/admin/data?source=${source}`, { headers: h });
+    expect((await change('sample', { ...headers, origin: 'https://evil.test' })).status).toBe(403);
+    expect((await change('other')).status).toBe(400);
+    expect((await t.get('/api/auth/me')).body).toMatchObject({ data: 'real' });
+
+    expect((await change('sample')).status).toBe(200);
+    expect((await t.get('/api/auth/me')).body).toMatchObject({ data: 'sample' });
+    const { body } = await t.get('/api/repositories');
+    expect((body as { items: { name: string }[] }).items.map((r) => r.name)).toContain(
+      'platform-infra',
+    );
+    const first = (await t.get('/api/findings?limit=1')).body as {
+      items: { pipeline: string; fingerprint: string }[];
+    };
+    const { pipeline: from = '', fingerprint = '' } = first.items[0] ?? {};
+    const one = await t.get(`/api/finding?pipeline=${from}&fingerprint=${fingerprint}`);
+    expect(one.body).toMatchObject({ codeUrl: expect.stringContaining('/ShiftGuard/') as string });
+    // The administration page always tells the truth.
+    expect((await t.get('/api/admin')).body).toMatchObject({
+      data: 'sample',
+      pipelines: [{ pipeline: 'acme/Shop/1' }, { pipeline: 'acme/Shop/2' }],
+    });
+
+    await change('real');
+    expect((await t.get('/api/pipelines')).body).toMatchObject({
+      items: [{ pipeline: 'acme/Shop/1' }, { pipeline: 'acme/Shop/2' }],
+    });
+    expect(t.logs.join()).toContain('data source changed');
   });
 });

@@ -272,11 +272,11 @@ describe('lists', () => {
     render(
       <FindingsTable
         label="All"
-        pipeline
+        repository
         due
         open={(f, title) => <a href={`#${f.id}`}>{title}</a>}
         findings={[
-          view({ pipeline: 'api', introduced: true }),
+          view({ repository: 'api', introduced: true, codeUrl: 'https://example.test/code' }),
           view({ id: 'b', status: 'suppressed', file: undefined }),
         ]}
       />,
@@ -286,14 +286,16 @@ describe('lists', () => {
     expect(first?.textContent).toContain('New');
     expect(first?.textContent).toContain('requirements.txt:2');
     expect(screen.getAllByRole('columnheader')).toHaveLength(5);
+    const code = screen.getByRole<HTMLAnchorElement>('link', { name: /open the code/ });
+    expect(code.href).toBe('https://example.test/code');
   });
 
   it('groups by fix and says when it does not show them all', () => {
     const bySeverity = { critical: 1, high: 0, medium: 1, low: 0, info: 0 };
-    const group = { total: 40, blocking: 1, bySeverity, items: [view({ pipeline: 'api' })] };
+    const group = { total: 40, blocking: 1, bySeverity, items: [view({ repository: 'api' })] };
     render(
       <FixGroups
-        pipeline
+        repository
         open={(_f, title) => title}
         groups={fixes.map((fix, i) => ({ ...group, fix, blocking: i === 0 ? 1 : 0 }))}
       />,
@@ -314,7 +316,7 @@ describe('lists', () => {
           <FilterBar
             value={value}
             tools={['trivy']}
-            pipelines={[{ id: 'p1', name: 'api' }]}
+            repositories={[{ id: 'p1', name: 'api' }]}
             statuses={['active', 'all']}
             onChange={(patch) => {
               onChange(patch);
@@ -341,8 +343,8 @@ describe('lists', () => {
     await user.click(screen.getByRole('checkbox', { name: 'High' }));
     await user.click(screen.getByRole('checkbox', { name: 'Critical' }));
     expect(onChange).toHaveBeenLastCalledWith({ severity: ['critical', 'high'] });
-    await user.selectOptions(screen.getByLabelText('Pipeline'), 'api');
-    expect(onChange).toHaveBeenLastCalledWith({ pipeline: 'p1' });
+    await user.selectOptions(screen.getByLabelText('Repository'), 'api');
+    expect(onChange).toHaveBeenLastCalledWith({ repository: 'p1' });
     await user.selectOptions(screen.getByLabelText('Tool'), 'Trivy');
     await user.selectOptions(screen.getByLabelText('Status'), 'All');
     await user.selectOptions(screen.getByLabelText('Group by'), 'Not grouped');

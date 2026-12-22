@@ -66,6 +66,9 @@ export interface FindingView {
   ruleId: string;
   title: string;
   pipeline?: string | undefined;
+  repository?: string | undefined;
+  /** Its line in the scanned commit. */
+  codeUrl?: string | undefined;
   file?: string | undefined;
   startLine?: number | undefined;
   cve?: string | undefined;

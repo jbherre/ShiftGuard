@@ -8,6 +8,9 @@ export const IDLE_SECONDS = 30 * 60;
 /** Avoids one write per request. */
 export const TOUCH_SECONDS = 5 * 60;
 
+/** What an administrator chose to see: the real tables, or invented pipelines. */
+export type DataSource = 'real' | 'sample';
+
 export interface Session {
   /** SHA-256 of the cookie: reading the table does not give a usable session. */
   id: string;
@@ -16,6 +19,8 @@ export interface Session {
   roles: Role[];
   csrf: string;
   lastUsed: number;
+  /** Missing: real. */
+  dataSource?: DataSource;
   /** Epoch seconds; also the DynamoDB TTL. */
   expiresAt: number;
 }
@@ -36,6 +41,8 @@ export function newSession(who: Identity, now: number): { token: string; session
     },
   };
 }
+
+export const dataSourceOf = (s: Session): DataSource => s.dataSource ?? 'real';
 
 /** DynamoDB deletes expired items hours later, so expiry is always checked here. */
 export const isLive = (s: Session, now: number): boolean =>

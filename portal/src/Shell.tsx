@@ -12,8 +12,18 @@ import {
   setLanguage,
   switchTheme,
 } from '@shiftguard/design';
-import { namesOf } from './adapt.js';
-import { loginUrl, meQuery, pipelinesQuery, signOut, type Me } from './api.js';
+import { namesOf, repositoryNames } from './adapt.js';
+import {
+  DEMO,
+  loginUrl,
+  meQuery,
+  pipelinesQuery,
+  repositoriesQuery,
+  signOut,
+  type Me,
+} from './api.js';
+import { can } from '@shiftguard/core/roles';
+import { SampleBanner, useFreshData } from './data-source.js';
 import { CommandPalette } from './CommandPalette.js';
 import { FindingDrawer } from './FindingDrawer.js';
 import { OpenProvider } from './open.js';
@@ -35,7 +45,8 @@ export function Shell(): ReactElement {
       </main>
     );
   }
-  if (me.isError) {
+  // A failed check in the background does not take the page away.
+  if (me.isError && me.data === undefined) {
     return (
       <Alone>
         <StateBox
@@ -180,16 +191,23 @@ function SignOut(props: { me: Me; className: string; compact?: boolean }): React
 
 const NAV = [
   { to: '/', icon: 'home', text: 'nav.overview' },
-  { to: '/pipelines', icon: 'pipe', text: 'pipe.pipelines' },
+  { to: '/repositories', icon: 'repo', text: 'repo.title' },
   { to: '/findings', icon: 'find', text: 'find.title' },
 ] as const;
+const ADMIN = { to: '/admin', icon: 'admin', text: 'admin.nav' } as const;
+/** The page of one repository or pipeline belongs to the list. */
+const INSIDE: Partial<Record<string, string>> = {
+  '/repository': '/repositories',
+  '/pipeline': '/repositories',
+};
 
 function SignedIn(props: { me: Me }): ReactElement {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const pipelines = useQuery(pipelinesQuery);
   const [searching, setSearching] = useState(false);
-  const names = namesOf(pipelines.data ?? []);
+  const repositories = repositoryNames(useQuery(repositoriesQuery).data ?? []);
+  const isAdmin = can(props.me.roles, 'portal:manage');
   const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const role = props.me.roles.at(-1);
 
@@ -204,6 +222,8 @@ function SignedIn(props: { me: Me }): ReactElement {
       removeEventListener('keydown', onKey);
     };
   }, []);
+
+  useFreshData(props.me.data);
 
   // A new page starts at its content for keyboards and screen readers, as a page load would.
   const last = useRef(pathname);
@@ -224,8 +244,8 @@ function SignedIn(props: { me: Me }): ReactElement {
             ShiftGuard
           </Link>
           <nav className="menu" aria-label={t('nav.main')}>
-            {NAV.map(({ to, icon, text }) => {
-              const here = pathname === to || (to === '/pipelines' && pathname === '/pipeline');
+            {[...NAV, ...(isAdmin ? [ADMIN] : [])].map(({ to, icon, text }) => {
+              const here = (INSIDE[pathname] ?? pathname) === to;
               return (
                 <Link key={to} to={to} viewTransition aria-current={here ? 'page' : undefined}>
                   <Icon name={icon} />
@@ -247,18 +267,23 @@ function SignedIn(props: { me: Me }): ReactElement {
             <kbd>{mac ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
           <Preferences />
-          <p className="who">
-            <b>{props.me.email}</b>
-            {role !== undefined && <span>{t(`role.${role}`)}</span>}
-          </p>
-          <SignOut me={props.me} className="tool" compact />
+          {!DEMO && (
+            <>
+              <p className="who">
+                <b>{props.me.email}</b>
+                {role !== undefined && <span>{t(`role.${role}`)}</span>}
+              </p>
+              <SignOut me={props.me} className="tool" compact />
+            </>
+          )}
         </div>
       </header>
+      {props.me.data === 'sample' && <SampleBanner me={props.me} />}
       <Outlet />
-      <FindingDrawer names={names} />
+      <FindingDrawer repositories={repositories} pipelines={namesOf(pipelines.data ?? [])} />
       {searching && (
         <CommandPalette
-          names={names}
+          names={repositories}
           onClose={() => {
             setSearching(false);
           }}

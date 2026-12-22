@@ -1,9 +1,11 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { AdminPage } from './pages/Admin.js';
 import { FindingsPage } from './pages/Findings.js';
 import { OverviewPage } from './pages/Overview.js';
 import { NotFound, PipelinePage } from './pages/Pipeline.js';
-import { PipelinesPage } from './pages/Pipelines.js';
-import { filterSearch, pipelineSearch, rootSearch } from './search.js';
+import { RepositoriesPage } from './pages/Repositories.js';
+import { RepositoryPage } from './pages/Repository.js';
+import { filterSearch, oneSearch, rootSearch } from './search.js';
 import { Shell } from './Shell.js';
 
 const root = createRootRoute({
@@ -16,18 +18,29 @@ const overview = createRoute({
   path: '/',
   component: OverviewPage,
 });
-const pipelines = createRoute({
+const repositories = createRoute({
   getParentRoute: () => root,
-  path: '/pipelines',
-  component: PipelinesPage,
+  path: '/repositories',
+  component: RepositoriesPage,
+});
+const admin = createRoute({
+  getParentRoute: () => root,
+  path: '/admin',
+  component: AdminPage,
 });
 // The id has slashes and may have dots, so it goes in the query: CloudFront treats a path with a
 // dot at the end as a file.
+const repository = createRoute({
+  getParentRoute: () => root,
+  path: '/repository',
+  component: RepositoryPage,
+  validateSearch: oneSearch,
+});
 const pipeline = createRoute({
   getParentRoute: () => root,
   path: '/pipeline',
   component: PipelinePage,
-  validateSearch: pipelineSearch,
+  validateSearch: oneSearch,
 });
 const findings = createRoute({
   getParentRoute: () => root,
@@ -35,9 +48,10 @@ const findings = createRoute({
   component: FindingsPage,
   validateSearch: filterSearch,
 });
-const routeTree = root.addChildren([overview, pipelines, pipeline, findings]);
+const routeTree = root.addChildren([overview, repositories, repository, pipeline, findings, admin]);
 
-export const createPortalRouter = () => createRouter({ routeTree, scrollRestoration: true });
+export const createPortalRouter = () =>
+  createRouter({ routeTree, basepath: import.meta.env.BASE_URL, scrollRestoration: true });
 
 declare module '@tanstack/react-router' {
   interface Register {

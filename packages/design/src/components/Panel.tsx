@@ -127,6 +127,7 @@ export interface FindingDetails {
 export function FindingBody(props: {
   finding: FindingView;
   details: FindingDetails;
+  repository?: ReactNode;
   pipeline?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
@@ -136,6 +137,7 @@ export function FindingBody(props: {
   const format = useFormat();
   // Only https links from scanner reports are followed.
   const help = safeHttpsUrl(details.helpUri);
+  const code = safeHttpsUrl(f.codeUrl);
   const fact = (name: string, value: ReactNode) =>
     value === undefined ? null : (
       <>
@@ -158,6 +160,7 @@ export function FindingBody(props: {
         <h3>{t('detail.facts')}</h3>
         <dl className="facts">
           {f.file !== undefined && fact(t('detail.where'), <Location finding={f} />)}
+          {fact(t('repo.name'), props.repository)}
           {fact(t('pipe.name'), props.pipeline)}
           {f.packageName !== undefined &&
             fact(t('detail.package'), `${f.packageName} ${f.installedVersion ?? ''}`)}
@@ -180,9 +183,14 @@ export function FindingBody(props: {
         </section>
       )}
       {props.children}
-      {(help !== undefined || props.actions !== undefined) && (
+      {(help !== undefined || code !== undefined || props.actions !== undefined) && (
         <div className="d-act">
           {props.actions}
+          {code !== undefined && (
+            <a className="btn" href={code} target="_blank" rel="noopener noreferrer">
+              {t('repo.viewCode')} <Icon name="link" />
+            </a>
+          )}
           {help !== undefined && (
             <a className="btn sec" href={help} target="_blank" rel="noopener noreferrer">
               {t('detail.advisory')} <Icon name="link" />

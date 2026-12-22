@@ -19,6 +19,11 @@ export default defineConfig({
       url: 'http://localhost:5175',
       reuseExistingServer: false,
     },
+    {
+      command: 'npm run build:demo && npm run preview:demo',
+      url: 'http://localhost:5176/ShiftGuard/',
+      reuseExistingServer: false,
+    },
     // The views inside Azure DevOps, from their local harness.
     { command: 'npm run dev -w @shiftguard/ui --prefix ..', url: 'http://localhost:5173' },
   ],

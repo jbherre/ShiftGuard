@@ -16,14 +16,15 @@ export const filterSearch = z.object({
   /** Comma separated, so the address stays readable. */
   severity: text(60),
   tool: text(50),
-  pipeline: text(300),
+  repository: text(600),
   status: z.enum(['active', 'suppressed', 'fixed', 'all']).optional().catch(undefined),
   group: z.enum(['fix', 'none']).optional().catch(undefined),
 });
 export type FilterSearch = z.infer<typeof filterSearch>;
 
-export const pipelineSearch = filterSearch.omit({ pipeline: true }).extend({
-  id: text(300).transform((id) => id ?? ''),
+/** The page of one repository or one pipeline: its id, and the filters of its findings. */
+export const oneSearch = filterSearch.omit({ repository: true }).extend({
+  id: text(600).transform((id) => id ?? ''),
 });
 
 export function toFilters(s: FilterSearch): Filters {
@@ -32,7 +33,7 @@ export function toFilters(s: FilterSearch): Filters {
     q: s.q ?? '',
     severity: SEVERITIES.filter((x) => wanted.includes(x)),
     tool: s.tool ?? '',
-    pipeline: s.pipeline ?? '',
+    repository: s.repository ?? '',
     status: s.status ?? NO_FILTERS.status,
     group: s.group ?? NO_FILTERS.group,
   };
@@ -45,7 +46,7 @@ export function toSearch(f: Filters): FilterSearch {
     q: some(f.q),
     severity: some(f.severity.join(',')),
     tool: some(f.tool),
-    pipeline: some(f.pipeline),
+    repository: some(f.repository),
     status: f.status === NO_FILTERS.status || f.status === 'new' ? undefined : f.status,
     group: f.group === NO_FILTERS.group ? undefined : f.group,
   };

@@ -17,15 +17,6 @@ export interface Response {
   body?: string;
 }
 
-export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(code);
-  }
-}
-
 // Personal data and session state: never cached by CloudFront or the browser.
 const NO_STORE = { 'cache-control': 'no-store' };
 

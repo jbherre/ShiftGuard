@@ -13,8 +13,8 @@ import {
   useFormat,
   usePlan,
 } from '@shiftguard/design';
-import { findingId, toLane } from '../adapt.js';
-import { ApiError, pipelineQuery } from '../api.js';
+import { repositoryName, toLane } from '../adapt.js';
+import { ApiError, pipelineQuery, repositoriesQuery } from '../api.js';
 import { Explorer } from '../Explorer.js';
 import { useOpenFinding } from '../open.js';
 import { LeadRow, Page, Waiting } from '../Page.js';
@@ -34,6 +34,9 @@ function OnePipeline(props: { id: string }): ReactElement {
   const navigate = useNavigate();
   const search = useSearch({ from: '/pipeline' });
   const query = useQuery(pipelineQuery(props.id));
+  const repository = useQuery(repositoriesQuery).data?.find(
+    (r) => r.name !== undefined && r.pipelines.some((p) => p.pipeline === props.id),
+  );
 
   if (query.error instanceof ApiError && [400, 404].includes(query.error.status)) {
     return <NotFound />;
@@ -48,6 +51,14 @@ function OnePipeline(props: { id: string }): ReactElement {
       lead={
         <>
           <LeadRow title={<span className="pipe-name">{lane.label}</span>}>
+            {repository !== undefined && (
+              <>
+                <Link to="/repository" search={{ id: repository.id }}>
+                  {repositoryName(repository)}
+                </Link>
+                <br />
+              </>
+            )}
             {api.source?.branch !== undefined &&
               `${t('page.branch', { name: api.source.branch })}, `}
             {t('page.build', { id: api.buildId })}, {format.ago(api.generatedAt)}
@@ -71,8 +82,8 @@ function OnePipeline(props: { id: string }): ReactElement {
                     entrance={`pipeline ${lane.id}`}
                     onOpen={(cell) => {
                       openFinding(
-                        findingId(lane.id, cell.id),
-                        lane.cells.map((c) => findingId(lane.id, c.id)),
+                        cell.id,
+                        lane.cells.map((c) => c.id),
                       );
                     }}
                   />
@@ -105,8 +116,8 @@ function OnePipeline(props: { id: string }): ReactElement {
       <Section title={t('find.title')}>
         <Explorer
           filters={toFilters(search)}
-          names={new Map([[lane.id, lane.label]])}
-          pipeline={props.id}
+          names={new Map()}
+          scope={{ pipeline: props.id }}
           onChange={(filters) => {
             void navigate({
               to: '/pipeline',

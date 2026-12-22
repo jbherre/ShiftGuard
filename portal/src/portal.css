@@ -466,3 +466,91 @@ main {
     padding-bottom: 130px;
   }
 }
+
+/* Repositories */
+.names {
+  display: grid;
+  gap: 4px;
+}
+.names .row,
+.each {
+  font-weight: 500;
+}
+.each {
+  display: block;
+}
+.t-repo td:nth-child(4) {
+  min-width: 180px;
+  width: 26%;
+}
+.t-files td:nth-child(2) {
+  width: 34%;
+}
+.t-files .row code {
+  overflow-wrap: anywhere;
+}
+.t-act {
+  text-align: right;
+  white-space: nowrap;
+}
+#findings {
+  scroll-margin-top: 16px;
+}
+
+/* Administration */
+.sample {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px var(--gut);
+  background: #f2c94c;
+  color: #2b2100;
+  font-weight: 500;
+}
+.sample .btn {
+  background: #2b2100;
+  border-color: #2b2100;
+  color: #fff;
+}
+.choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 0 32px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.choice label {
+  display: flex;
+  gap: 14px;
+  padding: 18px 0;
+  border-top: 2px solid var(--line2);
+  cursor: pointer;
+}
+.choice label:has(:checked) {
+  border-color: var(--act);
+}
+.choice input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--act);
+}
+.choice small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+/* On the dark band the link color of the page cannot be read. */
+.lead .names a,
+.lead-row a {
+  color: var(--ink);
+  text-decoration-color: var(--ink2);
+}
+.lead .lane-name small {
+  white-space: normal;
+}

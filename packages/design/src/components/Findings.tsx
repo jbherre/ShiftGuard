@@ -1,6 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SEVERITIES, type Severity } from '@shiftguard/core/report-schema';
+import { SEVERITIES, safeHttpsUrl, type Severity } from '@shiftguard/core/report-schema';
 import { daysUntil, useFormat } from '../format.js';
 import { shortTitle, type FindingView, type FixGroup } from '../gate.js';
 import { useFixText } from './Gate.js';
@@ -45,7 +45,8 @@ export function Due(props: { finding: FindingView; now?: Date }): ReactElement {
 
 export interface TableOptions {
   open: OpenFinding;
-  pipeline?: boolean;
+  /** Which column says where it comes from. */
+  repository?: boolean;
   due?: boolean;
   /** Inside a group its package or file is already in the heading. */
   grouped?: boolean;
@@ -54,7 +55,7 @@ export interface TableOptions {
 export function FindingsTable(
   props: TableOptions & { findings: readonly FindingView[]; label: string },
 ): ReactElement {
-  const { grouped = false, pipeline = false, due = false } = props;
+  const { grouped = false, repository = false, due = false } = props;
   const { t } = useTranslation();
   return (
     <div className="wrap">
@@ -64,7 +65,7 @@ export function FindingsTable(
             <th scope="col">{t('sev.label')}</th>
             <th scope="col">{t('find.finding')}</th>
             {!grouped && <th scope="col">{t('find.location')}</th>}
-            {pipeline && !grouped && <th scope="col">{t('pipe.name')}</th>}
+            {repository && !grouped && <th scope="col">{t('repo.name')}</th>}
             {due && <th scope="col">{t('find.due')}</th>}
           </tr>
         </thead>
@@ -99,7 +100,7 @@ export function FindingsTable(
                   <Location finding={f} />
                 </td>
               )}
-              {pipeline && !grouped && <td data-l={t('pipe.name')}>{f.pipeline}</td>}
+              {repository && !grouped && <td data-l={t('repo.name')}>{f.repository}</td>}
               {due && (
                 <td data-l={t('find.due')}>
                   <Due finding={f} />
@@ -114,13 +115,22 @@ export function FindingsTable(
 }
 
 export function Location(props: { finding: FindingView }): ReactElement {
-  const { file, startLine } = props.finding;
+  const { t } = useTranslation();
+  const { file, startLine, codeUrl } = props.finding;
+  const url = safeHttpsUrl(codeUrl);
   if (file === undefined) return <span className="muted">-</span>;
-  return (
+  const place = (
     <code translate="no">
       {file}
       {startLine === undefined ? '' : `:${String(startLine)}`}
     </code>
+  );
+  if (url === undefined) return place;
+  return (
+    <a className="code" href={url} target="_blank" rel="noopener noreferrer">
+      {place} <Icon name="link" />
+      <span className="vh">{t('repo.openCode')}</span>
+    </a>
   );
 }
 
@@ -130,11 +140,11 @@ export function FixGroups(
 ): ReactElement {
   const { t } = useTranslation();
   const text = useFixText();
-  const { groups, pipeline = false } = props;
+  const { groups, repository = false } = props;
   return (
     <div className="groups">
       {groups.map((g, i) => {
-        const where = pipeline ? g.items[0]?.pipeline : undefined;
+        const where = repository ? g.items[0]?.repository : undefined;
         return (
           <details key={g.fix.key} open={i === 0 || groups.length < 3}>
             <summary>
@@ -180,7 +190,7 @@ export interface Filters {
   q: string;
   severity: Severity[];
   tool: string;
-  pipeline: string;
+  repository: string;
   status: 'active' | 'suppressed' | 'fixed' | 'new' | 'all';
   group: 'fix' | 'none';
 }
@@ -188,7 +198,7 @@ export const NO_FILTERS: Filters = {
   q: '',
   severity: [],
   tool: '',
-  pipeline: '',
+  repository: '',
   status: 'active',
   group: 'fix',
 };
@@ -198,14 +208,14 @@ export const isFiltered = (f: Filters): boolean =>
   f.q !== '' ||
   f.severity.length > 0 ||
   f.tool !== '' ||
-  f.pipeline !== '' ||
+  f.repository !== '' ||
   f.status !== 'active';
 
 export function FilterBar(props: {
   value: Filters;
   onChange: (change: Partial<Filters>) => void;
   tools: readonly string[];
-  pipelines?: readonly { id: string; name: string }[];
+  repositories?: readonly { id: string; name: string }[];
   statuses: readonly Filters['status'][];
 }): ReactElement {
   const { value, onChange } = props;
@@ -265,13 +275,13 @@ export function FilterBar(props: {
           </label>
         ))}
       </fieldset>
-      {props.pipelines !== undefined && (
+      {props.repositories !== undefined && (
         <Select
-          label={t('find.pipeline')}
-          value={value.pipeline}
-          options={[['', t('find.all')], ...props.pipelines.map((p) => [p.id, p.name] as const)]}
-          onChange={(pipeline) => {
-            onChange({ pipeline });
+          label={t('repo.name')}
+          value={value.repository}
+          options={[['', t('find.all')], ...props.repositories.map((p) => [p.id, p.name] as const)]}
+          onChange={(repository) => {
+            onChange({ repository });
           }}
         />
       )}

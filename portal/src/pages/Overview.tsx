@@ -16,7 +16,7 @@ import {
   useFormat,
   usePlan,
 } from '@shiftguard/design';
-import { findingId, namesOf, toLane, toView } from '../adapt.js';
+import { pipelineName, repositoryNames, toRepositoryLane, toView } from '../adapt.js';
 import { overviewQuery } from '../api.js';
 import { useFindingLinks, useOpenFinding } from '../open.js';
 import { LeadRow, Page, Waiting } from '../Page.js';
@@ -30,7 +30,7 @@ export function OverviewPage(): ReactElement {
   const openFinding = useOpenFinding();
   const query = useQuery(overviewQuery);
   const data = query.data;
-  const names = namesOf(data?.lanes ?? []);
+  const names = repositoryNames(data?.lanes ?? []);
   const due = (data?.due ?? []).map((f) => toView(f, names));
   const link = useFindingLinks(due);
   const title = t('nav.overview');
@@ -54,7 +54,17 @@ export function OverviewPage(): ReactElement {
     );
   }
 
-  const lanes = data.lanes.map((l) => toLane(l, format.ago(l.generatedAt)));
+  const lanes = data.lanes.map((l) =>
+    toRepositoryLane(
+      l,
+      l.name === undefined
+        ? t('repo.unknown')
+        : t('repo.pipelines', {
+            count: l.pipelines.length,
+            list: format.list(l.pipelines.map(pipelineName)),
+          }),
+    ),
+  );
   const stopped = lanes.filter((l) => statusOf(l, plan.chosen) === 'stopped').length;
   const planned = plan.chosen.size > 0;
   return (
@@ -64,11 +74,11 @@ export function OverviewPage(): ReactElement {
         <>
           <h1>
             {stopped === 0 && !planned ? (
-              t('state.allPassTitle')
+              t('repo.allPass')
             ) : (
               <>
                 <Roll value={stopped} />{' '}
-                {t(planned ? 'headline.pipelinesIf' : 'headline.pipelines', {
+                {t(planned ? 'headline.repositoriesIf' : 'headline.repositories', {
                   count: stopped,
                   total: lanes.length,
                 })}{' '}
@@ -80,17 +90,17 @@ export function OverviewPage(): ReactElement {
             lanes={lanes}
             fixes={data.fixes}
             plan={plan}
-            help="helpPipelines"
+            help="helpRepositories"
             entrance="overview"
             name={(lane) => (
               <LaneName lane={lane}>
-                <PipelineLink id={lane.id} name={lane.label} />
+                <RepositoryLink id={lane.id} name={lane.label} />
               </LaneName>
             )}
             onOpen={(cell, lane) => {
               openFinding(
-                findingId(lane.id, cell.id),
-                lane.cells.map((c) => findingId(lane.id, c.id)),
+                cell.id,
+                lane.cells.map((c) => c.id),
               );
             }}
             legend={
@@ -115,23 +125,34 @@ export function OverviewPage(): ReactElement {
         {due.length === 0 ? (
           <p className="muted">{t('page.dueNone')}</p>
         ) : (
-          <FindingsTable open={link} findings={due} label={t('page.due')} pipeline due />
+          <FindingsTable open={link} findings={due} label={t('page.due')} repository due />
         )}
       </Section>
     </Page>
   );
 }
 
+interface Named {
+  id: string;
+  name: string;
+}
+export const RepositoryLink = (props: Named) => <NameLink {...props} to="/repository" />;
+export const PipelineLink = (props: Named) => <NameLink {...props} to="/pipeline" />;
+
 /** The name travels to the title of its page, where the browser can do it. */
-export function PipelineLink(props: { id: string; name: string }): ReactElement {
+function NameLink(props: Named & { to: '/repository' | '/pipeline' }): ReactElement {
   return (
     <Link
       className="row"
-      to="/pipeline"
+      to={props.to}
       search={{ id: props.id }}
       viewTransition
       title={props.name}
       onClick={(e) => {
+        // Only one element may carry the name: the title of the page we leave gives it up.
+        document
+          .querySelector<HTMLElement>('.pipe-name')
+          ?.style.setProperty('view-transition-name', 'none');
         e.currentTarget.style.setProperty('view-transition-name', 'pipe');
       }}
     >

@@ -262,7 +262,7 @@ export function Instrument(props: {
   lanes: readonly Lane[];
   fixes: readonly Fix[];
   plan: PlanState;
-  help: 'helpPipelines' | 'helpFiles';
+  help: 'helpRepositories' | 'helpPipelines' | 'helpFiles';
   entrance: string;
   name: (lane: Lane) => ReactNode;
   onOpen: (cell: GateCell, lane: Lane) => void;
@@ -320,7 +320,7 @@ function Plan(props: {
   lanes: readonly Lane[];
   fixes: readonly Fix[];
   plan: PlanState;
-  help: 'helpPipelines' | 'helpFiles';
+  help: 'helpRepositories' | 'helpPipelines' | 'helpFiles';
 }): ReactElement {
   const { t } = useTranslation();
   const text = useFixText();

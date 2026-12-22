@@ -3,17 +3,18 @@ import { parseRoles, type Role } from '@shiftguard/core/roles';
 import { handleRequest, type AppDeps } from '../../services/api/src/app.js';
 import type { Session } from '../../services/api/src/auth/session.js';
 import { parseCookies, type Request } from '../../services/api/src/http.js';
-import { sampleData } from './data.js';
+import { sampleStore } from '../../services/api/src/sample.js';
 
 /** Accounts the browser tests sign in with: ?as=none tests an account without a role. */
 const ACCOUNTS: Record<string, { email: string; roles: Role[] }> = {
   ana: { email: 'ana@example.test', roles: parseRoles(['SecurityApprover']) },
+  admin: { email: 'admin@example.test', roles: parseRoles(['Admin']) },
   none: { email: 'new@example.test', roles: [] },
 };
 
 export function createDevApi(): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const now = () => new Date();
-  const data = sampleData(now());
+  const data = sampleStore(now());
   const sessions = new Map<string, Session>();
   let account = 'ana';
 
@@ -28,12 +29,13 @@ export function createDevApi(): (req: IncomingMessage, res: ServerResponse) => P
         putSession: (s) => Promise.resolve(void sessions.set(s.id, s)),
         touchSession: () => Promise.resolve(),
         deleteSession: (id) => Promise.resolve(void sessions.delete(id)),
-        listPipelines: () => Promise.resolve(empty ? [] : data.pipelines),
-        listScans: (p, limit) =>
-          Promise.resolve(data.scans.filter((s) => s.pipeline === p).slice(0, limit)),
-        listFindings: (p) => Promise.resolve(data.findings.filter((f) => f.pipeline === p)),
-        getFinding: (p, id) =>
-          Promise.resolve(data.findings.find((f) => f.pipeline === p && f.fingerprint === id)),
+        setDataSource: (id, dataSource) => {
+          const session = sessions.get(id);
+          if (session !== undefined) sessions.set(id, { ...session, dataSource });
+          return Promise.resolve();
+        },
+        ...data,
+        ...(empty ? { listPipelines: () => Promise.resolve([]) } : {}),
       },
       login: (_attempt, code) => {
         const who = ACCOUNTS[code] ?? { email: 'nobody@example.test', roles: [] };

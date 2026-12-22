@@ -1,8 +1,16 @@
 // From what the API answers to what the shared components draw.
-import type { FindingSummary, FindingsPage, Overview, PipelineRow } from '@shiftguard/api/types';
+import type {
+  FindingSummary,
+  FindingsPage,
+  Overview,
+  PipelineDetail,
+  PipelineRow,
+  RepositorySummary,
+} from '@shiftguard/api/types';
 import type { FindingView, FixGroup, Lane } from '@shiftguard/design';
 
-type ApiLane = Overview['lanes'][number];
+type RepositoryLane = Overview['lanes'][number];
+type PipelineLane = PipelineDetail['lane'];
 
 interface Named {
   pipeline: string;
@@ -17,7 +25,27 @@ export type Names = ReadonlyMap<string, string>;
 export const namesOf = (pipelines: readonly Named[]): Names =>
   new Map(pipelines.map((p) => [p.pipeline, pipelineName(p)]));
 
-export function toLane(lane: ApiLane, sub?: string): Lane {
+/** Without a name in its reports, a repository goes by its only pipeline. */
+export const repositoryName = (r: Pick<RepositorySummary, 'name' | 'pipelines'>): string =>
+  r.name ?? r.pipelines.map(pipelineName).join(', ');
+
+export const repositoryNames = (list: readonly RepositorySummary[]): Names =>
+  new Map(list.map((r) => [r.id, repositoryName(r)]));
+
+export function toRepositoryLane(
+  lane: RepositoryLane | Omit<RepositoryLane, 'cells' | 'closes' | 'hidden'>,
+  sub?: string,
+): Lane {
+  return {
+    // The list needs no cells: only what the row says.
+    ...{ cells: [], hidden: { blocking: 0, passing: 0 }, closes: {}, ...lane },
+    label: repositoryName(lane),
+    sub,
+    total: lane.active,
+  };
+}
+
+export function toLane(lane: PipelineLane, sub?: string): Lane {
   return {
     id: lane.pipeline,
     label: pipelineName(lane),
@@ -54,7 +82,7 @@ export function toView(f: ApiFinding, names: Names): FindingView {
   return {
     ...f,
     id: findingId(f.pipeline, f.fingerprint),
-    pipeline: names.get(f.pipeline) ?? f.pipeline,
+    repository: f.repository === undefined ? undefined : (names.get(f.repository) ?? f.repository),
   };
 }
 
@@ -68,3 +96,15 @@ export function toGroups(pages: readonly FindingsPage[], names: Names): FixGroup
 
 export const toViews = (pages: readonly FindingsPage[], names: Names): FindingView[] =>
   pages.flatMap((page) => ('items' in page ? page.items.map((f) => toView(f, names)) : []));
+
+/** The list needs no cells: only what the row says. */
+export const summaryLane = (p: PipelineRow): Lane => ({
+  id: p.pipeline,
+  label: pipelineName(p),
+  cells: [],
+  hidden: { blocking: 0, passing: 0 },
+  closes: {},
+  blocking: p.blocking,
+  total: p.active,
+  scannerFailed: p.gate === 'failed' && p.blocking === 0,
+});

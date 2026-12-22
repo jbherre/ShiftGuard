@@ -42,6 +42,22 @@ test('finding', async ({ page }) => {
   await shot(page, 'portal-finding');
 });
 
+test('repository', async ({ page }) => {
+  await open(page, signedIn('/repository?id=contoso/Store/payments-api'), 'light');
+  await page.getByRole('heading', { name: 'Vulnerable code' }).scrollIntoViewIfNeeded();
+  await shot(page, 'portal-repository');
+});
+
+test('repositories', async ({ page }) => {
+  await open(page, signedIn('/repositories'), 'light');
+  await shot(page, 'portal-repositories');
+});
+
+test('admin', async ({ page }) => {
+  await open(page, signedIn('/admin').replace('as=ana', 'as=admin'), 'light');
+  await shot(page, 'portal-admin');
+});
+
 test('pipeline', async ({ page }) => {
   await open(page, signedIn('/pipeline?id=contoso/Store/1'), 'light');
   await shot(page, 'portal-pipeline');

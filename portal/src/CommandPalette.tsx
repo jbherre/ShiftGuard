@@ -3,8 +3,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon, shortTitle, type IconName } from '@shiftguard/design';
-import { findingId, pipelineName, type Names } from './adapt.js';
-import { pipelinesQuery, searchQuery } from './api.js';
+import { findingId, pipelineName, repositoryName, type Names } from './adapt.js';
+import { pipelinesQuery, repositoriesQuery, searchQuery } from './api.js';
 import { useOpenFinding } from './open.js';
 
 interface Hit {
@@ -25,6 +25,7 @@ export function CommandPalette(props: { names: Names; onClose: () => void }): Re
   const [text, setText] = useState('');
   const [current, setCurrent] = useState(0);
   const needle = text.trim().toLowerCase();
+  const repositories = useQuery(repositoriesQuery);
   const pipelines = useQuery(pipelinesQuery);
   const [asked, setAsked] = useState('');
   const findings = useQuery(searchQuery(asked));
@@ -45,19 +46,29 @@ export function CommandPalette(props: { names: Names; onClose: () => void }): Re
 
   const pages = [
     { title: t('nav.overview'), to: '/' },
-    { title: t('pipe.pipelines'), to: '/pipelines' },
+    { title: t('repo.title'), to: '/repositories' },
     { title: t('find.title'), to: '/findings' },
   ] as const;
   const has = (value: string) => value.toLowerCase().includes(needle);
   const hits: Hit[] = [
+    ...(repositories.data ?? [])
+      .filter((r) => r.name !== undefined && has(r.name))
+      .slice(0, 6)
+      .map((r): Hit => ({
+        key: r.id,
+        icon: 'repo',
+        title: repositoryName(r),
+        detail: t('repo.name'),
+        go: () => void navigate({ to: '/repository', search: { id: r.id } }),
+      })),
     ...(pipelines.data ?? [])
       .filter((p) => has(pipelineName(p)))
       .slice(0, 6)
       .map((p): Hit => ({
-        key: p.pipeline,
+        key: `pipeline ${p.pipeline}`,
         icon: 'pipe',
         title: pipelineName(p),
-        detail: t(p.gate === 'failed' ? 'gate.stopped' : 'gate.passes'),
+        detail: t('pipe.name'),
         go: () => void navigate({ to: '/pipeline', search: { id: p.pipeline } }),
       })),
     ...pages
@@ -73,7 +84,7 @@ export function CommandPalette(props: { names: Names; onClose: () => void }): Re
       key: findingId(f.pipeline, f.fingerprint),
       icon: 'find',
       title: shortTitle(f.title, f.packageName),
-      detail: `${f.ruleId}, ${props.names.get(f.pipeline) ?? f.pipeline}`,
+      detail: `${f.ruleId}, ${props.names.get(f.repository ?? '') ?? f.pipeline}`,
       go: () => {
         openFinding(findingId(f.pipeline, f.fingerprint), []);
       },

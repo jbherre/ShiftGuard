@@ -4,6 +4,10 @@ import { NO_FILTERS } from '@shiftguard/design';
 import {
   findingId,
   namesOf,
+  repositoryName,
+  repositoryNames,
+  summaryLane,
+  toRepositoryLane,
   parseFindingId,
   pipelineName,
   toGroups,
@@ -18,10 +22,13 @@ import {
   meQuery,
   overviewQuery,
   searchQuery,
+  repositoriesQuery,
+  repositoryQuery,
+  setData,
   signOut,
 } from '../src/api.js';
-import { filterSearch, pipelineSearch, rootSearch, toFilters, toSearch } from '../src/search.js';
-import type { FindingsPage, Overview } from '@shiftguard/api/types';
+import { filterSearch, oneSearch, rootSearch, toFilters, toSearch } from '../src/search.js';
+import type { FindingsPage, PipelineDetail, RepositorySummary } from '@shiftguard/api/types';
 
 const FINGERPRINT = 'a'.repeat(32);
 
@@ -29,7 +36,7 @@ describe('address', () => {
   it('drops what it does not know instead of breaking the page', () => {
     expect(filterSearch.parse({ status: 'nope', group: 1, q: 'x'.repeat(500) })).toEqual({});
     expect(rootSearch.parse({ login: 'ok', finding: 'a~b' })).toEqual({ finding: 'a~b' });
-    expect(pipelineSearch.parse({})).toEqual({ id: '' });
+    expect(oneSearch.parse({})).toEqual({ id: '' });
     // The router reads numbers as numbers: a search for a year is still text.
     expect(filterSearch.parse({ q: 2024 })).toEqual({ q: '2024' });
   });
@@ -41,7 +48,7 @@ describe('address', () => {
     expect(toSearch(toFilters(search))).toEqual({
       ...search,
       tool: undefined,
-      pipeline: undefined,
+      repository: undefined,
     });
     expect(toFilters({ severity: 'high,bogus,critical' }).severity).toEqual(['critical', 'high']);
   });
@@ -65,11 +72,23 @@ describe('adapting the API', () => {
     active: 0,
     blocking: 0,
     gate: 'failed',
-  } as unknown as Overview['lanes'][number];
+  } as unknown as PipelineDetail['lane'];
 
   it('names a pipeline, also when the report did not carry its name', () => {
     expect(pipelineName(named)).toBe('payments');
     expect(pipelineName({ pipeline: 'acme/Shop/7' })).toBe('Shop #7');
+  });
+
+  it('names a repository, or its pipeline when the reports do not say it', () => {
+    const known = { name: 'web', pipelines: [named] } as unknown as RepositorySummary;
+    const unknown = { pipelines: [{ pipeline: 'acme/Shop/7' }] } as unknown as RepositorySummary;
+    expect(repositoryName(known)).toBe('web');
+    expect(repositoryName(unknown)).toBe('Shop #7');
+    expect(namesOf([named]).get('acme/Shop/7')).toBe('payments');
+    expect(toRepositoryLane({ ...known, active: 4 }, 'sub')).toMatchObject({
+      ...{ label: 'web', sub: 'sub', total: 4, cells: [] },
+    });
+    expect(summaryLane({ ...lane, gate: 'failed' } as never).scannerFailed).toBe(true);
   });
 
   it('knows a gate closed without findings means a failed scanner', () => {
@@ -78,16 +97,18 @@ describe('adapting the API', () => {
   });
 
   it('reads pages of findings or of groups', () => {
-    const item = { pipeline: 'acme/Shop/7', fingerprint: FINGERPRINT };
-    const names = namesOf([named]);
+    const item = { pipeline: 'acme/Shop/7', fingerprint: FINGERPRINT, repository: 'acme/Shop/web' };
+    const names = repositoryNames([
+      { id: 'acme/Shop/web', name: 'web', pipelines: [named] } as unknown as RepositorySummary,
+    ]);
     const flat = [{ items: [item] }] as unknown as FindingsPage[];
     const grouped = [{ groups: [{ fix: {}, items: [item] }] }] as unknown as FindingsPage[];
     expect(toViews(flat, names)[0]).toMatchObject({
       id: `acme/Shop/7~${FINGERPRINT}`,
-      pipeline: 'payments',
+      repository: 'web',
     });
     expect(toViews(grouped, names)).toEqual([]);
-    expect(toGroups(grouped, new Map())[0]?.items[0]?.pipeline).toBe('acme/Shop/7');
+    expect(toGroups(grouped, new Map())[0]?.items[0]?.repository).toBe('acme/Shop/web');
     expect(toGroups(flat, names)).toEqual([]);
   });
 });
@@ -116,7 +137,13 @@ describe('API client', () => {
 
   it('closes the page session when any request answers 401', async () => {
     const client = createQueryClient();
-    client.setQueryData(meQuery.queryKey, { email: 'a', roles: [], csrf: 'c', expiresAt: 1 });
+    client.setQueryData(meQuery.queryKey, {
+      email: 'a',
+      roles: [],
+      csrf: 'c',
+      expiresAt: 1,
+      data: 'real',
+    });
     answer(401);
     await expect(client.query(overviewQuery)).rejects.toThrow('401');
     expect(client.getQueryData(meQuery.queryKey)).toBeNull();
@@ -152,7 +179,7 @@ describe('API client', () => {
 
   it('signs out with the CSRF token, and signs in keeping the page', async () => {
     answer(200, { location: 'https://login.test/logout' });
-    const me = { email: 'a', roles: [], csrf: 'token-1', expiresAt: 1 };
+    const me = { email: 'a', roles: [], csrf: 'token-1', expiresAt: 1, data: 'real' as const };
     await expect(signOut(me)).resolves.toBe('https://login.test/logout');
     const [, init] = calls[0] ?? [];
     expect(init).toMatchObject({
@@ -163,5 +190,35 @@ describe('API client', () => {
     expect(loginUrl('/findings?q=a&b=1')).toBe(
       '/api/auth/login?returnTo=%2Ffindings%3Fq%3Da%26b%3D1',
     );
+  });
+
+  it('asks for repositories, and changes the data with the CSRF token', async () => {
+    const client = createQueryClient();
+    answer(200, { items: [] });
+    await client.query(repositoriesQuery);
+    await client.query(repositoryQuery('acme/Shop/my web'));
+    const me = { email: 'a', roles: [], csrf: 'token-2', expiresAt: 1, data: 'real' as const };
+    await setData(me, 'sample');
+    await client.infiniteQuery(findingsQuery(NO_FILTERS, { repository: 'acme/Shop/web' }));
+    expect(calls.map(([url]) => url.split('&')[0])).toEqual([
+      '/api/repositories',
+      '/api/repository?id=acme%2FShop%2Fmy+web',
+      '/api/admin/data?source=sample',
+      '/api/findings?repository=acme%2FShop%2Fweb',
+    ]);
+    expect(calls[2]?.[1]).toMatchObject({
+      method: 'POST',
+      headers: { 'x-csrf-token': 'token-2' },
+    });
+  });
+});
+
+describe('public demo', () => {
+  it('answers from the sample, and only what the pages read', async () => {
+    const { answer: demo } = await import('../src/demo.js');
+    expect(await demo('/api/auth/me')).toMatchObject({ status: 200, body: { data: 'sample' } });
+    expect(await demo('/api/repositories')).toMatchObject({ status: 200 });
+    expect((await demo('/api/repository?id=nope')).status).toBe(404);
+    expect((await demo('/api/admin')).status).toBe(404);
   });
 });

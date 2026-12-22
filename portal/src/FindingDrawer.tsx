@@ -7,7 +7,7 @@ import { parseFindingId, toView, type Names } from './adapt.js';
 import { ApiError, findingQuery } from './api.js';
 import { useOpenFinding, useOrder } from './open.js';
 
-export function FindingDrawer(props: { names: Names }): ReactElement {
+export function FindingDrawer(props: { repositories: Names; pipelines: Names }): ReactElement {
   const { t } = useTranslation();
   const { finding: id } = useSearch({ strict: false });
   const navigate = useNavigate();
@@ -47,7 +47,7 @@ export function FindingDrawer(props: { names: Names }): ReactElement {
     title = `${f.tool.charAt(0).toUpperCase()}${f.tool.slice(1)}, ${f.ruleId}`;
     body = (
       <FindingBody
-        finding={toView(f, props.names)}
+        finding={toView(f, props.repositories)}
         details={{
           fix: f.fix,
           description: f.description,
@@ -55,11 +55,16 @@ export function FindingDrawer(props: { names: Names }): ReactElement {
           cwe: f.cwe,
           score: f.score,
         }}
-        pipeline={
-          <Link to="/pipeline" search={{ id: f.pipeline }}>
-            {props.names.get(f.pipeline) ?? f.pipeline}
+        repository={
+          <Link to="/repository" search={{ id: f.repository }}>
+            {props.repositories.get(f.repository) ?? f.repository}
           </Link>
         }
+        pipeline={f.pipelines.map((id) => (
+          <Link key={id} className="each" to="/pipeline" search={{ id }}>
+            {props.pipelines.get(id) ?? id}
+          </Link>
+        ))}
       >
         {f.status === 'suppressed' && (
           <section>

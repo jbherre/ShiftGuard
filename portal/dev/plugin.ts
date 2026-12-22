@@ -52,3 +52,34 @@ export function devApi(): Plugin {
     },
   };
 }
+
+/** GitHub Pages cannot send headers, so the policy goes in the page; and it has no rewrites. */
+export function demoPage(): Plugin {
+  return {
+    name: 'shiftguard-demo-page',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: {
+          'http-equiv': 'content-security-policy',
+          // Browsers ignore this one outside of a header.
+          content: contentSecurityPolicy()
+            .split('; ')
+            .filter((d) => !d.startsWith('frame-ancestors'))
+            .join('; '),
+        },
+        injectTo: 'head-prepend',
+      },
+    ],
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const page = bundle['index.html'];
+        if (page?.type !== 'asset') throw new Error('No index.html to copy');
+        // Every address the site does not have as a file answers with this one: the app.
+        this.emitFile({ type: 'asset', fileName: '404.html', source: page.source });
+      },
+    },
+  };
+}

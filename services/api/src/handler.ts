@@ -76,6 +76,18 @@ const store: Store = {
         throw error;
     }
   },
+  async setDataSource(id, source) {
+    await db.send(
+      new UpdateCommand({
+        TableName: SESSIONS,
+        Key: { id },
+        UpdateExpression: 'SET dataSource = :source',
+        // Not after a sign-out in another tab: it would create a session again.
+        ConditionExpression: 'attribute_exists(id)',
+        ExpressionAttributeValues: { ':source': source },
+      }),
+    );
+  },
   async deleteSession(id) {
     await db.send(new DeleteCommand({ TableName: SESSIONS, Key: { id } }));
   },

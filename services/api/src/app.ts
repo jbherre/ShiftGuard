@@ -14,43 +14,27 @@ import {
 import {
   SESSION_SECONDS,
   TOUCH_SECONDS,
+  dataSourceOf,
   isLive,
   newSession,
   sessionId,
+  type DataSource,
   type Session,
 } from './auth/session.js';
 import type { PortalConfig } from './config.js';
-import {
-  HttpError,
-  json,
-  redirect,
-  sameText,
-  setCookie,
-  type Request,
-  type Response,
-} from './http.js';
-import {
-  findingDetail,
-  findingsQuery,
-  overview,
-  pipelineDetail,
-  selectFindings,
-  type FindingRow,
-  type PipelineRow,
-  type ScanRow,
-} from './queries.js';
+import { HttpError } from './errors.js';
+import { json, redirect, sameText, setCookie, type Request, type Response } from './http.js';
+import { connectedPipelines } from './queries.js';
+import { READS, type DataStore } from './reads.js';
+import { sampleStore } from './sample.js';
 
-export interface Store {
+export interface Store extends DataStore {
   getSession: (id: string) => Promise<Session | undefined>;
   putSession: (session: Session) => Promise<void>;
   /** Must not recreate a session deleted meanwhile (logout in another tab). */
   touchSession: (id: string, lastUsed: number) => Promise<void>;
+  setDataSource: (id: string, source: DataSource) => Promise<void>;
   deleteSession: (id: string) => Promise<void>;
-  listPipelines: () => Promise<PipelineRow[]>;
-  /** Newest first. */
-  listScans: (pipeline: string, limit: number) => Promise<ScanRow[]>;
-  listFindings: (pipeline: string) => Promise<FindingRow[]>;
-  getFinding: (pipeline: string, fingerprint: string) => Promise<FindingRow | undefined>;
 }
 
 export interface AppDeps {
@@ -64,21 +48,29 @@ export interface AppDeps {
 const SESSION_COOKIE = 'sg_session';
 const LOGIN_COOKIE = 'sg_login';
 const LOGIN_SECONDS = 600;
-const SCANS_PER_PIPELINE = 100;
 
 type Handler = (deps: AppDeps, request: Request, session: Session) => Promise<Response>;
 
+interface Route {
+  permission: Permission;
+  /** Never answers with sample data. */
+  real?: boolean;
+  handle: Handler;
+}
+
 /** Every signed-in route and the permission it needs. A route without one cannot be declared. */
-const ROUTES: Record<string, { permission: Permission; handle: Handler }> = {
-  'GET /api/overview': { permission: 'posture:read', handle: getOverview },
-  'GET /api/pipelines': {
-    permission: 'posture:read',
-    handle: async ({ store }) => json(200, { items: await store.listPipelines() }),
-  },
-  'GET /api/pipeline': { permission: 'posture:read', handle: getPipeline },
-  'GET /api/scans': { permission: 'posture:read', handle: getScans },
-  'GET /api/findings': { permission: 'posture:read', handle: getFindings },
-  'GET /api/finding': { permission: 'posture:read', handle: getFinding },
+const ROUTES: Record<string, Route> = {
+  ...Object.fromEntries(
+    Object.entries(READS).map(([path, read]): [string, Route] => [
+      `GET ${path}`,
+      {
+        permission: 'posture:read',
+        handle: async (deps, { query }) => json(200, await read(deps, query)),
+      },
+    ]),
+  ),
+  'GET /api/admin': { permission: 'portal:manage', real: true, handle: getAdmin },
+  'POST /api/admin/data': { permission: 'portal:manage', real: true, handle: setData },
 };
 
 export async function handleRequest(deps: AppDeps, request: Request): Promise<Response> {
@@ -104,7 +96,7 @@ async function route(deps: AppDeps, request: Request): Promise<Response> {
   if (request.method !== 'GET') checkCsrf(deps, request, session);
   if (name === 'GET /api/auth/me') {
     const { email, roles, csrf, expiresAt } = session;
-    return json(200, { email, roles, csrf, expiresAt });
+    return json(200, { email, roles, csrf, expiresAt, data: dataSourceOf(session) });
   }
   if (name === 'POST /api/auth/logout') {
     await deps.store.deleteSession(session.id);
@@ -117,7 +109,11 @@ async function route(deps: AppDeps, request: Request): Promise<Response> {
     deps.log('access denied', { subject: session.subject, route: name });
     throw new HttpError(403, 'forbidden');
   }
-  return match.handle(deps, request, session);
+  if (match.real === true || dataSourceOf(session) === 'real') {
+    return match.handle(deps, request, session);
+  }
+  const store = { ...deps.store, ...sampleStore(deps.now()) };
+  return match.handle({ ...deps, store }, request, session);
 }
 
 const clear = (name: string, sameSite: 'Strict' | 'Lax') => setCookie(name, '', sameSite, 0);
@@ -179,56 +175,16 @@ function checkCsrf(deps: AppDeps, request: Request, session: Session): void {
   }
 }
 
-async function getOverview({ store, now }: AppDeps): Promise<Response> {
-  const pipelines = await store.listPipelines();
-  const [findings, scans] = await Promise.all([
-    Promise.all(pipelines.map((p) => store.listFindings(p.pipeline))),
-    Promise.all(pipelines.map((p) => store.listScans(p.pipeline, SCANS_PER_PIPELINE))),
-  ]);
-  return json(200, overview(pipelines, findings.flat(), scans.flat(), now()));
+async function getAdmin({ store }: AppDeps, _request: Request, session: Session) {
+  const pipelines = connectedPipelines(await store.listPipelines());
+  return json(200, { data: dataSourceOf(session), pipelines });
 }
 
-function pipelineParam(request: Request): string {
-  const pipeline = request.query.get('pipeline') ?? '';
-  if (pipeline === '' || pipeline.length > 300) throw new HttpError(400, 'invalid-query');
-  return pipeline;
-}
-
-async function getPipeline({ store }: AppDeps, request: Request): Promise<Response> {
-  const id = pipelineParam(request);
-  const pipeline = (await store.listPipelines()).find((p) => p.pipeline === id);
-  if (pipeline === undefined) throw new HttpError(404, 'not-found');
-  const [findings, scans] = await Promise.all([
-    store.listFindings(id),
-    store.listScans(id, SCANS_PER_PIPELINE),
-  ]);
-  return json(200, pipelineDetail(pipeline, findings, scans));
-}
-
-async function getScans({ store }: AppDeps, request: Request): Promise<Response> {
-  return json(200, { items: await store.listScans(pipelineParam(request), SCANS_PER_PIPELINE) });
-}
-
-async function getFindings({ store }: AppDeps, request: Request): Promise<Response> {
-  const query = findingsQuery.safeParse(Object.fromEntries(request.query));
-  if (!query.success) throw new HttpError(400, 'invalid-query');
-  const wanted = query.data.pipeline;
-  const pipelines = (await store.listPipelines()).filter(
-    (p) => wanted === undefined || p.pipeline === wanted,
-  );
-  const rows = await Promise.all(pipelines.map((p) => store.listFindings(p.pipeline)));
-  return json(200, selectFindings(rows.flat(), query.data, pipelines));
-}
-
-async function getFinding({ store }: AppDeps, request: Request): Promise<Response> {
-  const fingerprint = request.query.get('fingerprint') ?? '';
-  if (!/^[a-f0-9]{32}$/.test(fingerprint)) throw new HttpError(400, 'invalid-query');
-  const pipeline = pipelineParam(request);
-  const finding = await store.getFinding(pipeline, fingerprint);
-  if (finding === undefined) throw new HttpError(404, 'not-found');
-  const [siblings, pipelines] = await Promise.all([
-    store.listFindings(pipeline),
-    store.listPipelines(),
-  ]);
-  return json(200, findingDetail(finding, siblings, pipelines));
+/** Only for this session: nobody else sees the sample, and signing out goes back to real data. */
+async function setData({ store, log }: AppDeps, request: Request, session: Session) {
+  const source = request.query.get('source');
+  if (source !== 'real' && source !== 'sample') throw new HttpError(400, 'invalid-query');
+  await store.setDataSource(session.id, source);
+  log('data source changed', { subject: session.subject, source });
+  return json(200, { data: source });
 }

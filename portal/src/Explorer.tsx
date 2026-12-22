@@ -13,7 +13,7 @@ import {
   type Filters,
 } from '@shiftguard/design';
 import { toGroups, toViews, type Names } from './adapt.js';
-import { findingsQuery } from './api.js';
+import { findingsQuery, type Scope } from './api.js';
 import { useFindingLinks } from './open.js';
 
 const TYPING_MS = 250;
@@ -23,14 +23,12 @@ export function Explorer(props: {
   filters: Filters;
   onChange: (filters: Filters) => void;
   names: Names;
-  /** Inside a pipeline page: always that one. */
-  pipeline?: string;
+  /** Inside the page of a repository or a pipeline: always that one. */
+  scope?: Scope;
 }): ReactElement {
   const { t } = useTranslation();
-  const { filters, onChange, names, pipeline } = props;
-  const query = useInfiniteQuery(
-    findingsQuery(pipeline === undefined ? filters : { ...filters, pipeline }),
-  );
+  const { filters, onChange, names, scope } = props;
+  const query = useInfiniteQuery(findingsQuery(filters, scope));
   const pages = query.data?.pages ?? [];
   const groups = toGroups(pages, names);
   const single = toViews(pages, names);
@@ -99,7 +97,7 @@ export function Explorer(props: {
       </StateBox>
     );
   } else {
-    const options = { open, due: true, pipeline: pipeline === undefined };
+    const options = { open, due: true, repository: scope === undefined };
     results = (
       <>
         <ResultCount
@@ -135,8 +133,8 @@ export function Explorer(props: {
         onChange={change}
         tools={first?.tools ?? []}
         statuses={['active', 'suppressed', 'fixed', 'all']}
-        {...(pipeline === undefined
-          ? { pipelines: [...names].map(([id, name]) => ({ id, name })) }
+        {...(scope === undefined
+          ? { repositories: [...names].map(([id, name]) => ({ id, name })) }
           : {})}
       />
       <div aria-busy={query.isPlaceholderData}>{results}</div>

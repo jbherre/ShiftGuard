@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "vite --port 5174 --strictPort",
     "build": "vite build",
+    "build:demo": "vite build --mode demo",
+    "preview:demo": "vite preview --mode demo --port 5176 --strictPort",
     "preview": "vite preview --port 5175 --strictPort",
     "e2e": "playwright test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
