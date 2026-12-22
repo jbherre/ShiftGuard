@@ -1,0 +1,27 @@
+{
+  "name": "@shiftguard/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AWS Lambda: backend of the ShiftGuard portal (login, sessions, authorization and queries).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./types": "./src/queries.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1195.0",
+    "@aws-sdk/client-ssm": "3.1195.0",
+    "@aws-sdk/lib-dynamodb": "3.1195.0",
+    "@shiftguard/core": "0.1.0",
+    "jose": "6.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "8.10.166",
+    "esbuild": "0.28.2"
+  }
+}

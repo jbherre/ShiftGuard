@@ -17,3 +17,23 @@ output "failure_queue_url" {
   description = "SQS queue with the events that could not be ingested."
   value       = module.ingest.failure_queue_url
 }
+
+output "portal_url" {
+  description = "Address of the web portal."
+  value       = module.portal.origin
+}
+
+output "portal_bucket" {
+  description = "Bucket with the portal's static files."
+  value       = module.portal.bucket
+}
+
+output "portal_distribution_id" {
+  description = "CloudFront distribution of the portal, to invalidate its cache."
+  value       = module.portal.distribution_id
+}
+
+output "user_pool_id" {
+  description = "Cognito user pool where portal users are created."
+  value       = module.identity.user_pool_id
+}

@@ -3,6 +3,8 @@
 > Documento complementario de [PLAN.md](PLAN.md). Describe cómo funciona el sistema completo (Fases 1 a 4): componentes, flujos, datos, identidades, fronteras de confianza y estructura del código.
 > La gestión de excepciones tiene su propio documento: [security/exception-management.md](security/exception-management.md).
 
+> **Construido y planeado:** las secciones 2, 3, 6, 11, 12 y 13 describen lo que existe hoy. Las demás incluyen diseño de fases futuras. Donde difieran, mandan los [ADR](README.md#decisiones-técnicas), en especial el [0010](adr/0010-portal-identity-and-api.md) y el [0011](adr/0011-shared-interface.md).
+
 ## 0. Modos de operación
 
 ShiftGuard funciona en dos modos, para que la extensión sea útil sin desplegar nada en AWS:
@@ -25,7 +27,7 @@ flowchart TB
   sg["<b>ShiftGuard</b><br/>escaneo, política, excepciones,<br/>portal de gobierno"]
 
   ado["Azure DevOps<br/>repos, pipelines, PRs"]
-  entra["Microsoft Entra ID<br/>identidad y roles"]
+  cognito["Amazon Cognito<br/>usuarios, MFA y roles"]
   aws["Servicios de seguridad AWS<br/>Security Hub, Inspector, ECR"]
   feeds["Fuentes públicas<br/>releases de escáneres, CISA KEV, EPSS"]
 
@@ -34,7 +36,7 @@ flowchart TB
   sec --> sg
   lead --> sg
   sg <--> ado
-  sg --> entra
+  sg --> cognito
   sg --> aws
   sg --> feeds
 ```
@@ -43,135 +45,93 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  subgraph ADO["Azure DevOps (organización del cliente)"]
+  subgraph ADO["Azure DevOps"]
     direction TB
-    PIPE["Pipeline YAML"]
-    TASK["Tarea ShiftGuard@1<br/>Node 20 · TypeScript"]
-    TOOLS["Escáneres<br/>Trivy · Checkov · Gitleaks · Semgrep"]
-    BUILD[("Build<br/>adjuntos + artifact SARIF")]
-    TAB["Pestaña ShiftGuard<br/>React · azure-devops-ui"]
-    HUB["Hub ShiftGuard<br/>tendencia + Escanear ahora"]
-    REPO[("Repo<br/>código + shiftguard.yml")]
-    PIPE --> TASK --> TOOLS
+    TASK["Tarea ShiftGuard@1<br/>Node 24"]
+    TOOLS["Escáneres<br/>Trivy, Checkov, Gitleaks, Opengrep"]
+    BUILD[("Build<br/>reporte adjunto y SARIF")]
+    TAB["Pestaña del build"]
+    HUB["Hub del proyecto"]
+    TASK --> TOOLS
     TASK --> BUILD
     TAB --> BUILD
     HUB --> BUILD
-    TASK --> REPO
   end
 
-  subgraph AWS["AWS (cuenta de seguridad)"]
+  subgraph AWS["AWS, opcional"]
     direction TB
-    CF["CloudFront<br/>+ WAF opcional"]
-    WEB[("S3 portal<br/>estáticos")]
-    APIGW["API Gateway HTTP API"]
-    BFF["Lambda api-bff<br/>sesión, RBAC, API REST"]
-    PAPI["Lambda pipeline-api<br/>verificación de excepciones"]
-    RPT[("S3 reportes<br/>SARIF crudos")]
+    RPT[("S3 reportes")]
     ING["Lambda ingest"]
-    JOBS["Lambda scheduler<br/>vencimientos, KEV, notificaciones"]
-    DDB[("DynamoDB<br/>findings · scans · exceptions<br/>policies · audit · sessions")]
+    DDB[("DynamoDB")]
     SH["Security Hub"]
-    INSP["Inspector + ECR"]
-    KMS["KMS"]
-    SES["SES / webhook Teams"]
+    API["Lambda api"]
+    CF["CloudFront"]
+    WEB[("S3 páginas")]
+    COG["Cognito"]
+    RPT -->|evento| ING
+    ING --> DDB
+    ING -->|ASFF| SH
+    API --> DDB
+    API -->|OIDC con PKCE| COG
+    CF --> WEB
+    CF -->|/api/*| API
   end
 
-  PORTAL["Portal web<br/>React 19 · Vite (SPA estática)"]
-  ENTRA["Entra ID"]
-
-  PORTAL -.servido por.-> CF
-  CF --> WEB
-  CF -->|/api/*| APIGW
-  APIGW --> BFF
-  APIGW -->|IAM SigV4| PAPI
-  BFF --> DDB
-  BFF -->|OIDC + OBO| ENTRA
-  BFF -->|REST en nombre del usuario| ADO
-  TASK -->|OIDC → rol IAM temporal| RPT
-  TASK -->|SigV4| APIGW
-  RPT -->|evento| ING
-  ING --> DDB
-  ING -->|ASFF| SH
-  INSP --> SH
-  ING -->|consulta por digest| INSP
-  JOBS --> DDB
-  JOBS --> SES
-  PAPI --> DDB
-  KMS -.cifra.-> RPT
-  KMS -.cifra.-> DDB
+  TASK -->|credenciales temporales| RPT
+  USER["Navegador<br/>portal en React"] --> CF
 ```
 
-### Responsabilidades
-
-| Contenedor           | Hace                                                                                                                        | No hace                                        |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Tarea `ShiftGuard@1` | Instala escáneres verificados, ejecuta, normaliza SARIF, aplica política, publica, sube a AWS                               | No guarda credenciales, no aprueba excepciones |
-| Pestaña / Hub        | Muestran resultados del build y la tendencia, encolan escaneos                                                              | No llaman a AWS; no usan PAT                   |
-| `api-bff`            | Login, sesión, autorización por rol y recurso, CRUD de excepciones y políticas, abre PRs                                    | No guarda tokens en el navegador               |
-| `pipeline-api`       | Responde a la tarea qué excepciones están aprobadas y vigentes para un repo                                                 | No es accesible para usuarios humanos          |
-| `ingest`             | Parsea SARIF, deduplica por fingerprint, actualiza estado de hallazgos, envía a Security Hub, cierra excepciones remediadas | No ejecuta nada del contenido del SARIF        |
-| `scheduler`          | Vencimientos, recordatorios, revalidación contra CISA KEV/EPSS, reportes periódicos                                         | —                                              |
-
-## 3. Despliegue en AWS
+El código se reparte así:
 
 ```mermaid
 flowchart TB
-  subgraph Edge["Borde"]
-    R53["Route 53 + ACM<br/>(opcional, dominio propio)"]
-    CF["CloudFront<br/>response headers policy: CSP, HSTS"]
-    WAF["AWS WAF<br/>(opcional)"]
-  end
-
-  subgraph App["Región principal (p. ej. us-east-1)"]
-    S3W[("s3: shiftguard-portal<br/>privado, OAC")]
-    API["API Gateway HTTP API<br/>throttling"]
-    L1["λ api-bff"]
-    L2["λ pipeline-api"]
-    L3["λ ingest"]
-    L4["λ scheduler"]
-    EBS["EventBridge Scheduler<br/>diario"]
-    S3R[("s3: shiftguard-reports<br/>KMS, versionado, lifecycle 90d")]
-    T1[("DynamoDB tablas<br/>on-demand, PITR, KMS")]
-    KMS["KMS CMK<br/>rotación anual"]
-    SM["Secrets Manager<br/>(solo si es inevitable)"]
-    CW["CloudWatch Logs + alarmas"]
-    CT["CloudTrail"]
-    BUD["AWS Budgets"]
-  end
-
-  subgraph SecSvc["Servicios de seguridad"]
-    SH["Security Hub<br/>+ estándar FSBP"]
-    INS["Inspector v2"]
-    ECR[("ECR")]
-  end
-
-  OIDC["IAM OIDC provider<br/>vstoken.dev.azure.com"]
-  ROLE["Rol shiftguard-pipeline<br/>s3:PutObject en prefijo +<br/>execute-api en /pipeline/*"]
-
-  R53 --> CF
-  WAF --- CF
-  CF --> S3W
-  CF -->|/api/*| API
-  API --> L1
-  API --> L2
-  S3R -->|ObjectCreated| L3
-  EBS --> L4
-  L1 & L2 & L3 & L4 --> T1
-  L3 --> SH
-  L3 --> INS
-  INS --> ECR
-  OIDC --> ROLE
-  ROLE --> S3R
-  ROLE --> API
-  KMS -.-> S3R & T1
-  L1 & L2 & L3 & L4 --> CW
+  CORE["packages/core<br/>hallazgos, política, excepciones, arreglos"]
+  DESIGN["packages/design<br/>componentes, temas, textos"]
+  TASK["tasks/shiftguard"] --> CORE
+  INGEST["services/ingest"] --> CORE
+  API["services/api"] --> CORE
+  DESIGN --> CORE
+  UI["ui<br/>pestaña y hub"] --> DESIGN
+  PORTAL["portal"] --> DESIGN
+  PORTAL -.->|solo tipos| API
 ```
 
-Notas:
+`core` no hace entrada ni salida: la regla que detiene un build es la misma en el agente, en el navegador y en la API.
 
-- El portal y la API comparten origen (CloudFront enruta `/api/*` a API Gateway). Así la cookie de sesión es `SameSite=Strict` y **no hace falta CORS**.
-- Los buckets nunca son públicos: el portal se sirve con Origin Access Control y los reportes solo los escribe el rol del pipeline.
-- Cada Lambda tiene su propio rol IAM con permisos mínimos (ver §8).
+### Responsabilidades
+
+| Contenedor           | Hace                                                                              | No hace                                                 |
+| -------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Tarea `ShiftGuard@1` | Instala escáneres verificados, ejecuta, normaliza, aplica la política y publica   | No guarda credenciales ni aprueba excepciones           |
+| Pestaña y hub        | Muestran el build y el proyecto, simulan políticas y encolan escaneos             | No llaman a AWS ni usan PAT                             |
+| `ingest`             | Valida el reporte, actualiza el estado de cada hallazgo y lo envía a Security Hub | No ejecuta nada del contenido del reporte               |
+| `api`                | Login, sesión, permisos y consultas                                               | No entrega tokens al navegador ni actúa en Azure DevOps |
+| Portal               | Muestra todos los pipelines y simula arreglos                                     | No guarda datos, salvo el idioma y el tema              |
+
+## 3. Despliegue en AWS
+
+Qué hace cada servicio, su costo y su capacidad: [AWS.md](AWS.md#servicios-que-usa).
+
+```mermaid
+flowchart TB
+  OIDC["Proveedor OIDC de Azure DevOps"] --> ROLE["Rol del pipeline<br/>solo subir reportes"]
+  ROLE --> S3R[("S3 reportes<br/>90 días")]
+  S3R -->|ObjectCreated| ING["Lambda ingest"]
+  ING -.->|tras 2 reintentos| DLQ["SQS fallos<br/>14 días"]
+  ING --> T[("DynamoDB<br/>scans, findings, pipelines, sessions")]
+  ING --> SH["Security Hub"]
+  CF["CloudFront<br/>CSP, HSTS"] --> S3W[("S3 páginas")]
+  CF -->|firma OAC| API["Lambda api"]
+  API --> T
+  API --> SSM["SSM configuración"]
+  API --> COG["Cognito<br/>MFA obligatorio"]
+  KMS["KMS<br/>clave propia"] -.cifra.-> S3R
+  KMS -.cifra.-> T
+```
+
+- El portal y la API comparten origen, así que la cookie de sesión es `SameSite=Strict` y no hace falta CORS.
+- Los buckets nunca son públicos y la API rechaza lo que no venga firmado por CloudFront.
+- Cada Lambda tiene su propio rol con los permisos mínimos.
 
 ## 4. Flujo: ejecución en el pipeline
 
@@ -223,40 +183,20 @@ Reglas del gate:
 
 Los hallazgos se muestran en cuatro lugares, de lo más rápido a lo más detallado:
 
-| Lugar                                                  | Qué muestra                                                                                                                           | Cómo se genera                                      |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Log de la tarea**                                    | Secciones plegables por herramienta (`##[group]`), tabla de totales por severidad, resultado del gate en color y la política efectiva | `console` + comandos de logging de ADO              |
-| **Resumen de la ejecución** (página principal del run) | Tarjeta con el estado del gate, totales con insignias de color, top 5 de hallazgos críticos/altos y un enlace a la pestaña            | Markdown subido con `##vso[task.uploadsummary]`     |
-| **Pestaña "ShiftGuard"**                               | La vista completa (ver abajo)                                                                                                         | React + `azure-devops-ui`, leyendo el adjunto SARIF |
-| **Pull request** (Fase 2)                              | Comentario con el resumen y un _status check_ que bloquea el merge                                                                    | REST de ADO con `System.AccessToken`                |
+| Lugar                                                  | Qué muestra                                                                                                                           | Cómo se genera                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| **Log de la tarea**                                    | Secciones plegables por herramienta (`##[group]`), tabla de totales por severidad, resultado del gate en color y la política efectiva | `console` + comandos de logging de ADO                  |
+| **Resumen de la ejecución** (página principal del run) | Tarjeta con el estado del gate, totales con insignias de color, top 5 de hallazgos críticos/altos y un enlace a la pestaña            | Markdown subido con `##vso[task.uploadsummary]`         |
+| **Pestaña "ShiftGuard"**                               | La vista completa (ver abajo)                                                                                                         | `ui/` con `packages/design`, leyendo el reporte adjunto |
+| **Pull request** (Fase 2)                              | Comentario con el resumen y un _status check_ que bloquea el merge                                                                    | REST de ADO con `System.AccessToken`                    |
 
-Diseño de la pestaña:
+![Pestaña ShiftGuard](images/build-tab.png)
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│ ✖ Gate FAILED · política: high · 3 hallazgos bloqueantes   [Ver política]│
-├──────────┬──────────┬──────────┬──────────┬──────────┬──────────────────┤
-│ CRITICAL │   HIGH   │  MEDIUM  │   LOW    │SUPRIMIDOS│  ◔ dona por      │
-│    1     │    2     │    7     │   12     │    2     │    severidad     │
-│  +1 nuevo│ −1 vs ant│          │          │          │  ▇▅▂ por tool    │
-├──────────┴──────────┴──────────┴──────────┴──────────┴──────────────────┤
-│ [Herramienta ▾] [Severidad ▾] [Archivo ▾] [Estado ▾]  ☐ Solo nuevos  🔍  │
-├─────────────────────────────────────────────────────────────────────────┤
-│ ● CRIT  CVE-2024-XXXX  openssl 3.0.1 → 3.0.15   Dockerfile:1    trivy   │
-│ ● HIGH  CKV_AWS_20     S3 bucket público        s3.tf:12        checkov │
-│ ◌ HIGH  CKV_AWS_18     (suprimido · EXC-0042 · vence 20-ene)    checkov │
-│ …                                                                       │
-├─────────────────────────────────────────────────────────────────────────┤
-│ Panel de detalle: descripción · ubicación con enlace a la línea en el   │
-│ repo · versión que corrige · CVSS / EPSS / KEV · ayuda de la regla ·    │
-│ [Solicitar excepción]                                                   │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-- **Nuevos vs. existentes:** comparando fingerprints con la última ejecución de la rama base, la pestaña marca qué hallazgos introdujo este cambio. Es la vista que más le importa a un desarrollador.
-- **Suprimidos visibles:** aparecen atenuados, con el ID de la excepción y su vencimiento.
-- **Gráficos ligeros:** dona y barras en SVG propio (sin librerías pesadas), con los colores de severidad del tema de ADO, y soporte de modo oscuro.
-- **Accesibilidad:** la severidad nunca se comunica solo con color (texto + icono), con navegación por teclado.
+- **Una fila por archivo y una celda por hallazgo.** Lo que queda a la izquierda del poste detiene el build.
+- **Arreglos primero:** los hallazgos se agrupan por el cambio que los cierra.
+- **Nuevos y existentes:** en un pull request se marca lo que introdujo el cambio, comparando fingerprints con la rama destino.
+- **Suprimidos visibles:** se filtran por estado y muestran quién aprobó la excepción y hasta cuándo.
+- **Accesibilidad:** la severidad usa color, forma y texto, y todo funciona con teclado.
 
 ## 5. Flujo: ingesta en AWS
 
@@ -282,34 +222,34 @@ sequenceDiagram
   end
 ```
 
-## 6. Flujo: login en el portal (patrón BFF)
+## 6. Flujo: login en el portal
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant U as Navegador
   participant CF as CloudFront
-  participant B as λ api-bff
-  participant E as Entra ID
+  participant A as Lambda api
+  participant C as Cognito
   participant D as DynamoDB sessions
 
   U->>CF: GET /
-  CF-->>U: SPA estática (CSP estricta)
-  U->>B: GET /api/auth/login
-  B->>B: genera state, nonce, code_verifier (PKCE)
-  B-->>U: 302 a Entra + cookie temporal cifrada
-  U->>E: login (MFA según políticas del tenant)
-  E-->>U: 302 /api/auth/callback?code=…
-  U->>B: callback
-  B->>E: canjea code + code_verifier
-  E-->>B: id_token, access_token, refresh_token
-  B->>B: valida firma, iss, aud y nonce, extrae roles
-  B->>D: guarda sesión (tokens cifrados con KMS, TTL)
-  B-->>U: Set-Cookie __Host-sg_session (HttpOnly, Secure, SameSite=Strict)
-  Note over U,B: El navegador nunca ve un token
+  CF-->>U: páginas estáticas con CSP estricta
+  U->>A: GET /api/auth/login
+  A->>A: genera state, nonce y code_verifier (PKCE)
+  A-->>U: 302 a Cognito y cookie del intento
+  U->>C: contraseña y código MFA
+  C-->>U: 302 /api/auth/callback con el código
+  U->>A: callback
+  A->>C: canjea código y code_verifier
+  C-->>A: id_token
+  A->>A: valida firma, emisor, audiencia y nonce, lee los roles
+  A->>D: guarda el hash de la sesión
+  A-->>U: cookie __Host- (HttpOnly, Secure, SameSite=Strict)
+  Note over U,A: El navegador nunca recibe un token y la API los descarta
 ```
 
-Cada petición posterior: cookie → sesión → roles → autorización por recurso. Mutaciones exigen además cabecera anti-CSRF y `Origin` válido.
+En cada petición, la cookie lleva a la sesión, la sesión a los roles y los roles al permiso. Las que cambian algo exigen además una cabecera anti-CSRF y un `Origin` válido.
 
 ## 7. Flujo: "Escanear ahora"
 
@@ -489,127 +429,57 @@ erDiagram
 
 ## 11. API del portal (`/api`)
 
-| Método  | Ruta                                                        | Rol mínimo                   | Descripción                                  |
-| ------- | ----------------------------------------------------------- | ---------------------------- | -------------------------------------------- |
-| GET     | `/auth/login`, `/auth/callback`, `/auth/logout`, `/auth/me` | —                            | Sesión BFF                                   |
-| GET     | `/repos`                                                    | Viewer                       | Repos con postura y tendencia                |
-| GET     | `/repos/{repoId}/scans`                                     | Viewer                       | Historial de escaneos                        |
-| GET     | `/findings?repo&severity&tool&status&q`                     | Viewer                       | Explorador paginado                          |
-| GET     | `/findings/{fingerprint}`                                   | Viewer                       | Detalle + ocurrencias + excepción            |
-| POST    | `/exceptions`                                               | Developer                    | Crear solicitud                              |
-| GET     | `/exceptions?status&repo&expiringIn`                        | Viewer                       | Registro de excepciones                      |
-| GET     | `/exceptions/{id}`                                          | Viewer                       | Detalle con historial                        |
-| POST    | `/exceptions/{id}/decision`                                 | SecurityApprover / RiskOwner | Aprobar, rechazar o pedir cambios            |
-| POST    | `/exceptions/{id}/renew`                                    | Developer (dueño)            | Solicitar renovación (vuelve a aprobación)   |
-| POST    | `/exceptions/{id}/revoke`                                   | SecurityApprover             | Revocar                                      |
-| GET/PUT | `/policies/{scope}`                                         | Viewer / Admin               | Leer / cambiar política (PUT abre PR)        |
-| POST    | `/repos/{repoId}/scan`                                      | Developer                    | Encolar pipeline (OBO)                       |
-| GET     | `/audit?target&actor&from&to`                               | SecurityApprover             | Auditoría                                    |
-| GET     | `/metrics`                                                  | Viewer                       | KPIs (MTTR, deuda de excepciones, cobertura) |
-| GET     | `/pipeline/exceptions?repo=`                                | IAM (rol del pipeline)       | Solo para la tarea                           |
+| Método | Ruta                            | Requiere           | Devuelve                                                   |
+| ------ | ------------------------------- | ------------------ | ---------------------------------------------------------- |
+| GET    | `/auth/login`, `/auth/callback` | —                  | Inicio y fin del login                                     |
+| GET    | `/auth/me`                      | Sesión             | Correo, roles y token anti-CSRF                            |
+| POST   | `/auth/logout`                  | Sesión y anti-CSRF | Dirección para cerrar sesión en Cognito                    |
+| GET    | `/overview`                     | Cualquier rol      | Carriles, arreglos, tendencia, tiempos y próximos a vencer |
+| GET    | `/pipelines`                    | Cualquier rol      | Pipelines con su último resultado                          |
+| GET    | `/pipeline`                     | Cualquier rol      | Un pipeline y sus arreglos                                 |
+| GET    | `/scans`                        | Cualquier rol      | Escaneos de un pipeline                                    |
+| GET    | `/findings`                     | Cualquier rol      | Hallazgos con filtros, agrupados por arreglo o en páginas  |
+| GET    | `/finding`                      | Cualquier rol      | Un hallazgo con su detalle                                 |
 
-Contrato definido con **OpenAPI 3.1** generado desde los esquemas zod, para que cliente y servidor no se desalineen.
+Los tipos salen de `services/api` y el portal los importa: si uno cambia, el otro deja de compilar. Las rutas de excepciones y auditoría llegan con la entrega 4b.
 
 ## 12. Portal: pantallas
 
 ```mermaid
 flowchart LR
-  LOGIN["Login"] --> DASH["Dashboard<br/>postura, tendencia,<br/>top reglas, MTTR"]
-  DASH --> REPOS["Repos<br/>tabla + criticidad"]
-  REPOS --> REPO["Detalle de repo<br/>escaneos, hallazgos,<br/>política efectiva"]
-  DASH --> FIND["Explorador de hallazgos"]
-  FIND --> FDET["Detalle de hallazgo<br/>→ Solicitar excepción"]
-  FDET --> EXNEW["Formulario de excepción"]
-  DASH --> EXREG["Registro de excepciones<br/>pendientes · activas · por vencer"]
-  EXREG --> EXDET["Detalle de excepción<br/>aprobaciones, PR, auditoría"]
-  DASH --> POL["Políticas"]
-  DASH --> AUD["Auditoría"]
+  LOGIN["Login"] --> HOME["Resumen<br/>carriles, arreglos,<br/>tendencia y plazos"]
+  HOME --> LIST["Pipelines"]
+  LIST --> ONE["Un pipeline<br/>arreglos y últimos escaneos"]
+  HOME --> FIND["Hallazgos<br/>filtros en la dirección"]
+  FIND --> PANEL["Panel del hallazgo<br/>cómo arreglarlo"]
+  ONE --> PANEL
+  FIND -.-> NEXT["4b: excepciones y auditoría"]
 ```
 
-## 13. Estructura completa del repositorio
+Guía con imágenes: [PORTAL.md](PORTAL.md).
 
-```
+## 13. Estructura del repositorio
+
+```text
 ShiftGuard/
-├─ .github/
-│  ├─ CODEOWNERS
-│  ├─ dependabot.yml
-│  └─ workflows/              # codeql.yml, scorecard.yml (fijadas por SHA)
 ├─ packages/
-│  └─ core/                   # dominio puro, sin I/O, compartido por todos
-│     ├─ src/
-│     │  ├─ model/            # Finding, Severity, Scan, Exception, Policy
-│     │  ├─ severity/         # normalización CVSS/level → severidad
-│     │  ├─ sarif/            # parse, validate, merge, fingerprint
-│     │  ├─ policy/           # gate.ts, effective-policy.ts
-│     │  ├─ exceptions/       # matching, vigencia, reglas de duración
-│     │  └─ schemas/          # zod: shiftguard.yml, API, ASFF
-│     └─ test/                # + fixtures SARIF reales
-├─ tasks/
-│  └─ shiftguard/
-│     ├─ task.json
-│     ├─ tools.lock.json      # versión + URL + sha256 por herramienta
-│     ├─ src/
-│     │  ├─ index.ts
-│     │  ├─ inputs.ts
-│     │  ├─ config/loader.ts
-│     │  ├─ tools/            # installer.ts, scanner.ts, trivy.ts, checkov.ts, gitleaks.ts, semgrep.ts
-│     │  ├─ connected/        # aws-credentials.ts, exceptions-client.ts, upload.ts
-│     │  └─ report/           # attachment.ts, artifact.ts, summary.ts
-│     └─ test/
-├─ ui/                        # dentro de Azure DevOps
-│  ├─ src/
-│  │  ├─ build-tab/
-│  │  ├─ project-hub/
-│  │  └─ shared/              # cliente de adjuntos, componentes comunes
-│  └─ webpack.config.js
-├─ services/
-│  ├─ api-bff/                # handlers, auth/, authz/, routes/, ado-client/
-│  ├─ pipeline-api/
-│  ├─ ingest/                 # sarif → findings, asff mapper, inspector
-│  └─ scheduler/              # expiry, kev-sync, notifications
+│  ├─ core/        # dominio puro: SARIF, severidad, política, excepciones, arreglos, métricas
+│  ├─ design/      # interfaz compartida: componentes, temas, movimiento, textos
+│  └─ updater/     # bot que actualiza los escáneres
+├─ tasks/shiftguard/   # tarea ShiftGuard@1
+├─ ui/             # pestaña del build y hub
 ├─ portal/
-│  ├─ src/
-│  │  ├─ pages/               # Dashboard, Repos, Findings, Exceptions, Policies, Audit
-│  │  ├─ components/
-│  │  ├─ api/                 # cliente tipado desde OpenAPI
-│  │  └─ auth/                # solo estado de sesión, sin tokens
-│  ├─ e2e/                    # Playwright
-│  └─ vite.config.ts
-├─ infra/
-│  ├─ modules/
-│  │  ├─ storage/             # S3 reports + KMS
-│  │  ├─ data/                # DynamoDB
-│  │  ├─ pipeline-identity/   # OIDC provider + rol
-│  │  ├─ api/                 # API Gateway + Lambdas
-│  │  ├─ portal/              # S3 + CloudFront + headers + WAF opcional
-│  │  ├─ security-services/   # Security Hub, Inspector
-│  │  └─ observability/       # logs, alarmas, budget
-│  ├─ envs/
-│  │  ├─ dev/
-│  │  └─ prod/
-│  └─ bootstrap/              # bucket de estado remoto
-├─ demo/
-│  ├─ app/                    # código con dependencias vulnerables
-│  ├─ Dockerfile
-│  ├─ terraform/
-│  ├─ shiftguard.yml
-│  └─ azure-pipelines.yml
-├─ docs/
-│  ├─ PLAN.md
-│  ├─ ARCHITECTURE.md
-│  ├─ adr/
-│  ├─ security/               # threat-model.md, exception-management.md, controls.md
-│  ├─ configuration.md        # referencia de shiftguard.yml
-│  └─ images/
-├─ azure-pipelines.yml        # CI/CD de ShiftGuard
-├─ shiftguard.yml
-├─ vss-extension.json
-├─ overview.md
-├─ package.json               # npm workspaces
-├─ tsconfig.base.json
-├─ eslint.config.js
-├─ SECURITY.md · CONTRIBUTING.md · CHANGELOG.md · LICENSE
-└─ README.md · README.es.md
+│  ├─ src/         # páginas, rutas y cliente de la API
+│  ├─ dev/         # API local con datos de ejemplo
+│  ├─ e2e/         # pruebas en navegador y accesibilidad
+│  └─ screenshots/ # imágenes de esta documentación
+├─ services/
+│  ├─ ingest/      # reporte → DynamoDB y Security Hub
+│  └─ api/         # login, permisos y consultas
+├─ infra/          # Terraform: storage, ingest, identity, api, portal…
+├─ demo/           # aplicación vulnerable a propósito
+├─ design/         # prototipo aprobado de la interfaz
+└─ docs/
 ```
 
 ## 14. CI/CD de ShiftGuard
@@ -618,7 +488,7 @@ ShiftGuard/
 flowchart LR
   PR["PR a main"] --> V["Validar<br/>lint · typecheck · tests<br/>cobertura core ≥ 90 %"]
   V --> SEC["Seguridad<br/>ShiftGuard sobre sí mismo<br/>npm audit · terraform validate"]
-  SEC --> BLD["Build<br/>esbuild tarea/Lambdas<br/>webpack UI · vite portal"]
+  SEC --> BLD["Build<br/>esbuild tarea, Lambdas y UI<br/>vite portal"]
   BLD --> PKG["Empaquetar<br/>tfx → .vsix<br/>SBOM CycloneDX"]
   PKG --> MAIN{"¿main?"}
   MAIN -->|sí| DEV["Desplegar dev<br/>terraform apply<br/>vsix privado"]

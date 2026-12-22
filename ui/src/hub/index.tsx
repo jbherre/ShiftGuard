@@ -1,12 +1,10 @@
-import 'azure-devops-ui/Core/override.css';
-import '../build-tab/styles.css';
-import './hub.css';
-import * as React from 'react';
-import * as ReactDOM from 'react-dom';
+import '@shiftguard/design/styles.css';
+import '../host.css';
 import * as SDK from 'azure-devops-extension-sdk';
-import { Spinner, SpinnerSize } from 'azure-devops-ui/Spinner';
-import { Surface, SurfaceBackground } from 'azure-devops-ui/Surface';
-import { ZeroData } from 'azure-devops-ui/ZeroData';
+import { useEffect, useState, type ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Loading, StateBox } from '@shiftguard/design';
+import { asError, loaded, startView } from '../shared/host.js';
 import { groupByPipeline, type PipelineSummary } from '../shared/hub.js';
 import { HubView } from './HubView.js';
 import { loadHubData, queuePipeline } from './load.js';
@@ -14,82 +12,69 @@ import { loadHubData, queuePipeline } from './load.js';
 /** Scanner versions pinned in tools.lock.json, injected at build time (build.mjs). */
 declare const __SHIFTGUARD_PINNED__: Record<string, string>;
 
-type State =
-  | { kind: 'loading' }
-  | { kind: 'error'; message: string }
-  | { kind: 'ready'; pipelines: PipelineSummary[]; errors: string[] };
+type State = 'loading' | Error | { pipelines: PipelineSummary[]; errors: string[] };
 
-function App(props: { project: string }): React.ReactElement {
-  const [state, setState] = React.useState<State>({ kind: 'loading' });
-  const [reload, setReload] = React.useState(0);
+function Hub(props: { project: string }): ReactElement {
+  const { project } = props;
+  const { t } = useTranslation();
+  const [state, setState] = useState<State>('loading');
+  const [round, setRound] = useState(0);
 
-  React.useEffect(() => {
-    let cancelled = false;
-    setState({ kind: 'loading' });
-    loadHubData(props.project)
-      .then(({ runs, errors }) => {
-        if (!cancelled) setState({ kind: 'ready', pipelines: groupByPipeline(runs), errors });
+  useEffect(() => {
+    let current = true;
+    void loadHubData(project)
+      .then(({ runs, errors }): State => ({ pipelines: groupByPipeline(runs), errors }), asError)
+      .then((next) => {
+        if (current) setState(next);
       })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setState({
-            kind: 'error',
-            message: error instanceof Error ? error.message : String(error),
-          });
-        }
-      })
-      .finally(() => {
-        SDK.notifyLoadSucceeded().catch(() => undefined);
-      });
+      .finally(loaded);
     return () => {
-      cancelled = true;
+      current = false;
     };
-  }, [props.project, reload]);
+  }, [project, round]);
 
-  if (state.kind === 'loading') {
-    return <Spinner size={SpinnerSize.large} label="Loading ShiftGuard results for this project" />;
-  }
-  if (state.kind === 'error') {
+  const refresh = () => {
+    setState('loading');
+    setRound((n) => n + 1);
+  };
+  if (state !== 'loading' && !(state instanceof Error) && state.pipelines.length > 0) {
     return (
-      <ZeroData
-        imageAltText=""
-        primaryText="Could not load ShiftGuard results"
-        secondaryText={state.message}
-      />
-    );
-  }
-  if (state.pipelines.length === 0) {
-    return (
-      <ZeroData
-        imageAltText=""
-        primaryText="No ShiftGuard results in this project yet"
-        secondaryText="Add the ShiftGuard@1 task to a pipeline and run it: its results appear here."
+      <HubView
+        pipelines={state.pipelines}
+        errors={state.errors}
+        pinned={__SHIFTGUARD_PINNED__}
+        onQueue={(id) => queuePipeline(project, id)}
+        onRefresh={refresh}
       />
     );
   }
   return (
-    <HubView
-      pipelines={state.pipelines}
-      errors={state.errors}
-      pinned={__SHIFTGUARD_PINNED__}
-      onQueue={(id) => queuePipeline(props.project, id)}
-      onRefresh={() => {
-        setReload((n) => n + 1);
-      }}
-    />
+    <div className="host">
+      <main>
+        {state === 'loading' && <Loading label={t('host.loading')} />}
+        {state instanceof Error && (
+          <StateBox
+            level={1}
+            icon="warn"
+            alert
+            title={t('host.failedTitle')}
+            action={
+              <button type="button" className="btn sm" onClick={refresh}>
+                {t('state.retry')}
+              </button>
+            }
+          >
+            {state.message}
+          </StateBox>
+        )}
+        {state !== 'loading' && !(state instanceof Error) && (
+          <StateBox level={1} icon="pipe" title={t('host.noneProjectTitle')}>
+            {state.errors.join(' ') || t('host.noneProjectText')}
+          </StateBox>
+        )}
+      </main>
+    </div>
   );
 }
 
-SDK.init({ loaded: false, applyTheme: true })
-  .then(() => {
-    const project = SDK.getWebContext().project.id;
-    ReactDOM.render(
-      <Surface background={SurfaceBackground.neutral}>
-        <App project={project} />
-      </Surface>,
-      document.getElementById('root'),
-    );
-  })
-  .catch((error: unknown) => {
-    SDK.notifyLoadFailed(error instanceof Error ? error : String(error)).catch(() => undefined);
-  });
+void startView(() => <Hub project={SDK.getWebContext().project.id} />);

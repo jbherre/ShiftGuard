@@ -173,6 +173,44 @@ resource "aws_dynamodb_table" "findings" {
   }
 }
 
+# Latest state of each pipeline, so the portal can list them.
+resource "aws_dynamodb_table" "pipelines" {
+  name         = "shiftguard-pipelines"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "pipeline"
+  attribute {
+    name = "pipeline"
+    type = "S"
+  }
+  point_in_time_recovery {
+    enabled = true
+  }
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = aws_kms_key.shiftguard.arn
+  }
+}
+
+# Portal sessions: hashed ids, deleted on logout or some time after they expire.
+resource "aws_dynamodb_table" "sessions" {
+  #checkov:skip=CKV_AWS_28:Restoring old sessions would only bring back revoked access
+  name         = "shiftguard-sessions"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
+  attribute {
+    name = "id"
+    type = "S"
+  }
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = aws_kms_key.shiftguard.arn
+  }
+}
+
 output "kms_key_arn" { value = aws_kms_key.shiftguard.arn }
 output "reports_bucket_name" { value = aws_s3_bucket.reports.id }
 output "reports_bucket_arn" { value = aws_s3_bucket.reports.arn }
@@ -180,3 +218,7 @@ output "scans_table_name" { value = aws_dynamodb_table.scans.name }
 output "scans_table_arn" { value = aws_dynamodb_table.scans.arn }
 output "findings_table_name" { value = aws_dynamodb_table.findings.name }
 output "findings_table_arn" { value = aws_dynamodb_table.findings.arn }
+output "pipelines_table_name" { value = aws_dynamodb_table.pipelines.name }
+output "pipelines_table_arn" { value = aws_dynamodb_table.pipelines.arn }
+output "sessions_table_name" { value = aws_dynamodb_table.sessions.name }
+output "sessions_table_arn" { value = aws_dynamodb_table.sessions.arn }

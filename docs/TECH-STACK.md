@@ -31,51 +31,60 @@ Versiones vigentes a diciembre de 2026. Se fijan exactas en los `package.json` y
 | `esbuild`                      | Empaqueta la tarea en un solo archivo (sin `node_modules` en el `.vsix`)           |
 | AWS SDK v3 (Fase 3)            | Subida a S3 y llamadas firmadas a la API                                           |
 
-## UI dentro de Azure DevOps (`ui/`)
+## Interfaz (`packages/design`) — ver [ADR 0011](adr/0011-shared-interface.md)
 
-| Librería                                                        | Uso                                                                      |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| React                                                           | Componentes de la pestaña y el hub                                       |
-| `azure-devops-ui` 2.x                                           | Componentes nativos de ADO (tabla, filtros, tarjetas, tema claro/oscuro) |
-| `azure-devops-extension-sdk` 5.x + `azure-devops-extension-api` | Contexto del build, token de corta duración, REST de ADO                 |
-| webpack                                                         | Bundle de la UI (camino documentado por `azure-devops-ui`)               |
-| `tfx-cli`                                                       | Empaquetado y publicación del `.vsix`                                    |
+La comparten el portal, la pestaña del build y el hub.
+
+| Tecnología               | Uso                                                                |
+| ------------------------ | ------------------------------------------------------------------ |
+| React 19                 | Componentes propios, sin librería visual                           |
+| CSS con variables        | Temas claro y oscuro, y el aspecto de Azure DevOps en la extensión |
+| SVG propio               | Compuerta, tendencia y demás gráficos                              |
+| Web Animations API       | Movimiento sin librerías                                           |
+| i18next                  | Español e inglés                                                   |
+| Archivo y JetBrains Mono | Tipografías, servidas desde el propio portal                       |
+
+## Extensión de Azure DevOps (`ui/`)
+
+| Librería                                                        | Uso                                                      |
+| --------------------------------------------------------------- | -------------------------------------------------------- |
+| `azure-devops-extension-sdk` 5.x + `azure-devops-extension-api` | Contexto del build, token de corta duración, REST de ADO |
+| esbuild                                                         | Un archivo por vista                                     |
+| `tfx-cli`                                                       | Empaquetado y publicación del `.vsix`                    |
 
 ## Backend en AWS (`services/`, Fase 3–4)
 
-| Servicio                        | Uso                                                              |
-| ------------------------------- | ---------------------------------------------------------------- |
-| AWS Lambda (`nodejs24.x`)       | `api-bff`, `pipeline-api`, `ingest`, `scheduler`                 |
-| API Gateway HTTP API            | Entrada de la API, throttling, autorización IAM para el pipeline |
-| DynamoDB (on-demand)            | Hallazgos, escaneos, excepciones, políticas, auditoría, sesiones |
-| S3                              | Reportes SARIF, estáticos del portal, estado de Terraform        |
-| CloudFront (+ WAF opcional)     | Entrada del portal, cabeceras de seguridad                       |
-| KMS                             | Cifrado de datos y de tokens de sesión                           |
-| EventBridge Scheduler           | Vencimientos, revalidación KEV/EPSS, avisos                      |
-| SES / webhook de Teams          | Notificaciones                                                   |
-| Security Hub (ASFF)             | Hallazgos centralizados + auditoría de la propia cuenta (FSBP)   |
-| Amazon Inspector + ECR          | Vulnerabilidades de imágenes de contenedor                       |
-| IAM OIDC provider               | Pipeline → AWS sin llaves (workload identity federation)         |
-| CloudWatch, CloudTrail, Budgets | Observabilidad, auditoría y control de costo                     |
+| Servicio                        | Uso                                                            |
+| ------------------------------- | -------------------------------------------------------------- |
+| AWS Lambda (`nodejs24.x`)       | `ingest` y `api`; `scheduler` en la entrega 4c                 |
+| Cognito                         | Usuarios, MFA y roles del portal                               |
+| DynamoDB (on-demand)            | Escaneos, hallazgos, pipelines y sesiones                      |
+| S3                              | Reportes SARIF, estáticos del portal, estado de Terraform      |
+| CloudFront (+ WAF opcional)     | Entrada del portal, cabeceras de seguridad                     |
+| KMS                             | Cifrado de reportes y tablas                                   |
+| EventBridge Scheduler           | Vencimientos, revalidación KEV/EPSS, avisos                    |
+| SES / webhook de Teams          | Notificaciones                                                 |
+| Security Hub (ASFF)             | Hallazgos centralizados + auditoría de la propia cuenta (FSBP) |
+| Amazon Inspector + ECR          | Vulnerabilidades de imágenes de contenedor                     |
+| IAM OIDC provider               | Pipeline → AWS sin llaves (workload identity federation)       |
+| CloudWatch, CloudTrail, Budgets | Observabilidad, auditoría y control de costo                   |
 
 ## Portal web (`portal/`, Fase 4) — ver [ADR 0002](adr/0002-portal-frontend-stack.md)
 
-| Librería                           | Uso                                                 |
-| ---------------------------------- | --------------------------------------------------- |
-| React 19 + Vite 8                  | SPA estática                                        |
-| TanStack Router / Query / Table    | Rutas tipadas, datos del servidor, tablas grandes   |
-| shadcn/ui (Radix) + Tailwind CSS 4 | Componentes accesibles, CSS estático (CSP estricta) |
-| Recharts                           | Gráficos                                            |
-| react-hook-form + zod              | Formularios con los mismos esquemas del backend     |
-| i18next                            | Español / inglés                                    |
+| Librería             | Uso                                                |
+| -------------------- | -------------------------------------------------- |
+| Vite 8               | Sitio estático, sin servidor de páginas            |
+| TanStack Router      | Rutas y filtros en la dirección, validados con zod |
+| TanStack Query       | Datos del servidor y caché                         |
+| `@shiftguard/design` | Toda la interfaz                                   |
 
 ## Identidad
 
-| Tecnología                   | Uso                                                         |
-| ---------------------------- | ----------------------------------------------------------- |
-| Microsoft Entra ID           | Login del portal (OIDC + PKCE vía BFF), roles de aplicación |
-| Workload identity federation | Azure DevOps → AWS y backend → Entra, sin secretos          |
-| Token del SDK de ADO         | Pestaña y hub, sin PAT                                      |
+| Tecnología                   | Uso                                                                                                      |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Amazon Cognito               | Login del portal (OIDC + PKCE), MFA y un grupo por rol ([ADR 0010](adr/0010-portal-identity-and-api.md)) |
+| Workload identity federation | Azure DevOps → AWS, sin secretos                                                                         |
+| Token del SDK de ADO         | Pestaña y hub, sin PAT                                                                                   |
 
 ## Calidad, pruebas y seguridad del proyecto
 

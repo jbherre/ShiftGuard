@@ -8,8 +8,9 @@ build by severity. Every run gets a **ShiftGuard** tab to explore the findings.
 
 ## What you get
 
-- **One task, several scanners:** Trivy (dependencies and CVEs) and Checkov (Terraform,
-  Dockerfile, Kubernetes, Helm, CloudFormation, Bicep, ARM). Versions are pinned and every
+- **One task, several scanners:** Trivy (dependencies and CVEs), Checkov (Terraform,
+  Dockerfile, Kubernetes, Helm, CloudFormation, Bicep, ARM), Gitleaks (secrets) and Opengrep
+  (code). Versions are pinned and every
   download is checked against a SHA-256 before it runs.
 - **A single SARIF:** findings are normalized (one severity scale, stable fingerprints that
   survive line moves) and published as the `CodeAnalysisLogs` artifact.
@@ -21,8 +22,9 @@ build by severity. Every run gets a **ShiftGuard** tab to explore the findings.
 - **A project hub (Pipelines → ShiftGuard):** the latest gate of every pipeline, trends by
   severity, a policy simulator, scanner freshness, the most frequent weaknesses (CWE) with
   training links, and "Scan now" to queue a pipeline.
-- **A findings tab on every run:** totals by severity and tool, filters by tool, severity,
-  file and status, the version that fixes each vulnerability, and a one-click exception request.
+- **A findings tab on every run:** what stopped the build, file by file, and which fixes open
+  the gate. Search and filters, the smallest upgrade that fixes each vulnerability, and an
+  exception request ready to paste. In English and Spanish.
 
 ## Quick start
 

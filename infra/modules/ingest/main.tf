@@ -8,6 +8,8 @@ variable "scans_table_name" { type = string }
 variable "scans_table_arn" { type = string }
 variable "findings_table_name" { type = string }
 variable "findings_table_arn" { type = string }
+variable "pipelines_table_name" { type = string }
+variable "pipelines_table_arn" { type = string }
 variable "kms_key_arn" { type = string }
 
 data "aws_partition" "current" {}
@@ -63,6 +65,11 @@ data "aws_iam_policy_document" "ingest" {
     sid       = "ScanRecords"
     actions   = ["dynamodb:Query", "dynamodb:PutItem"]
     resources = [var.scans_table_arn]
+  }
+  statement {
+    sid       = "PipelineState"
+    actions   = ["dynamodb:PutItem"]
+    resources = [var.pipelines_table_arn]
   }
   statement {
     sid       = "FindingState"
@@ -126,9 +133,10 @@ resource "aws_lambda_function" "ingest" {
 
   environment {
     variables = {
-      REPORTS_BUCKET = var.reports_bucket_name
-      SCANS_TABLE    = var.scans_table_name
-      FINDINGS_TABLE = var.findings_table_name
+      REPORTS_BUCKET  = var.reports_bucket_name
+      SCANS_TABLE     = var.scans_table_name
+      FINDINGS_TABLE  = var.findings_table_name
+      PIPELINES_TABLE = var.pipelines_table_name
     }
   }
   tracing_config {

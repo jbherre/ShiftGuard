@@ -12,6 +12,54 @@ flowchart LR
   L -.->|tras 2 reintentos| Q["SQS failures"]
 ```
 
+## Servicios que usa
+
+| Servicio            | Para qué sirve aquí                                                              | Estado         |
+| ------------------- | -------------------------------------------------------------------------------- | -------------- |
+| IAM y STS           | El pipeline recibe credenciales temporales que solo permiten subir reportes      | Ingesta        |
+| S3                  | Guarda los reportes 90 días y el estado de Terraform                             | Ingesta        |
+| Lambda `ingest`     | Valida cada reporte y actualiza qué hallazgos siguen, se corrigieron o volvieron | Ingesta        |
+| DynamoDB            | Escaneos y hallazgos; con el portal, también pipelines y sesiones                | Ingesta/portal |
+| Security Hub        | Muestra los hallazgos junto a los demás de la cuenta                             | Ingesta        |
+| SQS                 | Conserva 14 días los reportes que fallaron                                       | Ingesta        |
+| KMS                 | Cifra reportes y tablas con una clave propia que rota                            | Ingesta        |
+| CloudWatch Logs     | Registros de las Lambdas, 30 días                                                | Ingesta        |
+| CloudFront          | Única entrada del portal: HTTPS, cabeceras de seguridad y caché                  | Portal         |
+| S3 (páginas)        | Archivos del portal; solo CloudFront puede leerlos                               | Portal         |
+| Lambda `api`        | Sesión, permisos y consultas                                                     | Portal         |
+| Cognito             | Usuarios, contraseña, MFA obligatorio y un grupo por rol                         | Portal         |
+| SSM Parameter Store | Configuración de la API, sin secretos                                            | Portal         |
+| Inspector           | Revisa imágenes de contenedor en ECR                                             | Apagado        |
+
+`terraform apply` crea las dos partes. El portal necesita además el [paso 5](#5-publicar-el-portal).
+
+```mermaid
+flowchart LR
+  U["Navegador"] --> CF["CloudFront"]
+  CF --> W["S3 páginas"]
+  CF -->|"/api/*, petición firmada"| A["Lambda api"]
+  U -->|"contraseña y MFA"| C["Cognito"]
+  A -->|"canjea el código"| C
+  A --> D[("DynamoDB")]
+  A --> P["SSM configuración"]
+```
+
+## Capacidad
+
+Nadie ha hecho aún una prueba de carga. Estas cifras son una estimación.
+
+CloudFront, S3, Cognito y DynamoDB (bajo demanda) crecen solos. El límite es Lambda: una cuenta nueva puede tener **10 ejecuciones simultáneas**, que comparten `ingest` y `api`.
+
+| Si cada petición tarda | Peticiones por segundo con 10 ejecuciones | Personas usando el portal a la vez\* |
+| ---------------------- | ----------------------------------------: | -----------------------------------: |
+| 200 ms                 |                                        50 |                             unas 500 |
+| 500 ms                 |                                        20 |                             unas 200 |
+
+\* Suponiendo una petición cada 10 segundos por persona.
+
+- **Para crecer:** pedir a AWS que suba el límite de ejecuciones simultáneas. La solicitud no tiene costo; el uso adicional, sí.
+- **Siguiente límite:** la API lee todos los hallazgos para responder. Con muchos miles tardará más, y habrá que guardar resúmenes ya calculados.
+
 ## Requisitos
 
 - Una cuenta de AWS y un perfil con permisos de administración **de esa cuenta**.
@@ -26,6 +74,7 @@ El GUID de la organización está en `https://dev.azure.com/<organización>/_api
 export AWS_PROFILE=<perfil>
 npm ci
 npm run build -w @shiftguard/ingest
+npm run build -w @shiftguard/api
 
 # Una sola vez: bucket del estado de Terraform
 cd infra/bootstrap
@@ -95,6 +144,26 @@ En Security Hub, filtra por **Product name = ShiftGuard**. Si no aparece nada:
 | Excepción vencida       | Workflow `NEW`                               |
 
 El estado de workflow solo cambia en esas transiciones; lo que edite un analista se respeta.
+
+## 5. Publicar el portal
+
+Desde la raíz del repositorio, con `BUCKET` y `DISTRIBUTION` tomados de las salidas `portal_bucket` y `portal_distribution_id`:
+
+```bash
+npm run build -w @shiftguard/portal
+aws s3 cp portal/dist/assets "s3://$BUCKET/assets" --recursive --cache-control "public, max-age=31536000, immutable"
+aws s3 cp portal/dist "s3://$BUCKET" --recursive --exclude "assets/*" --cache-control "no-cache"
+aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*"
+```
+
+Crea cada usuario y asígnale un rol: `Viewer`, `Developer`, `SecurityApprover`, `RiskOwner` o `Admin`. Cognito le envía una contraseña temporal que vence a los 3 días.
+
+```bash
+aws cognito-idp admin-create-user --user-pool-id "$USER_POOL" --username persona@example.com --user-attributes Name=email,Value=persona@example.com Name=email_verified,Value=true --desired-delivery-mediums EMAIL
+aws cognito-idp admin-add-user-to-group --user-pool-id "$USER_POOL" --username persona@example.com --group-name Viewer
+```
+
+La dirección está en la salida `portal_url`. El portal se llena con el primer reporte que llegue después de instalarlo.
 
 ## Costo
 

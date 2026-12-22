@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Diseño de ShiftGuard</title>
+<meta name="claude:search" content="Prototipo navegable de la interfaz de ShiftGuard, una plataforma DevSecOps para Azure DevOps. Se recorren el portal, la pestaña del build, el hub, los estados y el sistema visual con hallazgos de seguridad de ejemplo, en tema claro y oscuro.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08303a">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" focusable="false" class="defs">
+  <symbol id="s-critical" viewBox="0 0 16 16"><path d="M5 1h6l4 4v6l-4 4H5l-4-4V5z"/></symbol>
+  <symbol id="s-high" viewBox="0 0 16 16"><path d="M8 1.5 15.2 14H.8z"/></symbol>
+  <symbol id="s-medium" viewBox="0 0 16 16"><path d="M8 1l7 7-7 7-7-7z"/></symbol>
+  <symbol id="s-low" viewBox="0 0 16 16"><path d="M8 14.5.8 2h14.4z"/></symbol>
+  <symbol id="s-info" viewBox="0 0 16 16"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 2.6a3.9 3.9 0 1 1 0 7.8 3.9 3.9 0 0 1 0-7.8z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 24 24"><path d="M6 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zm0 13a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zm12-7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 8v8m0-3c0-1.500 1-1.500 9.500-1.500"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm5-2 5 5"/></symbol>
+  <symbol id="i-exc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13l2 2 4-4"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0-9-9m0 0-1.500-2M3 12l2-2m7-3v5l3 2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM7.500 12h9"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4m0 3v.2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l9-9m-6 0h6v6M17 14v5H5V7h5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-14v5l3 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5v14M15.500 5v14"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="logo" viewBox="0 0 32 36"><path class="l1" d="M16 0l16 5.500V17c0 9.500-6.500 15.500-16 19C6.500 32.500 0 26.500 0 17V5.500z"/><path class="l2" d="M8.500 17.500l5.500 5.500L24 12.500"/></symbol>
+</svg>
+<nav class="review" aria-label="Partes del prototipo">
+  <span class="review-name">Prototipo</span>
+  <span class="review-links">
+    <a href="#inicio" data-part="portal">Portal</a><a href="#build" data-part="build">Pestaña del build</a><a href="#hub" data-part="hub">Hub</a><a href="#estados" data-part="estados">Estados</a><a href="#sistema" data-part="sistema">Sistema visual</a>
+  </span>
+  <button type="button" id="theme" aria-label="Cambiar entre tema claro y oscuro"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg><span>Tema</span></button>
+</nav>
+<div id="app"></div>
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-title"></dialog>
+<dialog id="form" class="modal" aria-labelledby="form-title"></dialog>
+<dialog id="cmd" class="cmd" aria-label="Buscar en ShiftGuard"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="tip" role="tooltip" hidden></div>
+<script src="data.js"></script>
+<script src="motion.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

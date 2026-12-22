@@ -14,6 +14,7 @@ import { detectApplicableTools } from './detect/inventory.js';
 import { readTextFile } from './io/read-text.js';
 import { renderConsoleSummary } from './report/console.js';
 import { renderSummary } from './report/markdown.js';
+import { reportSource } from './report/source.js';
 import { AdoPullRequestApi } from './pr/ado-client.js';
 import { baselineSource, loadBaseline } from './pr/baseline.js';
 import { pullRequestContext, type PullRequestMode } from './pr/context.js';
@@ -141,6 +142,7 @@ async function main(): Promise<void> {
       failOnSeverity: tl.getInput('failOnSeverity') ?? '',
       configFile: tl.getInput('configFile') ?? '',
       gateOn: tl.getInput('gateOn') ?? '',
+      source: reportSource((name) => tl.getVariable(name)),
     },
     deps,
   );

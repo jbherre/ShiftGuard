@@ -1,0 +1,141 @@
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  scroll-padding-top: 72px;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 15px/1.5 var(--sans);
+  -webkit-tap-highlight-color: transparent;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1 {
+  font-size: clamp(28px, 3.7vw, 46px);
+  line-height: 1.08;
+  font-weight: 600;
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  max-width: 22ch;
+}
+h2 {
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 600;
+  font-stretch: 106%;
+  letter-spacing: -0.005em;
+}
+h3 {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+a {
+  color: var(--act);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  color: var(--act-hover);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+a,
+select,
+label {
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 3px solid var(--act);
+  outline-offset: 2px;
+  border-radius: var(--r1);
+}
+.band :focus-visible {
+  outline-color: #fff;
+}
+.i {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.muted {
+  color: var(--ink2);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+code,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+main:focus-visible {
+  outline: none;
+}
+main {
+  padding: clamp(28px, 3vw, 44px) var(--gut) 88px;
+  display: grid;
+  gap: clamp(40px, 4.5vw, 64px);
+}
+.sec-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin-bottom: 14px;
+}
+.sec-h p {
+  color: var(--ink2);
+  max-width: 64ch;
+}
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(32px, 5vw, 80px);
+}
+
+.sec-help {
+  margin: -8px 0 16px;
+}

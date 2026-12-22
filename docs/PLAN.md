@@ -65,16 +65,17 @@ flowchart LR
 
 ### Componentes
 
-| Componente         | Tecnología                                             | Responsabilidad                                                                                                                |
-| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `tasks/shiftguard` | Node 20, TypeScript, azure-pipelines-task-lib, esbuild | Instalar y ejecutar escáneres, normalizar a SARIF, aplicar política, publicar resultados, enviar a AWS (Fase 3)                |
-| `packages/core`    | TypeScript puro, sin I/O                               | Modelo `Finding`, severidad, merge de SARIF, motor de política y excepciones. Lo comparten tarea, UI de la extensión y backend |
-| `ui/`              | React + azure-devops-ui + azure-devops-extension-sdk   | Pestaña de resultados del build y hub del proyecto                                                                             |
-| `services/api`     | Lambda (Node 20, TS), API Gateway HTTP API             | BFF del portal: sesión, autorización, API REST, llamadas a Azure DevOps en nombre del usuario                                  |
-| `services/ingest`  | Lambda                                                 | Procesa SARIF nuevos en S3, guarda en DynamoDB, envía ASFF a Security Hub                                                      |
-| `portal/`          | React 19 + Vite + TypeScript                           | Consola web                                                                                                                    |
-| `infra/`           | Terraform                                              | Toda la infraestructura de AWS, módulos pequeños, `terraform destroy` limpio                                                   |
-| `demo/`            | Dockerfile, deps, Terraform vulnerables                | Prueba de extremo a extremo y capturas                                                                                         |
+| Componente         | Tecnología                                                | Responsabilidad                                                                                                                |
+| ------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `tasks/shiftguard` | Node 20, TypeScript, azure-pipelines-task-lib, esbuild    | Instalar y ejecutar escáneres, normalizar a SARIF, aplicar política, publicar resultados, enviar a AWS (Fase 3)                |
+| `packages/core`    | TypeScript puro, sin I/O                                  | Modelo `Finding`, severidad, merge de SARIF, motor de política y excepciones. Lo comparten tarea, UI de la extensión y backend |
+| `ui/`              | React 19 + `packages/design` + azure-devops-extension-sdk | Pestaña de resultados del build y hub del proyecto                                                                             |
+| `services/api`     | Lambda (Node 24, TS) detrás de CloudFront                 | BFF del portal: sesión, autorización y API REST                                                                                |
+| `services/ingest`  | Lambda                                                    | Procesa SARIF nuevos en S3, guarda en DynamoDB, envía ASFF a Security Hub                                                      |
+| `portal/`          | React 19 + Vite + TypeScript                              | Consola web                                                                                                                    |
+| `packages/design`  | React 19, CSS y SVG propios                               | Interfaz compartida por el portal, la pestaña y el hub                                                                         |
+| `infra/`           | Terraform                                                 | Toda la infraestructura de AWS, módulos pequeños, `terraform destroy` limpio                                                   |
+| `demo/`            | Dockerfile, deps, Terraform vulnerables                   | Prueba de extremo a extremo y capturas                                                                                         |
 
 ### Decisión clave: dónde vive el portal (aceptada: opción A)
 
@@ -152,16 +153,20 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 
 ### Fase 4 — Portal web
 
-- Login con Microsoft Entra ID (mismas identidades que Azure DevOps).
+> Se entrega en tres partes: **4a** consulta (login, dashboard, pipelines y hallazgos), **4b** excepciones y auditoría, **4c** automatización (vencimientos, avisos, KEV/EPSS y KPIs). El [ADR 0010](adr/0010-portal-identity-and-api.md) cambia el login a Cognito, quita API Gateway y los PRs de excepciones, y deja las políticas para la Fase 5.
+
+- Login con Amazon Cognito y MFA; Entra ID se puede federar después.
 - Dashboard: postura por proyecto/repo, tendencia, top de reglas, tiempo medio de corrección.
 - Explorador de hallazgos con filtros y detalle.
 - Excepciones con el proceso completo de [exception-management.md](security/exception-management.md): solicitud tipificada, matriz de aprobación de dos niveles, PR a `shiftguard.yml`, verificación de integridad en el pipeline, revalidación KEV/EPSS, avisos de vencimiento, KPIs de riesgo aceptado.
 - Políticas por proyecto (severidad de bloqueo, herramientas) también como PR.
-- "Escanear ahora" desde el portal.
+- Enlace a "Escanear ahora" del hub, donde el usuario ya tiene su identidad de Azure DevOps.
 - Auditoría: quién hizo qué y cuándo.
 - Funcionalidades de valor ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): inventario "¿dónde usamos X?", campañas de corrección, nota de seguridad A–F y playbook de secretos filtrados.
 
 **Aceptación:** un usuario `Developer` no puede aprobar excepciones y nadie aprueba la suya (403 probado en pruebas); una excepción añadida a mano al YAML sin pasar por el registro no suprime el hallazgo; el portal obtiene A+ en securityheaders.com y pasa un escaneo OWASP ZAP sin hallazgos altos; pruebas e2e con Playwright en verde.
+
+**Avance de 4a:** construido, probado y desplegado en una cuenta de prueba. Falta comprobar el login con un usuario real y pasar OWASP ZAP.
 
 ### Fase 5 — ShiftGuard Posture + Blueprints (seguridad de Azure DevOps)
 
@@ -276,7 +281,7 @@ El modelo completo, con diagramas de flujo de datos y fronteras de confianza, se
 
 ## 6. Estructura del repositorio
 
-(Versión resumida; la detallada está en [ARCHITECTURE.md §13](ARCHITECTURE.md#13-estructura-completa-del-repositorio).)
+(Versión resumida; la detallada está en [ARCHITECTURE.md §13](ARCHITECTURE.md#13-estructura-del-repositorio).)
 
 ```
 ShiftGuard/
@@ -304,16 +309,16 @@ ShiftGuard/
 
 ## 7. Stack y versiones (a fijar en la Fase 0)
 
-| Uso         | Paquete                                                                                                                | Nota                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Tarea       | `azure-pipelines-task-lib` 5.x, `azure-pipelines-tool-lib` 2.x                                                         | Handler `Node20_1`                                                                                    |
-| Validación  | `zod` 4.x, `yaml` 2.x                                                                                                  | `yaml` en modo seguro, sin tags personalizados                                                        |
-| Pruebas     | `vitest`                                                                                                               |                                                                                                       |
-| Bundle      | `esbuild` (tarea, Lambdas), `webpack` (UI de ADO), `vite` (portal)                                                     |                                                                                                       |
-| UI de ADO   | `azure-devops-ui` 2.x, `azure-devops-extension-sdk` 5.x                                                                | `azure-devops-ui` declara React 16 como peer: se valida React 18 en un _spike_; si falla, React 16.14 |
-| Portal      | React 19 + Vite 8 (SPA estática), TanStack Router/Query/Table, shadcn/ui + Tailwind 4, Recharts, react-hook-form + zod | Comparativa de 10 frameworks en [ADR 0002](adr/0002-portal-frontend-stack.md)                         |
-| Empaquetado | `tfx-cli`                                                                                                              |                                                                                                       |
-| IaC         | Terraform ≥ 1.10, proveedor AWS 6.x                                                                                    |                                                                                                       |
+| Uso         | Paquete                                                        | Nota                                                                          |
+| ----------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Tarea       | `azure-pipelines-task-lib` 5.x, `azure-pipelines-tool-lib` 2.x | Handler `Node20_1`                                                            |
+| Validación  | `zod` 4.x, `yaml` 2.x                                          | `yaml` en modo seguro, sin tags personalizados                                |
+| Pruebas     | `vitest`                                                       |                                                                               |
+| Bundle      | `esbuild` (tarea, Lambdas, UI de ADO), `vite` (portal)         |                                                                               |
+| Interfaz    | React 19, `packages/design`, `azure-devops-extension-sdk` 5.x  | [ADR 0011](adr/0011-shared-interface.md)                                      |
+| Portal      | Vite 8, TanStack Router y Query, zod                           | Comparativa de 10 frameworks en [ADR 0002](adr/0002-portal-frontend-stack.md) |
+| Empaquetado | `tfx-cli`                                                      |                                                                               |
+| IaC         | Terraform ≥ 1.10, proveedor AWS 6.x                            |                                                                               |
 
 ## 8. Costo estimado mensual
 
@@ -352,7 +357,7 @@ Cómo mantenerlo bajo:
 | Riesgo                                                                                                     | Mitigación                                                              |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Checkov OSS no trae severidad sin API key                                                                  | Mapa propio de severidad por regla + valor por defecto configurable     |
-| `azure-devops-ui` atado a React antiguo                                                                    | Spike temprano; plan B con React 16.14                                  |
+| `azure-devops-ui` atado a React antiguo                                                                    | Resuelto: ya no se usa ([ADR 0011](adr/0011-shared-interface.md))       |
 | Las llamadas del navegador a la REST de Azure DevOps pueden no permitir CORS                               | El BFF hace esas llamadas desde el servidor (ya es el diseño)           |
 | La organización `camilobarrientosh` puede estar respaldada por cuenta Microsoft personal y no por Entra ID | Verificar; si hace falta, conectar la org a un tenant de Entra gratuito |
 | Costo de Security Hub/Inspector                                                                            | Activar solo en demos y destruir después; documentado                   |

@@ -1,0 +1,175 @@
+@media (max-width: 1180px) {
+  .instrument {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan {
+    max-width: 620px;
+  }
+}
+@media (max-width: 1000px) {
+  /* A long state wraps instead of widening the page. */
+  .lane .st {
+    white-space: normal;
+  }
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .lanes {
+    --gap: 20px;
+  }
+  .lane {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .lane .track {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .lane-st small {
+    display: none;
+  }
+  .post::before {
+    inset: -4px 0 50% !important;
+    border-radius: 2px 2px 0 0 !important;
+  }
+  .post::after {
+    inset: 50% 0 -4px !important;
+    border-radius: 0 0 2px 2px !important;
+  }
+  .pick.lanes {
+    --gap: 24px;
+  }
+  .pick .lane {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .scale-h {
+    margin: 0 0 14px;
+  }
+  .keys {
+    margin-left: 0;
+  }
+  .keys .muted {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+  .cells i {
+    cursor: default;
+  }
+  .groups summary {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+  .g-c {
+    grid-column: 2;
+    gap: 12px;
+  }
+  .g-b {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .groups table {
+    margin-left: 28px;
+    width: calc(100% - 28px);
+  }
+  .stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack,
+  .stack tbody {
+    display: block;
+  }
+  .stack tr {
+    display: grid;
+    gap: 5px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .stack td {
+    display: block;
+    border: 0;
+    padding: 0;
+  }
+  .stack td[data-l] {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: 12px;
+    text-align: left;
+  }
+  .stack td[data-l] small {
+    grid-column: 2;
+  }
+  .stack td[data-l] {
+    gap: 0 12px !important;
+  }
+  .stack td[data-l]::before {
+    content: attr(data-l);
+    color: var(--ink2);
+    font-size: 13px;
+  }
+  .stack td.r + td {
+    padding-left: 0;
+  }
+  .stack td:empty {
+    display: none;
+  }
+  .filters .f:not(.search) {
+    flex: 1 1 40%;
+  }
+  .d-head,
+  .d-body {
+    padding-inline: 18px;
+  }
+  .fields.c2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .d-nav .num {
+    display: none;
+  }
+  .d-act .btn {
+    flex: 1 1 100%;
+  }
+  .host main {
+    padding-inline: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .cells i::before,
+  .mini i,
+  .mini b,
+  .post::before,
+  .sla-bar span {
+    forced-color-adjust: none;
+  }
+  .sg {
+    fill: CanvasText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .scale-h .replay {
+    font-size: 0;
+    gap: 0;
+  }
+}

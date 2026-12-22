@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseReport, type Report } from '@shiftguard/core/report-schema';
 import { findingId, productArn, toAsff, toStored, type StoredFinding } from '../src/asff.js';
-import { chunks, IngestError, ingestReport, type Ports, type ScanRecord } from '../src/ingest.js';
+import {
+  chunks,
+  IngestError,
+  ingestReport,
+  type PipelineRecord,
+  type Ports,
+  type ScanRecord,
+} from '../src/ingest.js';
 import { decodeS3Key, parseReportKey } from '../src/key.js';
 
 const SAMPLE = readFileSync(
@@ -24,6 +31,7 @@ function report(patch: (r: Report) => void = () => undefined): string {
 /** In-memory ports that record every call. */
 function fakePorts(objects: Record<string, string>) {
   const scans: ScanRecord[] = [];
+  const pipelines: PipelineRecord[] = [];
   const findings = new Map<string, StoredFinding>();
   const imported: { Id?: string | undefined; RecordState?: string | undefined }[] = [];
   const workflow: { ids: string[]; status: string; note: string | undefined }[] = [];
@@ -40,6 +48,10 @@ function fakePorts(objects: Record<string, string>) {
     },
     putScan: (scan) => {
       scans.push(scan);
+      return Promise.resolve();
+    },
+    putPipeline: (record) => {
+      pipelines.push(record);
       return Promise.resolve();
     },
     listFindings: (pipeline) =>
@@ -66,6 +78,7 @@ function fakePorts(objects: Record<string, string>) {
   return {
     ports,
     scans,
+    pipelines,
     findings,
     imported,
     workflow,
@@ -321,6 +334,38 @@ describe('ingestReport', () => {
     stuck.ports.setWorkflow = (ids) => Promise.resolve(notFound(ids));
     await expect(ingestReport(stuck.ports, ctx, 'b', KEY)).rejects.toBeInstanceOf(IngestError);
     expect(stuck.findings.size).toBe(0);
+  });
+
+  it('dates fixes and reopenings, and keeps the latest state per pipeline', async () => {
+    const [first] = base.findings;
+    if (first === undefined) throw new Error('sample has findings');
+    const source = { repository: 'shop', branch: 'refs/heads/main' };
+    const fake = fakePorts({ [KEY]: report((r) => (r.source = source)) });
+    await ingestReport(fake.ports, ctx, 'b', KEY, at('2026-12-01T00:00:00.000Z'));
+    expect(fake.pipelines[0]).toMatchObject({
+      pipeline: 'acme/Shop Online/7',
+      source,
+      active: base.findings.filter((f) => f.suppression === undefined).length,
+      suppressed: base.findings.filter((f) => f.suppression !== undefined).length,
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+
+    const without = fakePorts({ [KEY]: report((r) => r.findings.shift()) });
+    without.ports.listFindings = fake.ports.listFindings;
+    without.ports.putFindings = fake.ports.putFindings;
+    await ingestReport(without.ports, ctx, 'b', KEY, at('2026-12-05T00:00:00.000Z'));
+    expect(fake.findings.get(first.fingerprint)).toMatchObject({
+      status: 'fixed',
+      fixedAt: '2026-12-05T00:00:00.000Z',
+    });
+
+    for (const day of ['09', '10']) {
+      await ingestReport(fake.ports, ctx, 'b', KEY, at(`2026-12-${day}T00:00:00.000Z`));
+      const back = fake.findings.get(first.fingerprint);
+      expect(back).toMatchObject({ firstSeen: '2026-12-01T00:00:00.000Z' });
+      expect(back?.reopenedAt).toBe('2026-12-09T00:00:00.000Z');
+      expect(back?.fixedAt).toBeUndefined();
+    }
   });
 
   it('lets storage errors through for a retry', async () => {

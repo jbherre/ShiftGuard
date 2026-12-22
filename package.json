@@ -11,7 +11,8 @@
     "packages/*",
     "tasks/*",
     "services/*",
-    "ui"
+    "ui",
+    "portal"
   ],
   "scripts": {
     "lint": "eslint .",
@@ -27,11 +28,16 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
     "@types/node": "24.19.5",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-security": "4.2.1",
     "globals": "17.15.0",
+    "jsdom": "31.3.0",
     "prettier": "3.10.3",
     "tfx-cli": "0.24.2",
     "typescript": "6.0.3",

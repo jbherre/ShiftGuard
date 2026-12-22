@@ -1,0 +1,268 @@
+/* Tablas */
+.wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--ink2);
+  padding: 8px 16px 8px 0;
+  border-bottom: 1px solid var(--line2);
+  white-space: nowrap;
+}
+td {
+  padding: 13px 16px 13px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+.r {
+  text-align: right;
+}
+th.r + th:not(.r),
+td.r + td:not(.r) {
+  padding-left: 32px;
+}
+tbody tr {
+  position: relative;
+}
+tbody tr:hover td {
+  background: var(--soft);
+}
+td a.row {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+td a.row:hover {
+  color: var(--act);
+  text-decoration: underline;
+}
+td small {
+  display: block;
+  font-size: 13px;
+  color: var(--ink2);
+  line-height: 1.45;
+}
+.t-find td:nth-child(2) {
+  min-width: 280px;
+}
+.supp td {
+  color: var(--ink2);
+}
+.supp .sg {
+  opacity: 0.5;
+}
+/* Qué arreglar primero */
+.fix li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 20px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fix li:first-child {
+  border-top: 1px solid var(--line2);
+}
+.fix .n {
+  grid-row: span 2;
+  text-align: right;
+  font-size: 26px;
+  font-weight: 600;
+  font-stretch: 112%;
+  line-height: 1.1;
+}
+.fix .n small {
+  display: block;
+  font: 400 13px/1.4 var(--sans);
+  color: var(--ink2);
+}
+.fix a {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.fix a:hover {
+  color: var(--act);
+  text-decoration: underline;
+}
+
+/* Tiempo de corrección contra el objetivo */
+.sla {
+  display: grid;
+  gap: 18px;
+}
+.sla-row {
+  display: grid;
+  gap: 7px;
+}
+.sla-top .num {
+  display: flex;
+  gap: 5px;
+}
+.sla-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sla-bar {
+  position: relative;
+  height: 10px;
+}
+.sla-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--act);
+  border-radius: 0 4px 4px 0;
+}
+.sla-bar.late span {
+  background: var(--bad);
+}
+.sla-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--soft);
+  border-radius: 0 4px 4px 0;
+}
+.sla-bar::after {
+  content: '';
+  position: absolute;
+  left: 66.66%;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--ink);
+}
+
+/* Tendencia */
+.sla-bar span {
+  transform-origin: left;
+}
+.hist i {
+  transform-origin: bottom;
+}
+.mini {
+  transform-origin: left;
+}
+.trend .bars {
+  transition: opacity 0.16s ease;
+}
+.chart:has(.day:hover) .day:not(:hover) .bars {
+  opacity: 0.38;
+}
+.chart {
+  display: block;
+  width: 100%;
+  height: 280px;
+  overflow: visible;
+}
+.trend text {
+  font-size: 12px;
+  fill: var(--ink2);
+}
+.trend .em {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.trend .grid {
+  stroke: var(--line);
+}
+.trend .base {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.trend .hit {
+  fill: transparent;
+}
+.trend .hit:hover,
+.trend .hit.on {
+  fill: var(--ink);
+  opacity: 0.07;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 12px;
+}
+#tip {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--page);
+  padding: 10px 12px;
+  border-radius: var(--r1);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 260px;
+}
+#tip b {
+  display: block;
+}
+
+.chart path {
+  fill: var(--c);
+}
+.tall {
+  max-height: 420px;
+  overflow: auto;
+}
+.new {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--r1);
+  background: var(--sel);
+  font-size: 12px;
+  font-weight: 600;
+}
+button.row {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+button.row:hover {
+  color: var(--act);
+  text-decoration: underline;
+}
+.t-pipe th:nth-child(3) {
+  width: 34%;
+}
+
+.sev button.row,
+.sev a {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+a.code {
+  color: inherit;
+  text-decoration: none;
+}
+a.code code {
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 3px;
+}
+a.code:hover {
+  color: var(--act);
+}
+a.code .i {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}

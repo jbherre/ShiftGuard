@@ -21,6 +21,17 @@ export interface ToolRun {
   reason?: string;
 }
 
+/** What was scanned, for consumers that only see the report (the AWS portal). */
+export interface ReportSource {
+  repository?: string;
+  /** Where the repository is, to link to its code. Missing for the other kinds. */
+  provider?: 'azure-repos' | 'github';
+  branch?: string;
+  commit?: string;
+  /** Pipeline (build definition) name. */
+  pipeline?: string;
+}
+
 /**
  * What the pipeline task publishes and the Azure DevOps tab reads.
  * Self-contained so the UI never has to parse SARIF.
@@ -28,6 +39,8 @@ export interface ToolRun {
 export interface ScanReport {
   schemaVersion: typeof REPORT_SCHEMA_VERSION;
   generatedAt: string;
+  /** Missing in reports older than 1.6. */
+  source?: ReportSource;
   gate: {
     status: GateStatus;
     threshold: FailThreshold;

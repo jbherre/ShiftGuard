@@ -1,0 +1,80 @@
+/* Only what the views inside Azure DevOps add to the shared design. */
+body {
+  margin: 0;
+}
+.host .instrument {
+  margin-top: 16px;
+}
+.host .d-head {
+  background: var(--page);
+}
+.dialog-body {
+  display: grid;
+  gap: 16px;
+}
+.snippet {
+  margin: 10px 0;
+  padding: 12px 14px;
+  overflow: auto;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.alert {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--fail);
+  border-radius: var(--r1);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.list small {
+  display: block;
+  color: var(--ink2);
+}
+.t-act {
+  text-align: right;
+}
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.sim-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.sim-now {
+  margin-top: 16px;
+  font-size: 16px;
+}
+.host.switch {
+  min-height: 0;
+  padding: 16px 24px 0;
+}
+
+h1 + .scan {
+  margin-top: 8px;
+}

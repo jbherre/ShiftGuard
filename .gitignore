@@ -1,7 +1,9 @@
 # Dependencies and build output
 node_modules/
 dist/
+dist-demo/
 coverage/
+test-results/
 *.tsbuildinfo
 *.vsix
 

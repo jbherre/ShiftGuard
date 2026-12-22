@@ -10,9 +10,22 @@
 > results into a single SARIF, applies your policy and time-boxed exceptions, and gates the
 > build by severity. Every run gets a **ShiftGuard** tab to explore the findings.
 
-![ShiftGuard tab on a pipeline run](docs/images/shiftguard-tab.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/portal-overview-dark.png" />
+  <img src="docs/images/portal-overview-light.png" alt="ShiftGuard portal: one lane per repository, one cell per finding, and the fixes that open the gate" />
+</picture>
 
-🚧 **Status:** Phase 1 (MVP): the task, the tab and the demo work. The extension is in private preview on the Marketplace.
+<sub>The web portal with sample data. Each cell is a finding; what sits left of the post stops the build. Mark a fix and see which pipeline opens.</sub>
+
+| Part                                         | Status                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------- |
+| Pipeline task, pull requests, scanners       | Working. Private preview on the Marketplace                                 |
+| Build tab and project hub                    | Working. The new interface shown here ships with the next extension release |
+| AWS: reports, history and Security Hub       | Working, optional                                                           |
+| Web portal: overview, pipelines and findings | Deployed to a test account, optional                                        |
+| Exceptions and audit in the portal           | Next                                                                        |
+
+[A quick tour](#a-quick-tour) · [How it works](#how-it-works) · [Installation](#installation) · [Configuration](#configuration-shiftguardyml) · [Security](#security-design) · [Development](#development) · [Documentation](docs/README.md)
 
 ## Why
 
@@ -21,26 +34,56 @@ own severity scale and its own way to ignore things. Findings get ignored foreve
 knows who accepted which risk. ShiftGuard puts one policy, one report and one exception process
 in front of all of them.
 
+## A quick tour
+
+### Know what to fix first
+
+130 findings are not 130 tasks. ShiftGuard groups them by the change that closes them and puts
+first the ones that unblock builds. Open any finding to see the smallest upgrade that fixes it.
+
+![A finding in the portal: how to fix it, where it is and when it is due](docs/images/portal-finding.png)
+
+### On every pipeline run
+
+The **ShiftGuard** tab shows what stopped the build, file by file, and lets you ask for an
+exception.
+
+![ShiftGuard tab of a build: lanes per file and the fixes that open the gate](docs/images/build-tab.png)
+
+### For the whole project
+
+The hub compares pipelines and simulates another policy before you change `shiftguard.yml`.
+
+![Project hub with the policy simulator, dark theme](docs/images/hub-dark.png)
+
+### Also
+
+|                                                           One pipeline and its latest scans                                                            |                                      On your phone                                      |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------: |
+| <img src="docs/images/portal-pipeline.png" width="560" alt="One pipeline: its fixes, its gate and how many findings stopped each of the last scans" /> | <img src="docs/images/portal-phone.png" width="200" alt="Portal overview on a phone" /> |
+
+English and Spanish, light and dark, keyboard friendly, and tested against WCAG 2.2 AA with axe.
+
 ## How it works
 
 ```mermaid
 flowchart LR
-    dev[Developer push / PR] --> pipe[Azure Pipeline]
-    subgraph agent[Linux agent]
-        task[ShiftGuard@1 task]
-        lock[(tools.lock.json<br/>pinned versions + SHA-256)]
-        trivy[Trivy<br/>dependencies / CVEs]
-        checkov[Checkov<br/>IaC / Dockerfile]
-        task -- verify and install --> lock
-        task --> trivy & checkov
-        trivy & checkov -- SARIF --> norm[Normalize<br/>severity, fingerprints]
-        norm --> policy[shiftguard.yml<br/>exclude, overrides, exceptions]
+    dev[Push or pull request] --> task
+    subgraph ado[Azure DevOps]
+        task[ShiftGuard@1 task] --> scan[Trivy, Checkov,<br/>Gitleaks, Opengrep]
+        scan -- SARIF --> norm[Normalize]
+        norm --> policy[Policy and exceptions<br/>shiftguard.yml]
         policy --> gate{Severity gate}
+        gate --> views[Build tab, hub<br/>and PR comment]
     end
-    pipe --> task
-    gate -- pass / fail --> pipe
-    gate --> out[Run summary · pipeline issues<br/>CodeAnalysisLogs SARIF · report attachment]
-    out --> tab[ShiftGuard tab<br/>React + azure-devops-ui]
+    subgraph aws[AWS, optional]
+        s3[(S3 reports)] --> ingest[Lambda ingest]
+        ingest --> db[(DynamoDB)]
+        ingest --> hub[Security Hub]
+        db --> api[Lambda API]
+        api --> portal[Web portal]
+    end
+    gate -- report, OIDC --> s3
 ```
 
 1. **Install, verified.** Scanner versions are pinned in `tools.lock.json` (bundled in the task).
@@ -91,7 +134,14 @@ The log shows where each effective setting came from.
 ### AWS Security Hub (optional)
 
 Send each main-branch report to AWS Security Hub with temporary credentials (OIDC, no stored
-keys). Terraform in `infra/` creates everything; the guide is [docs/AWS.md](docs/AWS.md) (Spanish).
+keys). Terraform in `infra/` creates everything; the guide, with each AWS service, its cost and its
+limits, is [docs/AWS.md](docs/AWS.md) (Spanish).
+
+### Web portal (optional)
+
+One place for the pipelines of every project, with sign-in, MFA and roles. You can
+also try it on your computer with sample data (see [Development](#development)). Guide:
+[docs/PORTAL.md](docs/PORTAL.md) (Spanish).
 
 ### Project hub
 
@@ -187,6 +237,8 @@ Full process: [docs/security/exception-management.md](docs/security/exception-ma
 - **Supply chain:** pinned scanner versions with SHA-256 checks; pinned npm dependencies with
   install scripts disabled; GitHub Actions pinned by commit; CodeQL and OpenSSF Scorecard;
   Dependabot with a cooldown.
+- **Portal:** no tokens in the browser, a strict Content Security Policy with Trusted Types, and
+  every page tested in a real browser under that policy.
 - **Untrusted input:** SARIF and the report attachment are validated with schemas and size
   limits; file paths cannot escape the repository; only `https` links are rendered.
 - **Dogfooding:** the CI scans this repository with the task built in the same run.
@@ -205,10 +257,14 @@ about 130 findings, and one is suppressed by a risk acceptance.
 ```text
 packages/core     SARIF normalization, policy, exceptions and gate (pure TypeScript, 99% coverage)
 tasks/shiftguard  The ShiftGuard@1 pipeline task (azure-pipelines-task-lib)
-ui                The ShiftGuard tab (React 16 + azure-devops-ui, the versions Azure DevOps hosts)
+packages/design   Shared interface: components, themes, motion and texts in two languages (React 19)
+ui                The build tab and the project hub, inside Azure DevOps
+portal            The web portal (React 19 + Vite, static)
+services          AWS Lambdas: report ingestion and the portal API
 demo              Intentionally vulnerable sample and its pipeline
 docs              Plan, architecture, ADRs, threat model, exception process
-infra             AWS backend with Terraform (Phase 3)
+infra             AWS infrastructure with Terraform
+design            Approved interface prototype (Spanish)
 ```
 
 ## Development
@@ -218,7 +274,10 @@ nvm use                  # Node 24 LTS
 npm ci                   # lockfile only, install scripts disabled
 npm run verify           # format, lint, typecheck, tests with coverage
 npm run package          # builds the task and the UI, creates .out/*.vsix
-npm run dev -w @shiftguard/ui   # the tab with a sample report at http://localhost:5173
+npm run dev -w @shiftguard/ui          # build tab and hub (?view=hub), http://localhost:5173
+npm run dev -w @shiftguard/portal      # portal with sample data, no AWS, http://localhost:5174
+npm run e2e -w @shiftguard/portal      # real browser and accessibility tests (needs Google Chrome)
+npm run screenshots -w @shiftguard/portal   # retakes the images of this page
 ```
 
 ### Releasing
@@ -236,13 +295,15 @@ creates a local commit and the `vX.Y.Z` tag; pushing them is up to you.
 
 ## Roadmap
 
-| Phase | Scope                                                                                |
-| ----- | ------------------------------------------------------------------------------------ |
-| 1     | Task with Trivy and Checkov, SARIF, gate, exceptions, run tab, demo ✅               |
-| 2     | Gitleaks and Opengrep, pull request integration, project hub with trends ✅          |
-| 3     | AWS: Security Hub (ASFF), S3 for SARIF, Inspector for ECR, OIDC with no stored keys  |
-| 4     | Web portal: exception workflow, dashboards, Entra ID sign-in                         |
-| 5–6   | Azure DevOps posture management and standardized repos and pipelines from blueprints |
+| Phase | Scope                                                                                  |
+| ----- | -------------------------------------------------------------------------------------- |
+| 1     | Task with Trivy and Checkov, SARIF, gate, exceptions, run tab, demo ✅                 |
+| 2     | Gitleaks and Opengrep, pull request integration, project hub with trends ✅            |
+| 3     | AWS: Security Hub (ASFF), S3 for SARIF, Inspector for ECR, OIDC with no stored keys ✅ |
+| 4     | Web portal: findings and fixes ✅, exceptions, audit, reminders                        |
+| 5–6   | Azure DevOps posture management and standardized repos and pipelines from blueprints   |
+
+All the documentation, by topic: [docs/README.md](docs/README.md).
 
 Details: [docs/PLAN.md](docs/PLAN.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 [docs/POSTURE.md](docs/POSTURE.md) · [docs/PROVISIONING.md](docs/PROVISIONING.md) ·

@@ -6,7 +6,9 @@ export default defineConfig({
       'packages/*/test/**/*.test.ts',
       'tasks/*/test/**/*.test.ts',
       'services/*/test/**/*.test.ts',
-      'ui/test/**/*.test.ts',
+      'ui/test/**/*.test.{ts,tsx}',
+      'packages/*/test/**/*.test.tsx',
+      'portal/test/**/*.test.{ts,tsx}',
     ],
     coverage: {
       provider: 'v8',
@@ -15,8 +17,11 @@ export default defineConfig({
         'tasks/shiftguard/src/**/*.ts',
         'packages/updater/src/**/*.ts',
         'services/*/src/**/*.ts',
-        // React views are checked in the browser harness; their logic lives in shared/.
         'ui/src/shared/**/*.ts',
+        // Views are checked in a real browser (portal/e2e); this is the logic they draw.
+        'packages/design/src/*.ts',
+        'packages/design/src/components/**/*.tsx',
+        'portal/src/*.ts',
       ],
       // index.ts only wires azure-pipelines-task-lib; covered by the end-to-end pipeline run.
       // cli.ts files only wire I/O (GitHub API, downloads, cosign); exercised by real runs.
@@ -26,6 +31,8 @@ export default defineConfig({
         'packages/updater/src/cli.ts',
         // handler.ts only wires the AWS SDK clients; exercised by the deployed Lambda.
         'services/*/src/handler.ts',
+        // Animations need a real layout engine: checked in portal/e2e.
+        'packages/design/src/motion.ts',
       ],
       thresholds: {
         lines: 90,

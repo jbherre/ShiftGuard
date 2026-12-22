@@ -37,6 +37,7 @@ function env(name: string): string {
 
 const SCANS_TABLE = env('SCANS_TABLE');
 const FINDINGS_TABLE = env('FINDINGS_TABLE');
+const PIPELINES_TABLE = env('PIPELINES_TABLE');
 const REPORTS_BUCKET = env('REPORTS_BUCKET');
 
 function log(message: string, fields: Record<string, unknown> = {}): void {
@@ -79,6 +80,9 @@ function ports(ctx: AsffContext): Ports {
     },
     async putScan(scan) {
       await db.send(new PutCommand({ TableName: SCANS_TABLE, Item: scan }));
+    },
+    async putPipeline(record) {
+      await db.send(new PutCommand({ TableName: PIPELINES_TABLE, Item: record }));
     },
     async listFindings(pipeline) {
       const items: StoredFinding[] = [];
