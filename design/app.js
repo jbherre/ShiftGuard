@@ -352,7 +352,9 @@ let setPause, morph = null;
 let toastT; const toast = (m) => { $('#toast').textContent = m; M.pop($('#toast')); clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').textContent = ''; }, 5000); };
 function render(b) {
   const app = $('#app'); chosen.clear(); planAll = false; $('#tip').hidden = true;
-  app.innerHTML = b.startsWith('pipeline-') ? pipeView(b.slice(9)) : b === 'entrar-fallo' ? VIEWS.entrar(true) : (VIEWS[b] || VIEWS.inicio)();
+  /* La dirección solo elige entre vistas y pipelines conocidos; su texto nunca llega al HTML. */
+  const pipe = PIPES.find((p) => `pipeline-${p.name}` === b), view = Object.keys(VIEWS).find((k) => k === b) ?? 'inicio';
+  app.innerHTML = pipe ? pipeView(pipe.name) : b === 'entrar-fallo' ? VIEWS.entrar(true) : b.startsWith('pipeline-') ? VIEWS.pipelines() : VIEWS[view]();
   if (animated.has(b)) $$('.intro', app).forEach((n) => n.classList.remove('intro')); animated.add(b);
   const first = $('.lanes.intro', app); if (first) M.arrive(first);
   M.onView($('#trend'), () => M.grow($$('#trend .bars'), 'scaleY(0)', 14));
