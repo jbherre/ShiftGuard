@@ -31,7 +31,7 @@ flowchart LR
 | SSM Parameter Store | Configuración de la API, sin secretos                                            | Portal         |
 | Inspector           | Revisa imágenes de contenedor en ECR                                             | Apagado        |
 
-La parte **Ingesta** funciona hoy. La parte **Portal** está escrita en Terraform y aún no se ha desplegado.
+`terraform apply` crea las dos partes. El portal necesita además el [paso 5](#5-publicar-el-portal).
 
 ```mermaid
 flowchart LR
@@ -74,6 +74,7 @@ El GUID de la organización está en `https://dev.azure.com/<organización>/_api
 export AWS_PROFILE=<perfil>
 npm ci
 npm run build -w @shiftguard/ingest
+npm run build -w @shiftguard/api
 
 # Una sola vez: bucket del estado de Terraform
 cd infra/bootstrap
@@ -143,6 +144,26 @@ En Security Hub, filtra por **Product name = ShiftGuard**. Si no aparece nada:
 | Excepción vencida       | Workflow `NEW`                               |
 
 El estado de workflow solo cambia en esas transiciones; lo que edite un analista se respeta.
+
+## 5. Publicar el portal
+
+Desde la raíz del repositorio, con `BUCKET` y `DISTRIBUTION` tomados de las salidas `portal_bucket` y `portal_distribution_id`:
+
+```bash
+npm run build -w @shiftguard/portal
+aws s3 cp portal/dist/assets "s3://$BUCKET/assets" --recursive --cache-control "public, max-age=31536000, immutable"
+aws s3 cp portal/dist "s3://$BUCKET" --recursive --exclude "assets/*" --cache-control "no-cache"
+aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*"
+```
+
+Crea cada usuario y asígnale un rol: `Viewer`, `Developer`, `SecurityApprover`, `RiskOwner` o `Admin`. Cognito le envía una contraseña temporal que vence a los 3 días.
+
+```bash
+aws cognito-idp admin-create-user --user-pool-id "$USER_POOL" --username persona@example.com --user-attributes Name=email,Value=persona@example.com Name=email_verified,Value=true --desired-delivery-mediums EMAIL
+aws cognito-idp admin-add-user-to-group --user-pool-id "$USER_POOL" --username persona@example.com --group-name Viewer
+```
+
+La dirección está en la salida `portal_url`. El portal se llena con el primer reporte que llegue después de instalarlo.
 
 ## Costo
 

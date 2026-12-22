@@ -166,7 +166,7 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 
 **Aceptación:** un usuario `Developer` no puede aprobar excepciones y nadie aprueba la suya (403 probado en pruebas); una excepción añadida a mano al YAML sin pasar por el registro no suprime el hallazgo; el portal obtiene A+ en securityheaders.com y pasa un escaneo OWASP ZAP sin hallazgos altos; pruebas e2e con Playwright en verde.
 
-**Avance de 4a:** la API, el portal y la infraestructura están escritos y probados. Falta desplegar, crear los usuarios y pasar OWASP ZAP sobre el sitio real.
+**Avance de 4a:** construido, probado y desplegado en una cuenta de prueba. Falta comprobar el login con un usuario real y pasar OWASP ZAP.
 
 ### Fase 5 — ShiftGuard Posture + Blueprints (seguridad de Azure DevOps)
 

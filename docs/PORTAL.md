@@ -2,7 +2,7 @@
 
 Reúne los pipelines de todos los proyectos y responde tres preguntas: qué está detenido, qué arreglo lo abre y qué está por vencer.
 
-> **Estado:** construido y probado con datos de ejemplo. Aún no está desplegado en AWS.
+> **Estado:** desplegado en una cuenta de prueba. Para instalarlo en la tuya: [AWS.md](AWS.md#5-publicar-el-portal).
 
 ## Verlo en tu computador
 

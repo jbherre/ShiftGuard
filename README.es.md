@@ -23,7 +23,7 @@
 | Tarea de pipeline, pull requests y escáneres | Funciona. Vista previa privada en el Marketplace                          |
 | Pestaña del build y hub del proyecto         | Funciona. La interfaz nueva de estas imágenes sale con la próxima versión |
 | AWS: reportes, historial y Security Hub      | Funciona, opcional                                                        |
-| Portal web: resumen, pipelines y hallazgos   | Construido y probado, aún sin desplegar                                   |
+| Portal web: resumen, pipelines y hallazgos   | Desplegado en una cuenta de prueba, opcional                              |
 | Excepciones y auditoría en el portal         | Siguiente entrega                                                         |
 
 [Recorrido rápido](#recorrido-rápido) · [Cómo funciona](#cómo-funciona) · [Instalación](#instalación) · [Desarrollo](#desarrollo) · [Documentación](docs/README.md)
@@ -149,7 +149,7 @@ Envía el reporte de cada build de la rama principal a AWS Security Hub con cred
 
 ### Portal web (opcional)
 
-Un solo lugar para los pipelines de todos los proyectos, con inicio de sesión, MFA y roles. Aún no está desplegado; puedes probarlo en tu computador con datos de ejemplo (ver [Desarrollo](#desarrollo)). Guía: [docs/PORTAL.md](docs/PORTAL.md).
+Un solo lugar para los pipelines de todos los proyectos, con inicio de sesión, MFA y roles. También puedes probarlo en tu computador con datos de ejemplo (ver [Desarrollo](#desarrollo)). Guía: [docs/PORTAL.md](docs/PORTAL.md).
 
 ### Hub del proyecto
 
@@ -314,13 +314,13 @@ corto. Si todo sale bien, crea un commit local y la etiqueta `vX.Y.Z`; el push l
 
 ## Hoja de ruta
 
-| Fase | Alcance                                                                                       |
-| ---- | --------------------------------------------------------------------------------------------- |
-| 1    | Tarea con Trivy y Checkov, SARIF, gate, excepciones, pestaña del run y demo ✅                |
-| 2    | Gitleaks y Opengrep, integración con pull requests, hub de proyecto con tendencias ✅         |
-| 3    | AWS: Security Hub (ASFF), S3 para SARIF, Inspector para ECR y OIDC sin llaves guardadas ✅    |
-| 4    | Portal web: hallazgos y arreglos (construido, sin desplegar), excepciones, auditoría y avisos |
-| 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints        |
+| Fase | Alcance                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------ |
+| 1    | Tarea con Trivy y Checkov, SARIF, gate, excepciones, pestaña del run y demo ✅             |
+| 2    | Gitleaks y Opengrep, integración con pull requests, hub de proyecto con tendencias ✅      |
+| 3    | AWS: Security Hub (ASFF), S3 para SARIF, Inspector para ECR y OIDC sin llaves guardadas ✅ |
+| 4    | Portal web: hallazgos y arreglos ✅, excepciones, auditoría y avisos                       |
+| 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints     |
 
 Toda la documentación, por tema: [docs/README.md](docs/README.md).
 
