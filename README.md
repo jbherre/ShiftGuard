@@ -12,7 +12,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/portal-overview-dark.png" />
-  <img src="docs/images/portal-overview-light.png" alt="ShiftGuard portal: one lane per pipeline, one cell per finding, and the fixes that open the gate" />
+  <img src="docs/images/portal-overview-light.png" alt="ShiftGuard portal: one lane per repository, one cell per finding, and the fixes that open the gate" />
 </picture>
 
 <sub>The web portal with sample data. Each cell is a finding; what sits left of the post stops the build. Mark a fix and see which pipeline opens.</sub>

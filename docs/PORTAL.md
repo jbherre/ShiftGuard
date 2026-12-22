@@ -1,6 +1,6 @@
 # Portal web
 
-Reúne los pipelines de todos los proyectos y responde tres preguntas: qué está detenido, qué arreglo lo abre y qué está por vencer.
+Reúne los repositorios de todos los proyectos, con los pipelines que los escanean, y responde tres preguntas: qué está detenido, qué arreglo lo abre y qué está por vencer.
 
 > **Estado:** desplegado en una cuenta de prueba. Para instalarlo en la tuya: [AWS.md](AWS.md#5-publicar-el-portal).
 
@@ -28,13 +28,13 @@ Abre <http://localhost:5174> y pulsa **Iniciar sesión**. No necesita AWS ni cue
 
 | Elemento        | Significado                                                                             |
 | --------------- | --------------------------------------------------------------------------------------- |
-| Carril          | Un pipeline, con su último escaneo de la rama principal                                 |
+| Carril          | Un repositorio, con los pipelines que lo escanean                                       |
 | Celda           | Un hallazgo; color y tamaño indican la severidad                                        |
 | Poste           | La política: lo de la izquierda detiene el build, lo de la derecha pasa con advertencia |
-| Poste en blanco | El pipeline está detenido                                                               |
-| Poste en verde  | El pipeline pasa                                                                        |
+| Poste en blanco | Algún pipeline del repositorio está detenido                                            |
+| Poste en verde  | Todos sus pipelines pasan                                                               |
 
-En **Qué abre la compuerta**, marca uno o varios arreglos. Se vacían las celdas que cierran y se ve qué pipelines se abrirían. Es una simulación: no cambia nada en tus repositorios.
+En **Qué abre la compuerta**, marca uno o varios arreglos. Se vacían las celdas que cierran y se ve qué repositorios se abrirían. Es una simulación: no cambia nada en tus repositorios.
 
 Más abajo están la tendencia de 30 días, el tiempo medio de corrección y los hallazgos por vencer.
 
@@ -46,6 +46,20 @@ Más abajo están la tendencia de 30 días, el tiempo medio de corrección y los
 | Alta      |                 30 |
 | Media     |                 90 |
 | Baja      |                180 |
+
+## Repositorios
+
+![Lista de repositorios con sus pipelines](images/portal-repositories.png)
+
+Si dos pipelines encuentran el mismo problema en un repositorio, cuenta una sola vez. La excepción es la tendencia de 30 días, que suma los escaneos de cada pipeline.
+
+### Un repositorio
+
+![Un repositorio con sus arreglos y sus archivos vulnerables](images/portal-repository.png)
+
+- **Código vulnerable:** los archivos con hallazgos, del peor al mejor. Elige uno para ver solo los suyos.
+- **Ver el código:** abre el archivo en Azure Repos o GitHub, en la línea y el commit que se escanearon. Necesitas permiso para leer ese repositorio.
+- El nombre del repositorio y los enlaces llegan con la extensión 1.6 o posterior. Antes de eso, cada pipeline aparece por separado.
 
 ## Un pipeline
 
@@ -61,11 +75,21 @@ Aquí cada carril es un arreglo. A la derecha está el estado de la compuerta y 
 - Los filtros y el hallazgo abierto quedan en la dirección: copia el enlace y otra persona con acceso verá lo mismo.
 - El panel propone la actualización más pequeña que corrige el hallazgo y, aparte, la que cierra más hallazgos del mismo paquete.
 
+## Administración
+
+![Panel de administración](images/portal-admin.png)
+
+Solo la ve el rol `Admin`. Permite elegir entre los datos reales y unos de ejemplo, para mostrar el portal sin enseñar los tuyos. El cambio afecta solo a tu sesión y un aviso lo recuerda en todas las páginas. También muestra qué pipelines envían reportes y cuándo llegó el último.
+
+## Demo pública
+
+`npm run build:demo -w @shiftguard/portal` crea un sitio estático con datos inventados, sin login ni servidor. El flujo [demo.yml](../.github/workflows/demo.yml) lo publica en GitHub Pages al fusionar en `main`, si Pages está activado en el repositorio con origen _GitHub Actions_.
+
 ## Teclado
 
 | Tecla            | Acción                                    |
 | ---------------- | ----------------------------------------- |
-| `⌘ K` o `Ctrl K` | Buscar pipelines, hallazgos y páginas     |
+| `⌘ K` o `Ctrl K` | Buscar repositorios, hallazgos y páginas  |
 | `J` / `K`        | Hallazgo siguiente / anterior en el panel |
 | `Esc`            | Cerrar el panel o la búsqueda             |
 

@@ -15,6 +15,7 @@
 | Conocer el plan y lo que falta                    | [PLAN.md](PLAN.md)                                                   |
 | Entender las métricas                             | [METRICS.md](METRICS.md)                                             |
 | Leer lo planeado para la Fase 5                   | [POSTURE.md](POSTURE.md), [PROVISIONING.md](PROVISIONING.md)         |
+| Ver la propuesta de ramas, nombres y autoservicio | [REPOSITORY-STANDARD.md](REPOSITORY-STANDARD.md)                     |
 
 ## Decisiones técnicas
 

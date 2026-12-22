@@ -13,7 +13,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/portal-overview-dark.png" />
-  <img src="docs/images/portal-overview-light.png" alt="Portal de ShiftGuard: un carril por pipeline, una celda por hallazgo y los arreglos que abren la compuerta" />
+  <img src="docs/images/portal-overview-light.png" alt="Portal de ShiftGuard: un carril por repositorio, una celda por hallazgo y los arreglos que abren la compuerta" />
 </picture>
 
 <sub>El portal web con datos de ejemplo. Cada celda es un hallazgo; lo que queda a la izquierda del poste detiene el build. Marca un arreglo y mira qué pipeline se abre.</sub>
