@@ -30,8 +30,8 @@
   --warn: #775800;
   --r1: 4px;
   --r2: 10px;
-  --sans: Archivo, 'Segoe UI', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', Consolas, Menlo, monospace;
+  --sans: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', Consolas, Menlo, monospace;
   --gut: max(clamp(16px, 4vw, 56px), calc((100vw - 1360px) / 2));
 }
 :root[data-theme='dark'] {

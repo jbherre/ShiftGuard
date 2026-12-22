@@ -7,6 +7,10 @@
   }
 }
 @media (max-width: 1000px) {
+  /* A long state wraps instead of widening the page. */
+  .lane .st {
+    white-space: normal;
+  }
   .two {
     grid-template-columns: minmax(0, 1fr);
   }

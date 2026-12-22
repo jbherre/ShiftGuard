@@ -47,6 +47,19 @@ test('finds a pipeline only with the keyboard', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('base-image');
 });
 
+test('uses its own fonts, the same on every system', async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('pipelines');
+  const loaded = await page.evaluate(async () => {
+    const family = getComputedStyle(document.body).fontFamily.split(',')[0] ?? '';
+    await document.fonts.ready;
+    return [...document.fonts].some(
+      (face) => face.status === 'loaded' && family.includes(face.family.replaceAll('"', '')),
+    );
+  });
+  expect(loaded).toBe(true);
+});
+
 test('remembers the language and the theme', async ({ page }) => {
   await signIn(page);
   await page.getByRole('button', { name: /ver en español/ }).click();
