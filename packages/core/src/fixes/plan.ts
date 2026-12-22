@@ -9,6 +9,8 @@ export * from './versions.js';
 export interface PlanFinding {
   fingerprint: string;
   pipeline?: string | undefined;
+  /** Where the code lives. With it, one change counts once for all the pipelines that scan it. */
+  repository?: string | undefined;
   tool: string;
   ruleId: string;
   title: string;
@@ -49,7 +51,7 @@ export function fixKey(f: PlanFinding): string {
   const kind = fixKind(f);
   const what =
     kind === 'package' ? [f.packageName, f.installedVersion ?? ''] : [f.file ?? `rule ${f.ruleId}`];
-  return [f.pipeline ?? '', kind, ...what].join('|');
+  return [f.repository ?? f.pipeline ?? '', kind, ...what].join('|');
 }
 
 /** Whether applying the fix (its target version) closes this finding of its group. */

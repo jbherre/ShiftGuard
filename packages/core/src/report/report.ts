@@ -24,6 +24,8 @@ export interface ToolRun {
 /** What was scanned, for consumers that only see the report (the AWS portal). */
 export interface ReportSource {
   repository?: string;
+  /** Where the repository is, to link to its code. Missing for the other kinds. */
+  provider?: 'azure-repos' | 'github';
   branch?: string;
   commit?: string;
   /** Pipeline (build definition) name. */

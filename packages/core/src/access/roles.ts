@@ -5,6 +5,7 @@ export type Role = (typeof ROLES)[number];
 /** What each role may do. Every API route names one of these; there is no default. */
 const PERMISSIONS = {
   'posture:read': ROLES,
+  'portal:manage': ['Admin'],
 } as const satisfies Record<string, readonly Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 

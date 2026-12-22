@@ -67,6 +67,7 @@ export const reportSchema = z.object({
   source: z
     .object({
       repository: text(250).optional(),
+      provider: z.enum(['azure-repos', 'github']).optional(),
       branch: text(250).optional(),
       commit: z
         .string()
