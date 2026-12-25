@@ -1,5 +1,7 @@
 # Pinned rule sets
 
+**English** · [Español](README.es.md)
+
 Files here ship inside the task (`dist/rules`) and are passed to the scanners explicitly, so a
 repository under scan cannot change or disable the rules.
 

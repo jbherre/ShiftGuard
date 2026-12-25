@@ -1,111 +1,113 @@
-# ShiftGuard — Tecnologías
+# ShiftGuard — Technologies
 
-Versiones vigentes a diciembre de 2026. Se fijan exactas en los `package.json` y en `tools.lock.json`, y Dependabot las actualiza.
+**English** · [Español](TECH-STACK.es.md)
 
-## Lenguajes y runtime
+Versions current as of December 2026. They are pinned exactly in the `package.json` files and in `tools.lock.json`, and Dependabot updates them.
 
-| Tecnología      | Versión                             | Dónde                        | Por qué                                                                                                                             |
-| --------------- | ----------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript      | 6.0                                 | Todo el código               | Tipado estricto; un solo lenguaje para tarea, UI, backend y portal. Se usa 6.0 y no 7.x porque `typescript-eslint` aún no soporta 7 |
-| Node.js         | 24 LTS (respaldo 20 en la tarea)    | Tarea, Lambdas, tooling      | Node 20 ya no tiene soporte ([ADR 0003](adr/0003-node-runtime.md))                                                                  |
-| HCL (Terraform) | Terraform ≥ 1.10, proveedor AWS 6.x | `infra/`                     | Infraestructura como código, fácil de crear y destruir                                                                              |
-| YAML            | —                                   | Pipelines y `shiftguard.yml` | Formato nativo de Azure Pipelines                                                                                                   |
+## Languages and runtime
 
-## Escáneres (Fases 1 y 2)
+| Technology      | Version                            | Where                          | Why                                                                                                                                      |
+| --------------- | ---------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript      | 6.0                                | All the code                   | Strict typing; one language for task, UI, backend and portal. 6.0 is used and not 7.x because `typescript-eslint` does not support 7 yet |
+| Node.js         | 24 LTS (fallback 20 in the task)   | Task, Lambdas, tooling         | Node 20 is no longer supported ([ADR 0003](adr/0003-node-runtime.md))                                                                    |
+| HCL (Terraform) | Terraform ≥ 1.10, AWS provider 6.x | `infra/`                       | Infrastructure as code, easy to create and destroy                                                                                       |
+| YAML            | —                                  | Pipelines and `shiftguard.yml` | Native format of Azure Pipelines                                                                                                         |
 
-| Herramienta            | Qué detecta                                     | Salida |
-| ---------------------- | ----------------------------------------------- | ------ |
-| Trivy (Aqua Security)  | Vulnerabilidades en dependencias e imágenes     | SARIF  |
-| Checkov (Prisma Cloud) | Malas configuraciones en Terraform y Dockerfile | SARIF  |
-| Gitleaks               | Secretos en el código                           | SARIF  |
-| Semgrep CE             | Patrones inseguros en el código                 | SARIF  |
+## Scanners (Phases 1 and 2)
 
-## Tarea de pipeline (`tasks/shiftguard`)
+| Tool                   | What it detects                               | Output |
+| ---------------------- | --------------------------------------------- | ------ |
+| Trivy (Aqua Security)  | Vulnerabilities in dependencies and images    | SARIF  |
+| Checkov (Prisma Cloud) | Misconfigurations in Terraform and Dockerfile | SARIF  |
+| Gitleaks               | Secrets in the code                           | SARIF  |
+| Semgrep CE             | Insecure patterns in the code                 | SARIF  |
 
-| Librería                       | Uso                                                                                |
-| ------------------------------ | ---------------------------------------------------------------------------------- |
-| `azure-pipelines-task-lib` 5.x | Inputs, ejecución segura de procesos (`ToolRunner`), comandos de logging, adjuntos |
-| `azure-pipelines-tool-lib` 2.x | Descarga y caché de binarios                                                       |
-| `zod` 4.x                      | Validación de `shiftguard.yml` y del SARIF                                         |
-| `yaml` 2.x                     | Parseo seguro de YAML                                                              |
-| `esbuild`                      | Empaqueta la tarea en un solo archivo (sin `node_modules` en el `.vsix`)           |
-| AWS SDK v3 (Fase 3)            | Subida a S3 y llamadas firmadas a la API                                           |
+## Pipeline task (`tasks/shiftguard`)
 
-## Interfaz (`packages/design`) — ver [ADR 0011](adr/0011-shared-interface.md)
+| Library                        | Use                                                                          |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `azure-pipelines-task-lib` 5.x | Inputs, safe process execution (`ToolRunner`), logging commands, attachments |
+| `azure-pipelines-tool-lib` 2.x | Download and caching of binaries                                             |
+| `zod` 4.x                      | Validation of `shiftguard.yml` and of the SARIF                              |
+| `yaml` 2.x                     | Safe YAML parsing                                                            |
+| `esbuild`                      | Bundles the task into a single file (no `node_modules` in the `.vsix`)       |
+| AWS SDK v3 (Phase 3)           | Upload to S3 and signed calls to the API                                     |
 
-La comparten el portal, la pestaña del build y el hub.
+## Interface (`packages/design`) — see [ADR 0011](adr/0011-shared-interface.md)
 
-| Tecnología               | Uso                                                                |
-| ------------------------ | ------------------------------------------------------------------ |
-| React 19                 | Componentes propios, sin librería visual                           |
-| CSS con variables        | Temas claro y oscuro, y el aspecto de Azure DevOps en la extensión |
-| SVG propio               | Compuerta, tendencia y demás gráficos                              |
-| Web Animations API       | Movimiento sin librerías                                           |
-| i18next                  | Español e inglés                                                   |
-| Archivo y JetBrains Mono | Tipografías, servidas desde el propio portal                       |
+Shared by the portal, the build tab and the hub.
 
-## Extensión de Azure DevOps (`ui/`)
+| Technology                 | Use                                                               |
+| -------------------------- | ----------------------------------------------------------------- |
+| React 19                   | Own components, no visual library                                 |
+| CSS with variables         | Light and dark themes, and the Azure DevOps look in the extension |
+| Own SVG                    | Gate, trend and other charts                                      |
+| Web Animations API         | Motion without libraries                                          |
+| i18next                    | Spanish and English                                               |
+| Archivo and JetBrains Mono | Fonts, served from the portal itself                              |
 
-| Librería                                                        | Uso                                                      |
-| --------------------------------------------------------------- | -------------------------------------------------------- |
-| `azure-devops-extension-sdk` 5.x + `azure-devops-extension-api` | Contexto del build, token de corta duración, REST de ADO |
-| esbuild                                                         | Un archivo por vista                                     |
-| `tfx-cli`                                                       | Empaquetado y publicación del `.vsix`                    |
+## Azure DevOps extension (`ui/`)
 
-## Backend en AWS (`services/`, Fase 3–4)
+| Library                                                         | Use                                        |
+| --------------------------------------------------------------- | ------------------------------------------ |
+| `azure-devops-extension-sdk` 5.x + `azure-devops-extension-api` | Build context, short-lived token, ADO REST |
+| esbuild                                                         | One file per view                          |
+| `tfx-cli`                                                       | Packaging and publishing of the `.vsix`    |
 
-| Servicio                        | Uso                                                            |
-| ------------------------------- | -------------------------------------------------------------- |
-| AWS Lambda (`nodejs24.x`)       | `ingest` y `api`; `scheduler` en la entrega 4c                 |
-| Cognito                         | Usuarios, MFA y roles del portal                               |
-| DynamoDB (on-demand)            | Escaneos, hallazgos, pipelines y sesiones                      |
-| S3                              | Reportes SARIF, estáticos del portal, estado de Terraform      |
-| CloudFront (+ WAF opcional)     | Entrada del portal, cabeceras de seguridad                     |
-| KMS                             | Cifrado de reportes y tablas                                   |
-| EventBridge Scheduler           | Vencimientos, revalidación KEV/EPSS, avisos                    |
-| SES / webhook de Teams          | Notificaciones                                                 |
-| Security Hub (ASFF)             | Hallazgos centralizados + auditoría de la propia cuenta (FSBP) |
-| Amazon Inspector + ECR          | Vulnerabilidades de imágenes de contenedor                     |
-| IAM OIDC provider               | Pipeline → AWS sin llaves (workload identity federation)       |
-| CloudWatch, CloudTrail, Budgets | Observabilidad, auditoría y control de costo                   |
+## AWS backend (`services/`, Phase 3–4)
 
-## Portal web (`portal/`, Fase 4) — ver [ADR 0002](adr/0002-portal-frontend-stack.md)
+| Service                         | Use                                                        |
+| ------------------------------- | ---------------------------------------------------------- |
+| AWS Lambda (`nodejs24.x`)       | `ingest` and `api`; `scheduler` in delivery 4c             |
+| Cognito                         | Portal users, MFA and roles                                |
+| DynamoDB (on-demand)            | Scans, findings, pipelines and sessions                    |
+| S3                              | SARIF reports, portal static files, Terraform state        |
+| CloudFront (+ optional WAF)     | Portal entry point, security headers                       |
+| KMS                             | Encryption of reports and tables                           |
+| EventBridge Scheduler           | Expirations, KEV/EPSS revalidation, notices                |
+| SES / Teams webhook             | Notifications                                              |
+| Security Hub (ASFF)             | Centralized findings + audit of the account itself (FSBP)  |
+| Amazon Inspector + ECR          | Container image vulnerabilities                            |
+| IAM OIDC provider               | Pipeline → AWS without keys (workload identity federation) |
+| CloudWatch, CloudTrail, Budgets | Observability, audit and cost control                      |
 
-| Librería             | Uso                                                |
-| -------------------- | -------------------------------------------------- |
-| Vite 8               | Sitio estático, sin servidor de páginas            |
-| TanStack Router      | Rutas y filtros en la dirección, validados con zod |
-| TanStack Query       | Datos del servidor y caché                         |
-| `@shiftguard/design` | Toda la interfaz                                   |
+## Web portal (`portal/`, Phase 4) — see [ADR 0002](adr/0002-portal-frontend-stack.md)
 
-## Identidad
+| Library              | Use                                                   |
+| -------------------- | ----------------------------------------------------- |
+| Vite 8               | Static site, no page server                           |
+| TanStack Router      | Routes and filters in the address, validated with zod |
+| TanStack Query       | Server data and cache                                 |
+| `@shiftguard/design` | The whole interface                                   |
 
-| Tecnología                   | Uso                                                                                                      |
+## Identity
+
+| Technology                   | Use                                                                                                      |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Amazon Cognito               | Login del portal (OIDC + PKCE), MFA y un grupo por rol ([ADR 0010](adr/0010-portal-identity-and-api.md)) |
-| Workload identity federation | Azure DevOps → AWS, sin secretos                                                                         |
-| Token del SDK de ADO         | Pestaña y hub, sin PAT                                                                                   |
+| Amazon Cognito               | Portal login (OIDC + PKCE), MFA and one group per role ([ADR 0010](adr/0010-portal-identity-and-api.md)) |
+| Workload identity federation | Azure DevOps → AWS, without secrets                                                                      |
+| ADO SDK token                | Tab and hub, without a PAT                                                                               |
 
-## Calidad, pruebas y seguridad del proyecto
+## Project quality, testing and security
 
-| Herramienta                                                | Uso                                           |
-| ---------------------------------------------------------- | --------------------------------------------- |
-| ESLint 10 + `typescript-eslint` + `eslint-plugin-security` | Reglas estrictas y de seguridad               |
-| Prettier                                                   | Formato                                       |
-| Vitest 5 + cobertura V8                                    | Pruebas unitarias (≥ 90 % en `core`)          |
-| Testing Library, Playwright, axe-core                      | Pruebas de UI, e2e y accesibilidad            |
-| OWASP ZAP (baseline)                                       | DAST contra el portal desplegado              |
-| CodeQL                                                     | SAST del propio código en GitHub              |
-| OpenSSF Scorecard                                          | Salud de la cadena de suministro del repo     |
-| Dependabot                                                 | Actualización de dependencias y acciones      |
-| Trivy (SBOM CycloneDX) + Sigstore cosign                   | SBOM y firma de artefactos                    |
-| ShiftGuard                                                 | Se escanea a sí mismo en el CI (_dogfooding_) |
+| Tool                                                       | Use                                 |
+| ---------------------------------------------------------- | ----------------------------------- |
+| ESLint 10 + `typescript-eslint` + `eslint-plugin-security` | Strict and security rules           |
+| Prettier                                                   | Formatting                          |
+| Vitest 5 + V8 coverage                                     | Unit tests (≥ 90 % in `core`)       |
+| Testing Library, Playwright, axe-core                      | UI, e2e and accessibility tests     |
+| OWASP ZAP (baseline)                                       | DAST against the deployed portal    |
+| CodeQL                                                     | SAST of our own code on GitHub      |
+| OpenSSF Scorecard                                          | Supply chain health of the repo     |
+| Dependabot                                                 | Updates of dependencies and actions |
+| Trivy (CycloneDX SBOM) + Sigstore cosign                   | SBOM and artifact signing           |
+| ShiftGuard                                                 | Scans itself in CI (_dogfooding_)   |
 
-## CI/CD y plataforma
+## CI/CD and platform
 
-| Tecnología                | Uso                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------- |
-| GitHub                    | Código público, PRs, CodeQL, Scorecard, Dependabot                                |
-| GitHub Actions            | Verificación rápida de cada PR (lint, tipos, pruebas)                             |
-| Azure Pipelines           | Build del `.vsix`, auto-escaneo, despliegue a AWS y publicación en el Marketplace |
-| Visual Studio Marketplace | Distribución de la extensión (publisher `jcbherre`)                               |
+| Technology                | Use                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| GitHub                    | Public code, PRs, CodeQL, Scorecard, Dependabot                                      |
+| GitHub Actions            | Fast verification of each PR (lint, types, tests)                                    |
+| Azure Pipelines           | Build of the `.vsix`, self-scan, deployment to AWS and publishing to the Marketplace |
+| Visual Studio Marketplace | Distribution of the extension (publisher `jcbherre`)                                 |

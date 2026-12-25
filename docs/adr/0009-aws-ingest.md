@@ -1,32 +1,34 @@
-# ADR 0009: Ingesta en AWS con OIDC, S3, Lambda y Security Hub
+# ADR 0009: Ingestion on AWS with OIDC, S3, Lambda and Security Hub
 
-- Estado: **aceptado** (2026-12-21)
+**English** · [Español](0009-aws-ingest.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
 
-La Fase 3 lleva los hallazgos de cada pipeline a AWS Security Hub sin guardar llaves de AWS en Azure DevOps ni en el repositorio. También debe crearse y destruirse con Terraform en una cuenta de demostración de bajo costo.
+## Context
 
-## Decisión
+Phase 3 takes the findings of each pipeline to AWS Security Hub without storing AWS keys in Azure DevOps or in the repository. It must also be created and destroyed with Terraform in a low-cost demo account.
 
-1. **Identidad:** un proveedor OIDC de IAM para `vstoken.dev.azure.com/<GUID de la organización>` y un rol que solo puede asumir **una** service connection (`sub` exacto, sin comodines). El rol solo tiene `s3:PutObject` en `reports/<organización>/<proyecto>/` y `kms:GenerateDataKey` a través de S3.
-2. **Subida:** un paso `AWSShellScript@1` de AWS Toolkit for Azure DevOps ejecuta `aws s3api put-object`. La tarea ShiftGuard no conoce AWS: solo publica la carpeta del reporte en `ShiftGuardReportDir`.
-3. **Ingesta:** S3 invoca una Lambda que trata el reporte como entrada no confiable (mismo esquema zod y límite de tamaño que la pestaña), guarda el estado en DynamoDB e importa los hallazgos en formato ASFF.
-4. **Estado al final:** DynamoDB se actualiza solo cuando Security Hub aceptó todo. Las transiciones (corregido, suprimido, reabierto) se calculan contra ese estado, así que un reintento las repite en vez de perderlas.
-5. **Reportes que se ignoran:** los de pull requests comparados con su rama destino y los de builds anteriores al último procesado. Ambos archivarían hallazgos que siguen en la rama.
-6. **Security Hub CSPM** se activa sin estándares por defecto, porque sus controles se cobran. Inspector queda apagado por defecto.
-7. **Terraform 1.10 o superior**, con estado en S3 y bloqueo nativo. `allowed_account_ids` impide aplicar en otra cuenta. `apply` lo ejecuta el dueño de la cuenta, no la CI.
+## Decision
 
-## Alternativas
+1. **Identity:** an IAM OIDC provider for `vstoken.dev.azure.com/<organization GUID>` and a role that only **one** service connection can assume (exact `sub`, no wildcards). The role only has `s3:PutObject` on `reports/<organization>/<project>/` and `kms:GenerateDataKey` through S3.
+2. **Upload:** an `AWSShellScript@1` step from AWS Toolkit for Azure DevOps runs `aws s3api put-object`. The ShiftGuard task knows nothing about AWS: it only publishes the report folder in `ShiftGuardReportDir`.
+3. **Ingestion:** S3 invokes a Lambda that treats the report as untrusted input (same zod schema and size limit as the tab), saves the state in DynamoDB and imports the findings in ASFF format.
+4. **State at the end:** DynamoDB is updated only when Security Hub has accepted everything. Transitions (fixed, suppressed, reopened) are computed against that state, so a retry repeats them instead of losing them.
+5. **Reports that are ignored:** those of pull requests compared with their target branch and those of builds older than the last one processed. Both would archive findings that are still on the branch.
+6. **Security Hub CSPM** is enabled without default standards, because their controls are charged. Inspector stays off by default.
+7. **Terraform 1.10 or later**, with state in S3 and native locking. `allowed_account_ids` prevents applying to another account. The account owner runs `apply`, not CI.
 
-| Opción                                               | Por qué no                                                                                                                                                                                           |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tarea `S3Upload@1` de AWS Toolkit                    | Llama a `HeadBucket` (exige `s3:ListBucket` sobre todo el bucket) y siempre envía una ACL, que un bucket con `BucketOwnerEnforced` rechaza salvo con `bucket-owner-full-control` y `s3:PutObjectAcl` |
-| Que ShiftGuard pida el token OIDC y llame a STS      | Más código propio que maneja credenciales y el SDK de AWS dentro de la tarea                                                                                                                         |
-| Enviar a Security Hub directamente desde el pipeline | El rol del pipeline podría escribir cualquier hallazgo de la cuenta, y no habría estado para detectar lo corregido                                                                                   |
-| OpenTofu                                             | El usuario prefiere Terraform; el código no usa nada exclusivo de ninguno                                                                                                                            |
+## Alternatives
 
-## Consecuencias
+| Option                                           | Why not                                                                                                                                                                                               |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `S3Upload@1` task from AWS Toolkit               | Calls `HeadBucket` (requires `s3:ListBucket` on the whole bucket) and always sends an ACL, which a `BucketOwnerEnforced` bucket rejects except with `bucket-owner-full-control` and `s3:PutObjectAcl` |
+| ShiftGuard requests the OIDC token and calls STS | More own code handling credentials, and the AWS SDK inside the task                                                                                                                                   |
+| Send to Security Hub directly from the pipeline  | The pipeline role could write any finding in the account, and there would be no state to detect what was fixed                                                                                        |
+| OpenTofu                                         | The user prefers Terraform; the code uses nothing exclusive to either                                                                                                                                 |
 
-- El agente necesita AWS CLI v2 (los agentes de Microsoft la incluyen).
-- Quien pueda usar la service connection puede subir reportes falsos **de su proyecto**; hay que limitarla a pipelines concretos (T34).
-- El cruce con Inspector por digest de imagen queda pendiente: el demo no publica imágenes.
+## Consequences
+
+- The agent needs AWS CLI v2 (Microsoft-hosted agents include it).
+- Whoever can use the service connection can upload fake reports **for their project**; it has to be limited to specific pipelines (T34).
+- Matching with Inspector by image digest is still pending: the demo publishes no images.

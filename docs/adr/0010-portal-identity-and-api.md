@@ -1,35 +1,37 @@
-# ADR 0010: Identidad, API y excepciones del portal
+# ADR 0010: Portal identity, API and exceptions
 
-- Estado: **aceptado** (2026-12-21)
-- Ajusta: [ADR 0001](0001-portal-hosting.md) y [ARCHITECTURE.md](../ARCHITECTURE.md)
-- El punto 6 lo ajusta el [ADR 0012](0012-request-engine.md)
+**English** · [Español](0010-portal-identity-and-api.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
+- Adjusts: [ADR 0001](0001-portal-hosting.md) and [ARCHITECTURE.md](../ARCHITECTURE.md)
+- Point 6 is adjusted by [ADR 0012](0012-request-engine.md)
 
-El diseño inicial suponía una organización de Azure DevOps conectada a Microsoft Entra ID. La organización de referencia usa cuentas Microsoft personales, y las aplicaciones de Entra no admiten esas cuentas para el recurso Azure DevOps. Por eso el portal no puede actuar en Azure DevOps con la identidad del usuario, y guardar un PAT no es aceptable.
+## Context
 
-## Decisión
+The initial design assumed an Azure DevOps organization connected to Microsoft Entra ID. The reference organization uses personal Microsoft accounts, and Entra applications do not allow those accounts for the Azure DevOps resource. So the portal cannot act in Azure DevOps with the user's identity, and storing a PAT is not acceptable.
 
-1. **Identidad:** Amazon Cognito, sin registro público, con MFA obligatorio (TOTP) y un grupo por rol. El API solo usa OpenID Connect estándar, así que Entra ID se puede federar después.
-2. **Cliente público con PKCE:** no hay secreto de cliente. El servidor canjea el código, valida el ID token y **descarta todos los tokens**: el portal no llama a nadie en nombre del usuario.
-3. **Sesión propia:** identificador aleatorio en una cookie `__Host-` con `SameSite=Strict`; en DynamoDB se guarda solo su hash. Vence a los 30 minutos de inactividad o a las 4 horas. La cookie del intento de login es `Lax`, porque debe volver en una redirección desde otro sitio.
-4. **Lambda con URL firmada, sin API Gateway:** CloudFront firma cada petición (OAC) y AWS rechaza cualquier otra. El navegador debe enviar el SHA-256 del cuerpo en `x-amz-content-sha256` cuando hay cuerpo.
-5. **Configuración en SSM:** la Lambda no puede recibir el dominio de CloudFront como variable de entorno, porque la distribución depende de la URL de la Lambda. Terraform escribe los valores, todos públicos, en un parámetro.
-6. **Excepciones sin PR (entrega 4b):** el registro del portal es la fuente de verdad y la tarea lee con OIDC las excepciones aprobadas. Si no puede leerlas, no suprime nada.
-7. **Auditoría con Object Lock (entrega 4b):** permitir solo `PutItem` no la hace inmutable, porque `PutItem` también reemplaza un registro existente.
-8. **"Escanear ahora"** sigue en el hub de Azure DevOps, donde el usuario ya tiene su identidad.
+## Decision
 
-## Alternativas
+1. **Identity:** Amazon Cognito, with no public sign-up, mandatory MFA (TOTP) and one group per role. The API only uses standard OpenID Connect, so Entra ID can be federated later.
+2. **Public client with PKCE:** there is no client secret. The server exchanges the code, validates the ID token and **discards all tokens**: the portal calls no one on the user's behalf.
+3. **Own session:** a random identifier in a `__Host-` cookie with `SameSite=Strict`; only its hash is stored in DynamoDB. It expires after 30 minutes of inactivity or after 4 hours. The cookie of the login attempt is `Lax`, because it must come back in a redirect from another site.
+4. **Lambda with a signed URL, without API Gateway:** CloudFront signs each request (OAC) and AWS rejects any other. The browser must send the SHA-256 of the body in `x-amz-content-sha256` when there is a body.
+5. **Configuration in SSM:** the Lambda cannot receive the CloudFront domain as an environment variable, because the distribution depends on the Lambda URL. Terraform writes the values, all public, to a parameter.
+6. **Exceptions without a PR (delivery 4b):** the portal registry is the source of truth and the task reads the approved exceptions with OIDC. If it cannot read them, it suppresses nothing.
+7. **Audit with Object Lock (delivery 4b):** allowing only `PutItem` does not make it immutable, because `PutItem` also replaces an existing record.
+8. **"Scan now"** stays in the Azure DevOps hub, where the user already has their identity.
 
-| Opción                          | Por qué no                                                                                                  |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Entra ID como login             | Exige un tenant propio y no aporta las identidades de Azure DevOps, que aquí no están en Entra              |
-| API Gateway HTTP API            | Su dirección pública se puede llamar sin pasar por CloudFront; añade un servicio sin aportar nada que falte |
-| Guardar los tokens en la sesión | Más daño si se filtra la tabla, y ninguna función los necesita                                              |
-| Tokens en el navegador          | Un XSS se los llevaría                                                                                      |
+## Alternatives
 
-## Consecuencias
+| Option                         | Why not                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Entra ID as login              | Requires an own tenant and does not provide the Azure DevOps identities, which are not in Entra here   |
+| API Gateway HTTP API           | Its public address can be called without going through CloudFront; adds a service with nothing missing |
+| Keep the tokens in the session | More damage if the table leaks, and no feature needs them                                              |
+| Tokens in the browser          | An XSS would take them                                                                                 |
 
-- Los usuarios del portal se crean aparte de los de Azure DevOps.
-- Un cambio de rol se aplica en el siguiente login, como máximo a las 4 horas.
-- Las passkeys quedan pendientes: hoy el segundo factor es una app de autenticación.
+## Consequences
+
+- Portal users are created separately from Azure DevOps users.
+- A role change applies at the next login, within 4 hours at most.
+- Passkeys are pending: today the second factor is an authenticator app.

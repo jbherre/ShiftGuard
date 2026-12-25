@@ -1,378 +1,380 @@
-# ShiftGuard — Plan maestro (arquitectura, seguridad y desarrollo)
+# ShiftGuard — Master plan (architecture, security and development)
 
-> Estado: **aprobado** el 2026-12-21. Los cambios posteriores se registran como ADR en [adr/](adr/).
-> Las decisiones marcadas como **[DECIDIR]** necesitan respuesta del dueño del proyecto.
+**English** · [Español](PLAN.es.md)
+
+> Status: **approved** on 2026-12-21. Later changes are recorded as ADRs in [adr/](adr/).
+> Decisions marked **[DECIDE]** need an answer from the project owner.
 >
-> Documentos relacionados:
+> Related documents:
 >
-> - [ARCHITECTURE.md](ARCHITECTURE.md): diagramas completos (contexto, contenedores, despliegue AWS, secuencias, datos, API, estructura).
-> - [security/exception-management.md](security/exception-management.md): proceso de excepciones de ciberseguridad.
-> - [adr/](adr/): decisiones de arquitectura.
-> - [POSTURE.md](POSTURE.md): ampliación a gestión de postura de Azure DevOps (Fase 5).
-> - [PROVISIONING.md](PROVISIONING.md): creación de repos, pipelines y permisos según estándar (Fase 5).
-> - [METRICS.md](METRICS.md): catálogo de métricas y mediciones.
+> - [ARCHITECTURE.md](ARCHITECTURE.md): full diagrams (context, containers, AWS deployment, sequences, data, API, structure).
+> - [security/exception-management.md](security/exception-management.md): cybersecurity exception process.
+> - [adr/](adr/): architecture decisions.
+> - [POSTURE.md](POSTURE.md): extension to Azure DevOps posture management (Phase 5).
+> - [PROVISIONING.md](PROVISIONING.md): creation of repos, pipelines and permissions from a standard (Phase 5).
+> - [METRICS.md](METRICS.md): catalog of metrics and measurements.
 
-## 1. Visión
+## 1. Vision
 
-ShiftGuard es una plataforma DevSecOps de código abierto con tres caras:
+ShiftGuard is an open source DevSecOps platform with three faces:
 
-1. **Extensión de Azure DevOps**: una tarea de pipeline (`ShiftGuard@1`) que ejecuta varios escáneres, normaliza todo a SARIF, aplica una política (severidad de bloqueo + excepciones) y muestra los hallazgos dentro de Azure DevOps.
-2. **Backend en AWS**: recibe los reportes de forma autenticada sin llaves (OIDC), los guarda, los envía a Security Hub y los cruza con Amazon Inspector.
-3. **Portal web**: consola central para ver la postura de seguridad de todos los repos, gestionar políticas y excepciones con flujo de aprobación, y lanzar escaneos.
+1. **Azure DevOps extension**: a pipeline task (`ShiftGuard@1`) that runs several scanners, normalizes everything to SARIF, applies a policy (blocking severity + exceptions) and shows the findings inside Azure DevOps.
+2. **AWS backend**: it receives the reports with authentication and no keys (OIDC), stores them, sends them to Security Hub and matches them with Amazon Inspector.
+3. **Web portal**: a central console to see the security posture of all repos, manage policies and exceptions with an approval flow, and start scans.
 
-Objetivo de portafolio: mostrar cómo se construye una herramienta de seguridad **que a su vez está construida de forma segura** (secure-by-design, mínimo privilegio, cero secretos estáticos, cadena de suministro verificable) y que se puede explicar decisión por decisión.
+Portfolio goal: show how to build a security tool **that is itself built securely** (secure-by-design, least privilege, zero static secrets, verifiable supply chain) and that can be explained decision by decision.
 
-### Fuera de alcance (por ahora)
+### Out of scope (for now)
 
-- Agentes Windows/macOS (solo Linux en el MVP).
-- Multi-tenant SaaS (el portal es _single-tenant_: cada quien despliega el suyo con Terraform).
-- Corrección automática de hallazgos.
+- Windows/macOS agents (Linux only in the MVP).
+- Multi-tenant SaaS (the portal is _single-tenant_: each user deploys their own with Terraform).
+- Automatic fixing of findings.
 
-## 2. Arquitectura
+## 2. Architecture
 
 ```mermaid
 flowchart LR
   subgraph ADO[Azure DevOps]
-    P[Pipeline] --> T[Tarea ShiftGuard@1]
-    T -->|SARIF adjunto + artifact| B[(Build)]
-    B --> TAB[Pestaña ShiftGuard]
-    HUB[Hub ShiftGuard del proyecto]
+    P[Pipeline] --> T[ShiftGuard@1 task]
+    T -->|SARIF attachment + artifact| B[(Build)]
+    B --> TAB[ShiftGuard tab]
+    HUB[ShiftGuard project hub]
   end
 
   subgraph AWS
-    S3R[(S3 reportes SARIF<br/>cifrado KMS, versionado)]
+    S3R[(S3 SARIF reports<br/>KMS encrypted, versioned)]
     EB[EventBridge / Lambda ingest]
-    DDB[(DynamoDB<br/>hallazgos, políticas,<br/>excepciones, auditoría)]
+    DDB[(DynamoDB<br/>findings, policies,<br/>exceptions, audit)]
     SH[Security Hub]
     INS[Amazon Inspector / ECR]
     API[API Gateway + Lambda BFF]
-    CF[CloudFront + S3<br/>portal estático]
+    CF[CloudFront + S3<br/>static portal]
   end
 
   ENTRA[Microsoft Entra ID]
-  USER((Usuario))
+  USER((User))
 
-  T -->|OIDC workload identity<br/>rol IAM temporal| S3R
+  T -->|OIDC workload identity<br/>temporary IAM role| S3R
   S3R --> EB --> DDB
   EB -->|ASFF BatchImportFindings| SH
   INS --> SH
   USER --> CF
   CF --> API
-  API -->|OIDC + PKCE, cookie HttpOnly| ENTRA
+  API -->|OIDC + PKCE, HttpOnly cookie| ENTRA
   API --> DDB
-  API -->|token delegado del usuario| ADO
+  API -->|delegated user token| ADO
 ```
 
-### Componentes
+### Components
 
-| Componente         | Tecnología                                                | Responsabilidad                                                                                                                |
-| ------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `tasks/shiftguard` | Node 20, TypeScript, azure-pipelines-task-lib, esbuild    | Instalar y ejecutar escáneres, normalizar a SARIF, aplicar política, publicar resultados, enviar a AWS (Fase 3)                |
-| `packages/core`    | TypeScript puro, sin I/O                                  | Modelo `Finding`, severidad, merge de SARIF, motor de política y excepciones. Lo comparten tarea, UI de la extensión y backend |
-| `ui/`              | React 19 + `packages/design` + azure-devops-extension-sdk | Pestaña de resultados del build y hub del proyecto                                                                             |
-| `services/api`     | Lambda (Node 24, TS) detrás de CloudFront                 | BFF del portal: sesión, autorización y API REST                                                                                |
-| `services/ingest`  | Lambda                                                    | Procesa SARIF nuevos en S3, guarda en DynamoDB, envía ASFF a Security Hub                                                      |
-| `portal/`          | React 19 + Vite + TypeScript                              | Consola web                                                                                                                    |
-| `packages/design`  | React 19, CSS y SVG propios                               | Interfaz compartida por el portal, la pestaña y el hub                                                                         |
-| `infra/`           | Terraform                                                 | Toda la infraestructura de AWS, módulos pequeños, `terraform destroy` limpio                                                   |
-| `demo/`            | Dockerfile, deps, Terraform vulnerables                   | Prueba de extremo a extremo y capturas                                                                                         |
+| Component          | Technology                                                | Responsibility                                                                                                            |
+| ------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `tasks/shiftguard` | Node 20, TypeScript, azure-pipelines-task-lib, esbuild    | Install and run scanners, normalize to SARIF, apply policy, publish results, send to AWS (Phase 3)                        |
+| `packages/core`    | Pure TypeScript, no I/O                                   | `Finding` model, severity, SARIF merge, policy and exception engine. Shared by the task, the extension UI and the backend |
+| `ui/`              | React 19 + `packages/design` + azure-devops-extension-sdk | Build results tab and project hub                                                                                         |
+| `services/api`     | Lambda (Node 24, TS) behind CloudFront                    | Portal BFF: session, authorization and REST API                                                                           |
+| `services/ingest`  | Lambda                                                    | Processes new SARIF in S3, stores it in DynamoDB, sends ASFF to Security Hub                                              |
+| `portal/`          | React 19 + Vite + TypeScript                              | Web console                                                                                                               |
+| `packages/design`  | React 19, own CSS and SVG                                 | Interface shared by the portal, the tab and the hub                                                                       |
+| `infra/`           | Terraform                                                 | All the AWS infrastructure, small modules, clean `terraform destroy`                                                      |
+| `demo/`            | Vulnerable Dockerfile, deps, Terraform                    | End-to-end test and screenshots                                                                                           |
 
-### Decisión clave: dónde vive el portal (aceptada: opción A)
+### Key decision: where the portal lives (accepted: option A)
 
-| Opción                                    | Pros                                                                                                                                                        | Contras                                                                  |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **A. Portal propio en AWS (recomendada)** | Vista central de varias organizaciones/proyectos; flujo de aprobación de excepciones con auditoría; muestra AppSec completo (auth, RBAC, API, headers, WAF) | Más superficie de ataque que defender; costo bajo pero no cero           |
-| B. Solo hub dentro de Azure DevOps        | Sin backend, sin auth propia, cero costo                                                                                                                    | Limitado a un proyecto; sin flujo de aprobación real; menos para mostrar |
+| Option                                 | Pros                                                                                                                                  | Cons                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **A. Own portal on AWS (recommended)** | Central view of several organizations/projects; exception approval flow with audit; shows full AppSec (auth, RBAC, API, headers, WAF) | More attack surface to defend; low but not zero cost        |
+| B. Only a hub inside Azure DevOps      | No backend, no auth of its own, zero cost                                                                                             | Limited to one project; no real approval flow; less to show |
 
-Análisis completo, incluida una opción C (hub en ADO + backend en AWS): [ADR 0001](adr/0001-portal-hosting.md). Razón principal: las reglas del proceso de excepciones (separación de funciones, auditoría inmutable, vencimientos) **solo se pueden hacer cumplir en un backend**; un hub sin backend ejecuta la lógica en el navegador, donde el usuario puede saltársela.
+Full analysis, including an option C (hub in ADO + backend on AWS): [ADR 0001](adr/0001-portal-hosting.md). Main reason: the rules of the exception process (separation of duties, immutable audit, expiry) **can only be enforced in a backend**; a hub without a backend runs the logic in the browser, where the user can skip it.
 
-Recomendación: **A**, manteniendo además el hub ligero dentro de Azure DevOps (tendencia + "Escanear ahora") para quien no quiera desplegar AWS. El portal **reutiliza el backend de la Fase 3**, así que llega después de ella.
+Recommendation: **A**, while also keeping the light hub inside Azure DevOps (trend + "Scan now") for those who do not want to deploy AWS. The portal **reuses the Phase 3 backend**, so it comes after it.
 
-### Decisión clave: excepciones como aceptación formal de riesgo
+### Key decision: exceptions as formal risk acceptance
 
-Las excepciones se **solicitan, aprueban y auditan en el portal** y se reflejan en `shiftguard.yml` mediante un PR. Resumen (detalle en [exception-management.md](security/exception-management.md)):
+Exceptions are **requested, approved and audited in the portal** and reflected in `shiftguard.yml` through a PR. Summary (detail in [exception-management.md](security/exception-management.md)):
 
-- Tipos: `false-positive`, `remediation-pending`, `risk-acceptance`.
-- Alcance mínimo (fingerprint), sin comodines; siempre con vencimiento según severidad.
-- Matriz de aprobación: `SecurityApprover` para low/medium; `SecurityApprover` + `RiskOwner` para high/critical. Nadie aprueba lo suyo.
-- En modo Connected, la tarea **verifica** cada excepción del YAML contra el registro central: escribirla a mano no sirve.
-- Revalidación diaria (CISA KEV, EPSS, CVSS), avisos de vencimiento, cierre automático al remediar, auditoría inmutable.
-- Los secretos reales nunca se exceptúan: se rotan.
+- Types: `false-positive`, `remediation-pending`, `risk-acceptance`.
+- Minimum scope (fingerprint), no wildcards; always with an expiry based on severity.
+- Approval matrix: `SecurityApprover` for low/medium; `SecurityApprover` + `RiskOwner` for high/critical. Nobody approves their own.
+- In Connected mode, the task **verifies** each YAML exception against the central registry: writing it by hand does not work.
+- Daily revalidation (CISA KEV, EPSS, CVSS), expiry warnings, automatic closing on remediation, immutable audit.
+- Real secrets are never excepted: they are rotated.
 
-## 3. Fases y criterios de aceptación
+## 3. Phases and acceptance criteria
 
-Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
+Each phase ends with a working demo and a `vX.Y.0` tag.
 
-### Fase 0 — Fundamentos (seguridad del propio proyecto)
+### Phase 0 — Foundations (security of the project itself)
 
-- Monorepo con npm workspaces, TypeScript estricto, ESLint, Prettier, EditorConfig.
-- `LICENSE` (MIT), `SECURITY.md` (cómo reportar vulnerabilidades), `CONTRIBUTING.md`, `CODEOWNERS`.
-- Modelo de amenazas inicial (`docs/security/threat-model.md`) y ADRs (`docs/adr/`).
-- Protección de rama `main` en GitHub: PR obligatorio, checks obligatorios, sin force-push, commits firmados.
-- Dependabot (npm, Terraform), secret scanning y push protection de GitHub.
+- Monorepo with npm workspaces, strict TypeScript, ESLint, Prettier, EditorConfig.
+- `LICENSE` (MIT), `SECURITY.md` (how to report vulnerabilities), `CONTRIBUTING.md`, `CODEOWNERS`.
+- Initial threat model (`docs/security/threat-model.md`) and ADRs (`docs/adr/`).
+- Protection of the `main` branch on GitHub: mandatory PR, mandatory checks, no force-push, signed commits.
+- Dependabot (npm, Terraform), GitHub secret scanning and push protection.
 
-**Aceptación:** `npm ci && npm run lint && npm test` pasa en limpio; el repo público tiene las protecciones activas.
+**Acceptance:** `npm ci && npm run lint && npm test` passes on a clean checkout; the public repo has the protections on.
 
-### Fase 1 — MVP de la extensión
+### Phase 1 — Extension MVP
 
-1. `packages/core`: severidad normalizada, merge de SARIF, motor de política, excepciones con vencimiento. Pruebas unitarias con fixtures reales.
-2. Instalador de binarios con versión fija y verificación SHA-256, caché con `azure-pipelines-tool-lib`.
-3. Runners de Trivy (dependencias) y Checkov (Terraform + Dockerfile).
-4. Tarea `ShiftGuard@1`: inputs, `shiftguard.yml`, gate, resumen markdown en el build, SARIF como adjunto y artifact `CodeAnalysisLogs`.
-5. `vss-extension.json` (permiso `vso.build`), empaquetado con `tfx-cli`, publicación privada para `contoso`.
-6. Visual de hallazgos en el pipeline ([ARCHITECTURE §4.1](ARCHITECTURE.md#41-cómo-se-ven-los-hallazgos-en-el-pipeline)): log con secciones, resumen en la página del run y pestaña "ShiftGuard" con banner del gate, tarjetas por severidad, gráficos, filtros, nuevos vs. existentes, suprimidos visibles y panel de detalle.
-7. `demo/` con su `azure-pipelines.yml`.
-8. CI de la extensión en Azure DevOps: lint, pruebas, build, `.vsix`, auto-escaneo con ShiftGuard.
+1. `packages/core`: normalized severity, SARIF merge, policy engine, exceptions with expiry. Unit tests with real fixtures.
+2. Binary installer with pinned version and SHA-256 check, cache with `azure-pipelines-tool-lib`.
+3. Runners for Trivy (dependencies) and Checkov (Terraform + Dockerfile).
+4. `ShiftGuard@1` task: inputs, `shiftguard.yml`, gate, markdown summary in the build, SARIF as attachment and `CodeAnalysisLogs` artifact.
+5. `vss-extension.json` (`vso.build` permission), packaging with `tfx-cli`, private publishing for `contoso`.
+6. Findings view in the pipeline ([ARCHITECTURE §4.1](ARCHITECTURE.md#41-how-findings-look-in-the-pipeline)): log with sections, summary on the run page and a "ShiftGuard" tab with gate banner, cards by severity, charts, filters, new vs. existing, suppressed ones visible and a detail panel.
+7. `demo/` with its `azure-pipelines.yml`.
+8. CI of the extension in Azure DevOps: lint, tests, build, `.vsix`, self-scan with ShiftGuard.
 
-**Aceptación:**
+**Acceptance:**
 
-- En `dev.azure.com/contoso/Store`, el pipeline del demo falla con `failOnSeverity: high` y pasa con `none`.
-- La pestaña muestra los mismos totales que el log de la tarea.
-- Una excepción vencida vuelve a bloquear el build.
-- Cobertura de `packages/core` ≥ 90 %.
+- In `dev.azure.com/contoso/Store`, the demo pipeline fails with `failOnSeverity: high` and passes with `none`.
+- The tab shows the same totals as the task log.
+- An expired exception blocks the build again.
+- Coverage of `packages/core` ≥ 90 %.
 
-### Fase 2 — Más escáneres y hub
+### Phase 2 — More scanners and hub
 
-- Gitleaks (secretos) y Opengrep (código y YAML de pipelines, [ADR 0006](adr/0006-code-analysis-engine.md)), mismo patrón de runner.
-- Catálogo congelado en **4 herramientas** (Trivy, Checkov, Gitleaks, Opengrep) hasta nueva decisión. Las demás evaluadas (OSV-Scanner, Syft, Hadolint, Kubescape, kube-linter, gosec, Grype, Dockle, cosign) quedan como candidatas; el SBOM CycloneDX se genera con Trivy, sin herramienta nueva.
-- Integración con pull requests: comentario con el resumen y _status check_ `shiftguard/gate` (**hecho**, tarea 1.2.0; solo Azure Repos).
-- Hub del proyecto: tendencia por repo y severidad (a partir de los adjuntos de builds recientes) y botón "Escanear ahora" (`vso.build_execute`, se agrega aquí y no antes) (**hecho**, 1.4.0, [ADR 0008](adr/0008-hub-build-execute-scope.md)).
+- Gitleaks (secrets) and Opengrep (code and pipeline YAML, [ADR 0006](adr/0006-code-analysis-engine.md)), same runner pattern.
+- Catalog frozen at **4 tools** (Trivy, Checkov, Gitleaks, Opengrep) until a new decision. The others evaluated (OSV-Scanner, Syft, Hadolint, Kubescape, kube-linter, gosec, Grype, Dockle, cosign) remain candidates; the CycloneDX SBOM is generated with Trivy, with no new tool.
+- Pull request integration: comment with the summary and `shiftguard/gate` _status check_ (**done**, task 1.2.0; Azure Repos only).
+- Project hub: trend by repo and severity (from the attachments of recent builds) and a "Scan now" button (`vso.build_execute`, added here and not before) (**done**, 1.4.0, [ADR 0008](adr/0008-hub-build-execute-scope.md)).
 
-- Funcionalidades de valor sin backend ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): formación por CWE, frescura de escáneres, simulador de política en el hub y detección de cambios materiales en PRs (**hecho**: todas; en PRs, hallazgos nuevos/corregidos frente a la rama destino y `gateOn: new`).
+- Valuable features with no backend ([§3.1](#31-valuable-features-review-2026-12-21)): training by CWE, scanner freshness, policy simulator in the hub and detection of material changes in PRs (**done**: all of them; in PRs, new/fixed findings against the target branch and `gateOn: new`).
 
-**Aceptación:** el demo detecta un secreto falso y un patrón inseguro de código; "Escanear ahora" encola el pipeline sin PAT.
+**Acceptance:** the demo detects a fake secret and an insecure code pattern; "Scan now" queues the pipeline without a PAT.
 
-### Fase 3 — AWS
+### Phase 3 — AWS
 
-- Terraform: bucket S3 (KMS, versionado, bloqueo de acceso público, solo TLS), DynamoDB, Lambda de ingesta, Security Hub, rol IAM para el pipeline.
-- Service connection de AWS con **workload identity federation (OIDC)**: el pipeline obtiene credenciales temporales; ninguna llave guardada.
-- Un paso posterior a la tarea sube el reporte a S3; la Lambda de ingesta guarda los hallazgos y los envía a Security Hub en formato ASFF (`BatchImportFindings`). Decisiones en el [ADR 0009](adr/0009-aws-ingest.md), guía en [AWS.md](AWS.md).
-- Cruce con Amazon Inspector para imágenes en ECR (por digest de imagen).
+- Terraform: S3 bucket (KMS, versioning, public access block, TLS only), DynamoDB, ingest Lambda, Security Hub, IAM role for the pipeline.
+- AWS service connection with **workload identity federation (OIDC)**: the pipeline gets temporary credentials; no stored keys.
+- A step after the task uploads the report to S3; the ingest Lambda stores the findings and sends them to Security Hub in ASFF format (`BatchImportFindings`). Decisions in [ADR 0009](adr/0009-aws-ingest.md), guide in [AWS.md](AWS.md).
+- Matching with Amazon Inspector for images in ECR (by image digest).
 
-**Aceptación:** `terraform apply` crea todo en minutos y `terraform destroy` lo elimina sin residuos; los hallazgos aparecen en Security Hub; no existe ningún `AWS_ACCESS_KEY_ID` en ADO ni en el repo.
+**Acceptance:** `terraform apply` creates everything in minutes and `terraform destroy` removes it with no leftovers; the findings show up in Security Hub; there is no `AWS_ACCESS_KEY_ID` in ADO or in the repo.
 
-### Fase 4 — Portal web
+### Phase 4 — Web portal
 
-> Se entrega en tres partes: **4a** consulta (login, dashboard, pipelines y hallazgos), **4b** excepciones y auditoría, **4c** automatización (vencimientos, avisos, KEV/EPSS y KPIs). El [ADR 0010](adr/0010-portal-identity-and-api.md) cambia el login a Cognito, quita API Gateway y los PRs de excepciones, y deja las políticas para la Fase 5.
+> It is delivered in three parts: **4a** viewing (login, dashboard, pipelines and findings), **4b** exceptions and audit, **4c** automation (expiry, warnings, KEV/EPSS and KPIs). [ADR 0010](adr/0010-portal-identity-and-api.md) changes the login to Cognito, removes API Gateway and the exception PRs, and leaves policies for Phase 5.
 
-- Login con Amazon Cognito y MFA; Entra ID se puede federar después.
-- Dashboard: postura por proyecto/repo, tendencia, top de reglas, tiempo medio de corrección.
-- Explorador de hallazgos con filtros y detalle.
-- Excepciones con el proceso completo de [exception-management.md](security/exception-management.md): solicitud tipificada, matriz de aprobación de dos niveles, PR a `shiftguard.yml`, verificación de integridad en el pipeline, revalidación KEV/EPSS, avisos de vencimiento, KPIs de riesgo aceptado.
-- Políticas por proyecto (severidad de bloqueo, herramientas) también como PR.
-- Enlace a "Escanear ahora" del hub, donde el usuario ya tiene su identidad de Azure DevOps.
-- Auditoría: quién hizo qué y cuándo.
-- Funcionalidades de valor ([§3.1](#31-funcionalidades-de-valor-revisión-2026-12-21)): inventario "¿dónde usamos X?", campañas de corrección, nota de seguridad A–F y playbook de secretos filtrados.
+- Login with Amazon Cognito and MFA; Entra ID can be federated later.
+- Dashboard: posture by project/repo, trend, top rules, mean time to fix.
+- Findings explorer with filters and detail.
+- Exceptions with the full process of [exception-management.md](security/exception-management.md): typed request, two-level approval matrix, PR to `shiftguard.yml`, integrity check in the pipeline, KEV/EPSS revalidation, expiry warnings, accepted risk KPIs.
+- Policies per project (blocking severity, tools), also as a PR.
+- Link to "Scan now" in the hub, where the user already has their Azure DevOps identity.
+- Audit: who did what and when.
+- Valuable features ([§3.1](#31-valuable-features-review-2026-12-21)): "where do we use X?" inventory, remediation campaigns, A–F security grade and leaked secrets playbook.
 
-**Aceptación:** un usuario `Developer` no puede aprobar excepciones y nadie aprueba la suya (403 probado en pruebas); una excepción añadida a mano al YAML sin pasar por el registro no suprime el hallazgo; el portal obtiene A+ en securityheaders.com y pasa un escaneo OWASP ZAP sin hallazgos altos; pruebas e2e con Playwright en verde.
+**Acceptance:** a `Developer` user cannot approve exceptions and nobody approves their own (403 proven in tests); an exception added by hand to the YAML without going through the registry does not suppress the finding; the portal gets A+ on securityheaders.com and passes an OWASP ZAP scan with no high findings; e2e tests with Playwright are green.
 
-**Avance de 4a:** construido, probado y desplegado en una cuenta de prueba. Falta comprobar el login con un usuario real y pasar OWASP ZAP.
+**4a progress:** built, tested and deployed to a test account. Still to do: check the login with a real user and pass OWASP ZAP.
 
-### Fase 5 — ShiftGuard Posture + Blueprints (seguridad de Azure DevOps)
+### Phase 5 — ShiftGuard Posture + Blueprints (Azure DevOps security)
 
-Detalle en [POSTURE.md](POSTURE.md) y [ADR 0004](adr/0004-ado-posture-management.md).
+Detail in [POSTURE.md](POSTURE.md) and [ADR 0004](adr/0004-ado-posture-management.md).
 
-- Recolector de solo lectura (sin secretos), motor de reglas en `packages/core/posture`, políticas como código con editor en el portal (vía PR).
-- Paquetes `org-baseline`, CIS Software Supply Chain y OWASP Top 10 CI/CD.
-- Paneles de cumplimiento, desvíos y evidencias ([METRICS.md §2.6](METRICS.md#26-postura-de-azure-devops-fase-5)).
-- **Blueprints** ([PROVISIONING.md](PROVISIONING.md), [ADR 0005](adr/0005-provisioning-gitops-terraform.md)): autoservicio de repos, pipelines, entornos y permisos desde el portal, mediante PRs a un repo de estado deseado aplicado con Terraform; modelo estándar de permisos, solicitudes de acceso y revisiones periódicas.
+- Read-only collector (no secrets), rule engine in `packages/core/posture`, policy as code with an editor in the portal (through a PR).
+- `org-baseline`, CIS Software Supply Chain and OWASP Top 10 CI/CD packs.
+- Compliance, drift and evidence dashboards ([METRICS.md §2.6](METRICS.md#26-azure-devops-posture-phase-5)).
+- **Blueprints** ([PROVISIONING.md](PROVISIONING.md), [ADR 0005](adr/0005-provisioning-gitops-terraform.md)): self-service of repos, pipelines, environments and permissions from the portal, through PRs to a desired state repo applied with Terraform; standard permission model, access requests and periodic reviews.
 
-**Aceptación:** una política de rama eliminada en un repo aparece como hallazgo en menos de 24 h (o minutos con auditoría en streaming); relajar una regla exige una excepción aprobada; un repo creado con un blueprint cumple el 100 % de `org-baseline` desde el primer minuto.
+**Acceptance:** a branch policy removed from a repo shows up as a finding in less than 24 h (or minutes with audit streaming); relaxing a rule requires an approved exception; a repo created from a blueprint meets 100 % of `org-baseline` from the first minute.
 
-### Fase 6 — Extras de plataforma
+### Phase 6 — Platform extras
 
-Remediación de postura con plan y aprobación, provenance SLSA, DAST como etapa, sugerencias de corrección asistidas por IA.
+Posture remediation with plan and approval, SLSA provenance, DAST as a stage, AI-assisted fix suggestions.
 
-### 3.1 Funcionalidades de valor (revisión 2026-12-21)
+### 3.1 Valuable features (review 2026-12-21)
 
-Salen de comparar ShiftGuard con DefectDojo, Dependency-Track, GitHub Advanced Security, Apiiro y OpenSSF Scorecard. Solo se tomaron las que **no suben el costo** (usan componentes ya planeados) y se pueden demostrar.
+They come from comparing ShiftGuard with DefectDojo, Dependency-Track, GitHub Advanced Security, Apiiro and OpenSSF Scorecard. Only those that **do not raise the cost** (they use components already planned) and can be demonstrated were taken.
 
-| Funcionalidad                      | Qué resuelve                                                              | Cómo                                                                                                                                                                              | Fase  | Esfuerzo | Costo extra                                       |
-| ---------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | -------- | ------------------------------------------------- |
-| **Formación por CWE**              | Quien recibe el hallazgo no sabe cómo corregirlo                          | Mapa estático CWE → OWASP Cheat Sheet / ASVS en el detalle del hallazgo (solo enlaces `https`)                                                                                    | 2     | S        | 0                                                 |
-| **Frescura de escáneres**          | Un escáner o una base de vulnerabilidades viejos dan falsa tranquilidad   | La tarea registra versión y antigüedad de la base de datos de cada escáner; la pestaña y el hub avisan si son viejos. Sin llamadas a APIs externas desde el navegador             | 2     | S        | 0                                                 |
-| **Simulador de política**          | Subir el umbral o activar una regla sin saber cuántos builds rompe        | Función pura en `core` que reevalúa los últimos N reportes (adjuntos de builds) con la política propuesta; primero en el hub, luego en el portal antes de abrir el PR             | 2 → 4 | S        | 0                                                 |
-| **Cambios materiales en PRs**      | Seguridad no puede revisar todos los PRs                                  | La tarea clasifica el diff (autenticación, criptografía, endpoints, IaC de red, dependencias nuevas, pipelines) y lo indica en el comentario del PR; modo informativo al inicio   | 2 → 4 | M        | 0 (mismo permiso que el comentario del PR)        |
-| **"¿Dónde usamos X?"**             | Ante un día cero (log4j, xz) saber en segundos qué repos y builds lo usan | El SBOM CycloneDX de cada build (generado con Trivy) se indexa por `purl` en DynamoDB (solo el último build por repo y rama principal, para acotar tamaño); búsqueda en el portal | 4     | M        | ≈ 0 (cabe en la capa gratuita de DynamoDB, 25 GB) |
-| **Campañas de corrección**         | La deuda histórica no baja con un gate que solo mira lo nuevo             | Seguridad define filtro, fecha y equipos; el portal muestra avance y crea work items en lote                                                                                      | 4     | M        | 0                                                 |
-| **Nota de seguridad A–F**          | Las métricas sueltas no motivan                                           | Fórmula en `core/metrics`: cobertura, fuera de SLA, KEV abiertos, postura y deuda de excepciones; ranking por equipo, nunca individual ni público                                 | 4     | S–M      | 0                                                 |
-| **Playbook de secretos filtrados** | Un secreto no se exceptúa: se rota                                        | Un hallazgo de Gitleaks abre un incidente con checklist (rotar, revocar, purgar historial, revisar accesos), dueño y SLA corto. Nunca se prueba la credencial contra el proveedor | 4     | S–M      | 0                                                 |
+| Feature                     | What it solves                                                                 | How                                                                                                                                                                                | Phase | Effort | Extra cost                               |
+| --------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------ | ---------------------------------------- |
+| **Training by CWE**         | Whoever gets the finding does not know how to fix it                           | Static map CWE → OWASP Cheat Sheet / ASVS in the finding detail (only `https` links)                                                                                               | 2     | S      | 0                                        |
+| **Scanner freshness**       | An old scanner or vulnerability database gives false reassurance               | The task records the version and database age of each scanner; the tab and the hub warn if they are old. No calls to external APIs from the browser                                | 2     | S      | 0                                        |
+| **Policy simulator**        | Raising the threshold or enabling a rule without knowing how many builds break | Pure function in `core` that re-evaluates the last N reports (build attachments) with the proposed policy; first in the hub, then in the portal before opening the PR              | 2 → 4 | S      | 0                                        |
+| **Material changes in PRs** | Security cannot review every PR                                                | The task classifies the diff (authentication, cryptography, endpoints, network IaC, new dependencies, pipelines) and says so in the PR comment; informational mode at first        | 2 → 4 | M      | 0 (same permission as the PR comment)    |
+| **"Where do we use X?"**    | On a zero day (log4j, xz), know in seconds which repos and builds use it       | The CycloneDX SBOM of each build (generated with Trivy) is indexed by `purl` in DynamoDB (only the last build per repo and main branch, to bound size); search in the portal       | 4     | M      | ≈ 0 (fits the DynamoDB free tier, 25 GB) |
+| **Remediation campaigns**   | Historical debt does not go down with a gate that only looks at what is new    | Security defines a filter, a date and teams; the portal shows progress and creates work items in bulk                                                                              | 4     | M      | 0                                        |
+| **A–F security grade**      | Isolated metrics do not motivate                                               | Formula in `core/metrics`: coverage, out of SLA, open KEV, posture and exception debt; ranking by team, never individual or public                                                 | 4     | S–M    | 0                                        |
+| **Leaked secrets playbook** | A secret is not excepted: it is rotated                                        | A Gitleaks finding opens an incident with a checklist (rotate, revoke, purge history, review access), an owner and a short SLA. The credential is never tried against the provider | 4     | S–M    | 0                                        |
 
-**Para más adelante** (valor medio): bandeja personal del desarrollador (cuidando que no se use para culpar), reporte de seguridad por release en Markdown, estados VEX con exportación OpenVEX (con la misma matriz de aprobación de las excepciones), ingesta de SARIF genérico.
+**For later** (medium value): personal inbox for the developer (taking care that it is not used to blame), security report per release in Markdown, VEX statuses with OpenVEX export (with the same approval matrix as exceptions), generic SARIF ingest.
 
-**Con costo, solo si se justifica:**
+**With a cost, only if justified:**
 
-- Ingesta de alertas de **GitHub Advanced Security for Azure DevOps**: la integración es gratis, pero probarla exige licenciar GHAzDO, que se cobra por committer activo al mes (precio de lista del orden de 50 USD sumando Secret Protection y Code Security; confirmar antes). Recomendación: no, salvo que una organización real ya lo tenga.
-- **Mapa código → nube** (repo → imagen → servicio expuesto): reutiliza Inspector, ya contemplado en el costo; el esfuerzo (L) es el verdadero costo. Solo una versión mínima en forma de tabla, en la Fase 6.
-- Un reporte por release en **PDF** necesitaría un navegador headless en Lambda (más memoria y tiempo); se deja en Markdown.
+- Ingest of **GitHub Advanced Security for Azure DevOps** alerts: the integration is free, but testing it requires licensing GHAzDO, which is charged per active committer per month (list price in the order of 50 USD adding Secret Protection and Code Security; confirm first). Recommendation: no, unless a real organization already has it.
+- **Code → cloud map** (repo → image → exposed service): it reuses Inspector, already counted in the cost; the effort (L) is the real cost. Only a minimal version as a table, in Phase 6.
+- A **PDF** report per release would need a headless browser in Lambda (more memory and time); it stays in Markdown.
 
-**Descartadas:** PRs automáticos de actualización (Dependabot/Renovate ya existen), análisis de alcanzabilidad (muy caro por lenguaje), validar secretos en vivo (implica usar credenciales ajenas), aprobar excepciones desde Teams (saca la decisión del portal auditado), recomendaciones de imagen base (requieren base de datos propietaria), multi-tenant, rankings individuales, exportación a un SIEM (Security Hub ya agrega).
+**Discarded:** automatic update PRs (Dependabot/Renovate already exist), reachability analysis (very expensive per language), validating secrets live (it means using someone else's credentials), approving exceptions from Teams (it takes the decision out of the audited portal), base image recommendations (they require a proprietary database), multi-tenant, individual rankings, export to a SIEM (Security Hub already aggregates).
 
-## 4. Diseño de seguridad
+## 4. Security design
 
-Marcos de referencia: **NIST SSDF (SP 800-218)** para el ciclo de desarrollo, **OWASP ASVS 5.0 nivel 2** para el portal y la API, **OWASP Top 10** y **API Security Top 10**, **AWS Foundational Security Best Practices** (Security Hub) para la infraestructura, **SLSA** para la cadena de suministro.
+Reference frameworks: **NIST SSDF (SP 800-218)** for the development lifecycle, **OWASP ASVS 5.0 level 2** for the portal and the API, **OWASP Top 10** and **API Security Top 10**, **AWS Foundational Security Best Practices** (Security Hub) for the infrastructure, **SLSA** for the supply chain.
 
-### 4.1 Modelo de amenazas (STRIDE resumido)
+### 4.1 Threat model (STRIDE summary)
 
-| Activo / flujo                    | Amenaza                                             | Control                                                                                                                                                                 |
-| --------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Binarios de escáneres descargados | Tampering (binario malicioso)                       | Versión fija + SHA-256 en `tools.lock.json`; falla si no coincide; descarga solo por HTTPS desde releases oficiales                                                     |
-| Ejecución de escáneres            | Inyección de comandos vía inputs o `shiftguard.yml` | `ToolRunner` con argumentos en arreglo, nunca shell; validación estricta con zod; lista blanca de herramientas                                                          |
-| SARIF generado                    | Contenido no confiable (mensajes, rutas, URIs)      | La UI nunca usa `dangerouslySetInnerHTML`; texto plano; enlaces solo `https` hacia el repo; límites de tamaño; rechazo de rutas con `..`                                |
-| `shiftguard.yml`                  | Elevación (alguien se auto-aprueba una excepción)   | Cambios por PR con revisores obligatorios y CODEOWNERS; en modo Connected la tarea verifica cada excepción contra el registro central; vencimiento máximo por severidad |
-| Pestaña / hub en ADO              | Exceso de permisos                                  | Solo `vso.build` (y `vso.build_execute` en Fase 2); token de corta duración del SDK; sin PAT                                                                            |
-| Pipeline → AWS                    | Robo de llaves                                      | OIDC con rol IAM restringido por `sub` (org/proyecto/service connection); permisos solo `s3:PutObject` en un prefijo                                                    |
-| Portal: sesión                    | Robo de tokens (XSS)                                | Patrón **BFF**: tokens solo en el servidor; navegador recibe cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-`; CSP estricta                                    |
-| Portal: API                       | Acceso indebido (IDOR, BOLA)                        | Autorización por recurso en cada endpoint; roles de Entra (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); pruebas de autorización automatizadas      |
-| Portal: CSRF                      | Acciones no deseadas                                | `SameSite=Strict` + token anti-CSRF en mutaciones + verificación de `Origin`                                                                                            |
-| Excepciones                       | Repudio                                             | Tabla de auditoría de solo inserción; IAM sin `DeleteItem/UpdateItem` sobre ella; logs en CloudWatch con retención                                                      |
-| API pública                       | Denegación de servicio / abuso de costo             | Throttling de API Gateway, límites de tamaño, concurrencia reservada en Lambda, alarma de presupuesto AWS                                                               |
-| Datos en reposo                   | Divulgación                                         | S3 y DynamoDB cifrados con KMS; bloqueo de acceso público; CloudFront con OAC (el bucket nunca es público)                                                              |
+| Asset / flow                | Threat                                               | Control                                                                                                                                                                  |
+| --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Downloaded scanner binaries | Tampering (malicious binary)                         | Pinned version + SHA-256 in `tools.lock.json`; fails on mismatch; download only over HTTPS from official releases                                                        |
+| Scanner execution           | Command injection through inputs or `shiftguard.yml` | `ToolRunner` with arguments as an array, never a shell; strict validation with zod; allow list of tools                                                                  |
+| Generated SARIF             | Untrusted content (messages, paths, URIs)            | The UI never uses `dangerouslySetInnerHTML`; plain text; only `https` links to the repo; size limits; paths with `..` rejected                                           |
+| `shiftguard.yml`            | Elevation (someone self-approves an exception)       | Changes through PRs with mandatory reviewers and CODEOWNERS; in Connected mode the task verifies each exception against the central registry; maximum expiry by severity |
+| Tab / hub in ADO            | Excess permissions                                   | Only `vso.build` (and `vso.build_execute` in Phase 2); short-lived SDK token; no PAT                                                                                     |
+| Pipeline → AWS              | Key theft                                            | OIDC with an IAM role restricted by `sub` (org/project/service connection); only `s3:PutObject` permission on one prefix                                                 |
+| Portal: session             | Token theft (XSS)                                    | **BFF** pattern: tokens only on the server; the browser gets an `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-` cookie; strict CSP                                    |
+| Portal: API                 | Improper access (IDOR, BOLA)                         | Per-resource authorization on every endpoint; Entra roles (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); automated authorization tests               |
+| Portal: CSRF                | Unwanted actions                                     | `SameSite=Strict` + anti-CSRF token on mutations + `Origin` check                                                                                                        |
+| Exceptions                  | Repudiation                                          | Insert-only audit table; IAM with no `DeleteItem/UpdateItem` on it; logs in CloudWatch with retention                                                                    |
+| Public API                  | Denial of service / cost abuse                       | API Gateway throttling, size limits, reserved concurrency in Lambda, AWS budget alarm                                                                                    |
+| Data at rest                | Disclosure                                           | S3 and DynamoDB encrypted with KMS; public access block; CloudFront with OAC (the bucket is never public)                                                                |
 
-El modelo completo, con diagramas de flujo de datos y fronteras de confianza, se escribe en la Fase 0 y se revisa al cierre de cada fase.
+The full model, with data flow diagrams and trust boundaries, is written in Phase 0 and reviewed at the end of each phase.
 
-### 4.2 Identidad y acceso
+### 4.2 Identity and access
 
-- **Usuarios del portal:** Microsoft Entra ID, OAuth 2.0 _authorization code_ + PKCE, flujo hecho por el BFF (recomendación actual de la IETF para aplicaciones en navegador). Roles de aplicación de Entra para RBAC. Separación de funciones: quien solicita una excepción no puede aprobarla.
-- **Portal → Azure DevOps:** token delegado del usuario (on-behalf-of). El portal nunca puede hacer más de lo que el usuario ya puede hacer en ADO.
-- **Pipeline → AWS:** workload identity federation, sin llaves.
-- **Extensión:** token del SDK con los permisos del manifiesto.
-- **Cero secretos estáticos** como meta. Si algo inevitable aparece, va a AWS Secrets Manager con rotación, nunca a variables de entorno en texto plano ni al repo.
+- **Portal users:** Microsoft Entra ID, OAuth 2.0 _authorization code_ + PKCE, flow run by the BFF (current IETF recommendation for browser applications). Entra app roles for RBAC. Separation of duties: whoever requests an exception cannot approve it.
+- **Portal → Azure DevOps:** delegated user token (on-behalf-of). The portal can never do more than the user can already do in ADO.
+- **Pipeline → AWS:** workload identity federation, no keys.
+- **Extension:** SDK token with the permissions of the manifest.
+- **Zero static secrets** as a goal. If something unavoidable appears, it goes to AWS Secrets Manager with rotation, never to plain text environment variables or to the repo.
 
-### 4.3 Portal y API (ASVS L2)
+### 4.3 Portal and API (ASVS L2)
 
-- Cabeceras vía _response headers policy_ de CloudFront: CSP sin `unsafe-inline`, HSTS con preload, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `frame-ancestors 'none'`.
-- Validación de toda entrada con esquemas zod compartidos entre cliente y servidor; respuestas con errores genéricos (sin trazas).
-- CORS cerrado al dominio del portal.
-- AWS WAF con reglas administradas como **opción** (`enable_waf = true`), apagada por defecto por costo.
-- Logs estructurados sin datos sensibles; ID de correlación por petición.
+- Headers through a CloudFront _response headers policy_: CSP without `unsafe-inline`, HSTS with preload, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `frame-ancestors 'none'`.
+- Validation of all input with zod schemas shared between client and server; responses with generic errors (no traces).
+- CORS closed to the portal domain.
+- AWS WAF with managed rules as an **option** (`enable_waf = true`), off by default because of cost.
+- Structured logs without sensitive data; correlation ID per request.
 
-### 4.4 Infraestructura (AWS + Terraform)
+### 4.4 Infrastructure (AWS + Terraform)
 
-- Estado remoto de Terraform en S3 con cifrado y bloqueo nativo de S3; sin estado en el repo.
-- IAM por función: cada Lambda con su propio rol de mínimo privilegio.
-- Security Hub con el estándar AWS FSBP activado: la propia infraestructura de ShiftGuard se audita.
-- `/infra` se escanea con ShiftGuard (Checkov) en el CI: _dogfooding_.
-- Etiquetas de costo y alarma de presupuesto (p. ej. 10 USD).
-- Todo destruible con `terraform destroy`, salvo la auditoría, que se protege a propósito ([AWS.md](AWS.md#eliminar)).
+- Terraform remote state in S3 with encryption and native S3 locking; no state in the repo.
+- IAM per function: each Lambda with its own least privilege role.
+- Security Hub with the AWS FSBP standard enabled: ShiftGuard's own infrastructure is audited.
+- `/infra` is scanned with ShiftGuard (Checkov) in the CI: _dogfooding_.
+- Cost tags and budget alarm (e.g. 10 USD).
+- Everything can be destroyed with `terraform destroy`, except the audit, which is protected on purpose ([AWS.md](AWS.md#remove)).
 
-### 4.5 Cadena de suministro del propio proyecto
+### 4.5 Supply chain of the project itself
 
-- `package-lock.json` y `npm ci`; nada de rangos sueltos en producción.
-- Versiones fijas de tareas del pipeline y de acciones de GitHub (por SHA).
-- SBOM CycloneDX del `.vsix` y del portal en cada release (generado con Trivy).
-- Firma del `.vsix` / artefactos con Sigstore cosign y attestation de procedencia.
-- OpenSSF Scorecard sobre el repo de GitHub y badge en el README.
-- Auto-escaneo: el CI de ShiftGuard ejecuta ShiftGuard sobre sí mismo y falla en `high`.
+- `package-lock.json` and `npm ci`; no loose ranges in production.
+- Pinned versions of pipeline tasks and GitHub actions (by SHA).
+- CycloneDX SBOM of the `.vsix` and the portal in each release (generated with Trivy).
+- Signing of the `.vsix` / artifacts with Sigstore cosign and provenance attestation.
+- OpenSSF Scorecard on the GitHub repo and badge in the README.
+- Self-scan: the ShiftGuard CI runs ShiftGuard on itself and fails on `high`.
 
-## 5. Prácticas de desarrollo
+## 5. Development practices
 
-| Área            | Práctica                                                                                                                                                        |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ramas           | Trunk-based: ramas cortas `feat/…`, `fix/…`, PR a `main`                                                                                                        |
-| Commits         | Conventional Commits; versionado semántico; `CHANGELOG.md` generado                                                                                             |
-| Decisiones      | ADR por cada decisión relevante (`docs/adr/0001-…md`)                                                                                                           |
-| Calidad         | TS `strict`, ESLint con reglas de seguridad, Prettier, sin `any` en `core`                                                                                      |
-| Pruebas         | Pirámide: unitarias (vitest) en `core` ≥ 90 %; integración de runners con binarios reales en CI; e2e del portal con Playwright; pruebas de autorización por rol |
-| Seguridad en CI | ShiftGuard (Trivy + Checkov + Gitleaks + Semgrep), `npm audit`, CodeQL en GitHub, ZAP baseline contra el portal desplegado                                      |
-| Ambientes       | `dev` (efímero, se crea y destruye) y `prod` (cuenta/región propia), separados por workspace o carpeta de Terraform                                             |
-| Releases        | Tag → pipeline publica `.vsix` en el Marketplace (service connection del Marketplace) y despliega portal                                                        |
-| Documentación   | README EN/ES, `docs/` con arquitectura, configuración, seguridad y guía de despliegue                                                                           |
+| Area           | Practice                                                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Branches       | Trunk-based: short branches `feat/…`, `fix/…`, PR to `main`                                                                                         |
+| Commits        | Conventional Commits; semantic versioning; generated `CHANGELOG.md`                                                                                 |
+| Decisions      | One ADR for each relevant decision (`docs/adr/0001-…md`)                                                                                            |
+| Quality        | TS `strict`, ESLint with security rules, Prettier, no `any` in `core`                                                                               |
+| Tests          | Pyramid: unit tests (vitest) in `core` ≥ 90 %; runner integration with real binaries in CI; portal e2e with Playwright; authorization tests by role |
+| Security in CI | ShiftGuard (Trivy + Checkov + Gitleaks + Semgrep), `npm audit`, CodeQL on GitHub, ZAP baseline against the deployed portal                          |
+| Environments   | `dev` (ephemeral, created and destroyed) and `prod` (own account/region), separated by Terraform workspace or folder                                |
+| Releases       | Tag → pipeline publishes the `.vsix` to the Marketplace (Marketplace service connection) and deploys the portal                                     |
+| Documentation  | README EN/ES, `docs/` with architecture, configuration, security and deployment guide                                                               |
 
-## 6. Estructura del repositorio
+## 6. Repository structure
 
-(Versión resumida; la detallada está en [ARCHITECTURE.md §13](ARCHITECTURE.md#13-estructura-del-repositorio).)
+(Short version; the detailed one is in [ARCHITECTURE.md §13](ARCHITECTURE.md#13-repository-structure).)
 
 ```
 ShiftGuard/
 ├─ .github/                 # dependabot, CODEOWNERS, workflows (CodeQL, Scorecard)
-├─ packages/core/           # dominio puro: Finding, severidad, SARIF, política
-├─ tasks/shiftguard/        # tarea ShiftGuard@1
-├─ ui/                      # pestaña y hub dentro de Azure DevOps
+├─ packages/core/           # pure domain: Finding, severity, SARIF, policy
+├─ tasks/shiftguard/        # ShiftGuard@1 task
+├─ ui/                      # tab and hub inside Azure DevOps
 ├─ services/
-│  ├─ api/                  # BFF del portal (Lambda)
-│  └─ ingest/               # ingesta de SARIF → DynamoDB + Security Hub
-├─ portal/                  # consola web (React + Vite)
-├─ infra/                   # Terraform (módulos + ambientes)
-├─ demo/                    # repo vulnerable a propósito
+│  ├─ api/                  # portal BFF (Lambda)
+│  └─ ingest/               # SARIF ingest → DynamoDB + Security Hub
+├─ portal/                  # web console (React + Vite)
+├─ infra/                   # Terraform (modules + environments)
+├─ demo/                    # intentionally vulnerable repo
 ├─ docs/
 │  ├─ PLAN.md
 │  ├─ adr/
 │  ├─ security/             # threat-model.md, controls.md
 │  └─ images/
-├─ azure-pipelines.yml      # CI/CD de ShiftGuard
-├─ shiftguard.yml           # política del auto-escaneo (excluye demo/**)
+├─ azure-pipelines.yml      # ShiftGuard CI/CD
+├─ shiftguard.yml           # self-scan policy (excludes demo/**)
 ├─ vss-extension.json
 ├─ overview.md
 ├─ SECURITY.md, CONTRIBUTING.md, LICENSE, README.md, README.es.md
 ```
 
-## 7. Stack y versiones (a fijar en la Fase 0)
+## 7. Stack and versions (to pin in Phase 0)
 
-| Uso         | Paquete                                                        | Nota                                                                          |
-| ----------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Tarea       | `azure-pipelines-task-lib` 5.x, `azure-pipelines-tool-lib` 2.x | Handler `Node20_1`                                                            |
-| Validación  | `zod` 4.x, `yaml` 2.x                                          | `yaml` en modo seguro, sin tags personalizados                                |
-| Pruebas     | `vitest`                                                       |                                                                               |
-| Bundle      | `esbuild` (tarea, Lambdas, UI de ADO), `vite` (portal)         |                                                                               |
-| Interfaz    | React 19, `packages/design`, `azure-devops-extension-sdk` 5.x  | [ADR 0011](adr/0011-shared-interface.md)                                      |
-| Portal      | Vite 8, TanStack Router y Query, zod                           | Comparativa de 10 frameworks en [ADR 0002](adr/0002-portal-frontend-stack.md) |
-| Empaquetado | `tfx-cli`                                                      |                                                                               |
-| IaC         | Terraform ≥ 1.10, proveedor AWS 6.x                            |                                                                               |
+| Use        | Package                                                        | Note                                                                         |
+| ---------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Task       | `azure-pipelines-task-lib` 5.x, `azure-pipelines-tool-lib` 2.x | `Node20_1` handler                                                           |
+| Validation | `zod` 4.x, `yaml` 2.x                                          | `yaml` in safe mode, no custom tags                                          |
+| Tests      | `vitest`                                                       |                                                                              |
+| Bundle     | `esbuild` (task, Lambdas, ADO UI), `vite` (portal)             |                                                                              |
+| Interface  | React 19, `packages/design`, `azure-devops-extension-sdk` 5.x  | [ADR 0011](adr/0011-shared-interface.md)                                     |
+| Portal     | Vite 8, TanStack Router and Query, zod                         | Comparison of 10 frameworks in [ADR 0002](adr/0002-portal-frontend-stack.md) |
+| Packaging  | `tfx-cli`                                                      |                                                                              |
+| IaC        | Terraform ≥ 1.10, AWS provider 6.x                             |                                                                              |
 
-## 8. Costo estimado mensual
+## 8. Estimated monthly cost
 
-Supuestos: región `us-east-1`, uso de demo/portafolio (unos pocos usuarios, decenas de builds al mes, menos de 1 GB de datos), dominio de CloudFront. Precios de lista aproximados; confirmar con la AWS Pricing Calculator antes de desplegar.
+Assumptions: `us-east-1` region, demo/portfolio use (a few users, tens of builds per month, less than 1 GB of data), CloudFront domain. Approximate list prices; confirm with the AWS Pricing Calculator before deploying.
 
-| Servicio                                            | Uso de demo                                                         | USD/mes aprox. |
-| --------------------------------------------------- | ------------------------------------------------------------------- | -------------- |
-| CloudFront                                          | < 1 GB y < 100 k peticiones (capa gratuita permanente: 1 TB y 10 M) | 0              |
-| S3 (portal + reportes SARIF + estado de Terraform)  | < 1 GB                                                              | 0,05           |
-| API Gateway HTTP API                                | < 100 k peticiones (1 USD por millón)                               | 0,10           |
-| Lambda (4 funciones)                                | Dentro de la capa gratuita permanente (1 M invocaciones)            | 0              |
-| DynamoDB on-demand + PITR                           | < 1 GB, pocas operaciones                                           | 0,10 – 0,30    |
-| KMS (1 llave administrada por el cliente)           | 1 USD por llave + peticiones                                        | 1,00           |
-| CloudWatch Logs y alarmas                           | Dentro de 5 GB gratis y 10 alarmas                                  | 0 – 0,50       |
-| CloudTrail (trail de gestión)                       | El primero es gratis                                                | 0              |
-| EventBridge Scheduler, SES, AWS Budgets             | Volúmenes mínimos                                                   | 0 – 0,10       |
-| ECR                                                 | Pocas imágenes de demo                                              | 0,10 – 0,50    |
-| **Subtotal base**                                   |                                                                     | **≈ 1,5 – 3**  |
-| Security Hub (estándar FSBP + ingesta de hallazgos) | Cuenta pequeña                                                      | 2 – 8          |
-| Amazon Inspector (escaneo de imágenes en ECR)       | ~0,09 USD por imagen + reescaneos                                   | 0,50 – 2       |
-| **Total con servicios de seguridad**                |                                                                     | **≈ 4 – 13**   |
-| AWS WAF (opcional)                                  | 1 web ACL + reglas administradas                                    | + 6 – 10       |
-| Dominio propio (opcional)                           | Zona Route 53 + dominio prorrateado                                 | + 1,50         |
+| Service                                        | Demo use                                                      | Approx. USD/month |
+| ---------------------------------------------- | ------------------------------------------------------------- | ----------------- |
+| CloudFront                                     | < 1 GB and < 100 k requests (always free tier: 1 TB and 10 M) | 0                 |
+| S3 (portal + SARIF reports + Terraform state)  | < 1 GB                                                        | 0.05              |
+| API Gateway HTTP API                           | < 100 k requests (1 USD per million)                          | 0.10              |
+| Lambda (4 functions)                           | Within the always free tier (1 M invocations)                 | 0                 |
+| DynamoDB on-demand + PITR                      | < 1 GB, few operations                                        | 0.10 – 0.30       |
+| KMS (1 customer managed key)                   | 1 USD per key + requests                                      | 1.00              |
+| CloudWatch Logs and alarms                     | Within 5 GB free and 10 alarms                                | 0 – 0.50          |
+| CloudTrail (management trail)                  | The first one is free                                         | 0                 |
+| EventBridge Scheduler, SES, AWS Budgets        | Minimal volumes                                               | 0 – 0.10          |
+| ECR                                            | A few demo images                                             | 0.10 – 0.50       |
+| **Base subtotal**                              |                                                               | **≈ 1.5 – 3**     |
+| Security Hub (FSBP standard + findings ingest) | Small account                                                 | 2 – 8             |
+| Amazon Inspector (image scanning in ECR)       | ~0.09 USD per image + rescans                                 | 0.50 – 2          |
+| **Total with security services**               |                                                               | **≈ 4 – 13**      |
+| AWS WAF (optional)                             | 1 web ACL + managed rules                                     | + 6 – 10          |
+| Own domain (optional)                          | Route 53 zone + prorated domain                               | + 1.50            |
 
-Lado Microsoft y GitHub: **0 USD** (Azure DevOps con su capa gratuita, Marketplace sin costo de publicación, Entra ID Free, repositorio público en GitHub).
+Microsoft and GitHub side: **0 USD** (Azure DevOps with its free tier, Marketplace with no publishing cost, Entra ID Free, public repository on GitHub).
 
-Cómo mantenerlo bajo:
+How to keep it low:
 
-- Ambiente `dev` efímero: `terraform destroy` cuando no se usa.
-- Security Hub e Inspector se activan con variables (`enable_security_hub`, `enable_inspector`) solo para demos; ambos tienen prueba gratuita.
-- Alarma de presupuesto en 10 USD.
-- Las cuentas nuevas de AWS reciben créditos iniciales, que cubren varios meses de este uso.
+- Ephemeral `dev` environment: `terraform destroy` when not in use.
+- Security Hub and Inspector are enabled with variables (`enable_security_hub`, `enable_inspector`) only for demos; both have a free trial.
+- Budget alarm at 10 USD.
+- New AWS accounts get starting credits, which cover several months of this use.
 
-## 9. Riesgos
+## 9. Risks
 
-| Riesgo                                                                                           | Mitigación                                                              |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| Checkov OSS no trae severidad sin API key                                                        | Mapa propio de severidad por regla + valor por defecto configurable     |
-| `azure-devops-ui` atado a React antiguo                                                          | Resuelto: ya no se usa ([ADR 0011](adr/0011-shared-interface.md))       |
-| Las llamadas del navegador a la REST de Azure DevOps pueden no permitir CORS                     | El BFF hace esas llamadas desde el servidor (ya es el diseño)           |
-| La organización `contoso` puede estar respaldada por cuenta Microsoft personal y no por Entra ID | Verificar; si hace falta, conectar la org a un tenant de Entra gratuito |
-| Costo de Security Hub/Inspector                                                                  | Activar solo en demos y destruir después; documentado                   |
+| Risk                                                                                         | Mitigation                                                          |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Checkov OSS does not provide severity without an API key                                     | Own severity map by rule + configurable default value               |
+| `azure-devops-ui` tied to an old React                                                       | Resolved: no longer used ([ADR 0011](adr/0011-shared-interface.md)) |
+| Browser calls to the Azure DevOps REST API may not allow CORS                                | The BFF makes those calls from the server (already the design)      |
+| The `contoso` organization may be backed by a personal Microsoft account and not by Entra ID | Verify; if needed, connect the org to a free Entra tenant           |
+| Cost of Security Hub/Inspector                                                               | Enable only for demos and destroy afterwards; documented            |
 
-## 10. Decisiones tomadas
+## 10. Decisions made
 
-| #   | Decisión                  | Resultado                                                                                                |
-| --- | ------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 1   | Dónde vive el portal      | **A. Portal propio en AWS** + hub ligero en ADO ([ADR 0001](adr/0001-portal-hosting.md))                 |
-| 2   | Framework del portal      | **React 19 + Vite, SPA estática** ([ADR 0002](adr/0002-portal-frontend-stack.md))                        |
-| 3   | Orden de fases            | 0 → 1 → 2 → 3 → 4                                                                                        |
-| 4   | Dominio del portal        | Dominio de CloudFront al inicio; dominio propio opcional después (`custom_domain`)                       |
-| 5   | Runtime de la tarea       | Handler `Node24` con `Node20_1` de respaldo para agentes antiguos ([ADR 0003](adr/0003-node-runtime.md)) |
-| 6   | Agentes                   | Solo Linux en el MVP                                                                                     |
-| 7   | Publisher del Marketplace | `jcbherre`                                                                                               |
-| 8   | Organización de pruebas   | `https://dev.azure.com/contoso/Store`                                                                    |
+| #   | Decision               | Result                                                                                             |
+| --- | ---------------------- | -------------------------------------------------------------------------------------------------- |
+| 1   | Where the portal lives | **A. Own portal on AWS** + light hub in ADO ([ADR 0001](adr/0001-portal-hosting.md))               |
+| 2   | Portal framework       | **React 19 + Vite, static SPA** ([ADR 0002](adr/0002-portal-frontend-stack.md))                    |
+| 3   | Phase order            | 0 → 1 → 2 → 3 → 4                                                                                  |
+| 4   | Portal domain          | CloudFront domain at first; optional own domain later (`custom_domain`)                            |
+| 5   | Task runtime           | `Node24` handler with `Node20_1` as fallback for old agents ([ADR 0003](adr/0003-node-runtime.md)) |
+| 6   | Agents                 | Linux only in the MVP                                                                              |
+| 7   | Marketplace publisher  | `jcbherre`                                                                                         |
+| 8   | Test organization      | `https://dev.azure.com/contoso/Store`                                                              |
 
-Pendiente para la Fase 4: confirmar si la organización de ADO está conectada a un tenant de Entra ID.
+Pending for Phase 4: confirm whether the ADO organization is connected to an Entra ID tenant.

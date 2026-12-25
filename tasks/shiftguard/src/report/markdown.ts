@@ -7,6 +7,7 @@ import {
   type ScanReport,
 } from '@shiftguard/core';
 import { upgradesFrom } from '@shiftguard/core/fixes';
+import { TEXTS, type Language } from './texts.js';
 
 const ICON: Record<string, string> = {
   critical: '🟥',
@@ -14,12 +15,6 @@ const ICON: Record<string, string> = {
   medium: '🟨',
   low: '🟦',
   info: '⬜',
-};
-
-const STATUS: Record<ScanReport['gate']['status'], string> = {
-  passed: '✅ **Passed**',
-  'passed-with-issues': '⚠️ **Passed with issues**',
-  failed: '❌ **Failed**',
 };
 
 /** Escapes untrusted scanner text before it goes into the run summary. */
@@ -30,14 +25,15 @@ export function escapeMarkdown(text: string, max = 120): string {
 }
 
 /** Markdown shown in the "ShiftGuard" section of the pipeline run summary. */
-export function renderSummary(report: ScanReport, topN = 10): string {
+export function renderSummary(report: ScanReport, language: Language = 'en', topN = 10): string {
+  const t = TEXTS[language];
   const { gate, summary, policy } = report;
   const lines: string[] = [];
 
   lines.push(
-    `${STATUS[gate.status]} · policy \`${gate.threshold}\` · ${String(gate.blocking)} blocking · ${String(summary.active)} active · ${String(summary.suppressed)} suppressed`,
+    `${t.status[gate.status]} · ${t.counts(gate.threshold, gate.blocking, summary.active, summary.suppressed)}`,
     '',
-    `| ${SEVERITIES.map((s) => `${ICON[s] ?? ''} ${s}`).join(' | ')} |`,
+    `| ${SEVERITIES.map((s) => `${ICON[s] ?? ''} ${t.severity[s]}`).join(' | ')} |`,
     `|${SEVERITIES.map(() => ':-:').join('|')}|`,
     `| ${SEVERITIES.map((s) => String(summary.bySeverity[s])).join(' | ')} |`,
     '',
@@ -53,15 +49,10 @@ export function renderSummary(report: ScanReport, topN = 10): string {
     .sort((a, b) => blocks(a) - blocks(b) || compareSeverity(a.severity, b.severity))
     .slice(0, topN);
   if (blocking.length > 0) {
-    lines.push(
-      `**Top findings**`,
-      '',
-      '| Severity | Rule | Location | Tool |',
-      '|---|---|---|---|',
-    );
+    lines.push(`**${t.top}**`, '', `| ${t.columns.join(' | ')} |`, '|---|---|---|---|');
     for (const f of blocking) {
       lines.push(
-        `| ${ICON[f.severity] ?? ''} ${f.severity}${f.introduced === true ? ' 🆕' : ''} | ${ruleCell(f)} | ${locationCell(f)} | ${f.tool} |`,
+        `| ${ICON[f.severity] ?? ''} ${t.severity[f.severity]}${f.introduced === true ? ' 🆕' : ''} | ${ruleCell(f)} | ${locationCell(f)} | ${f.tool} |`,
       );
     }
     lines.push('');
@@ -74,11 +65,11 @@ export function renderSummary(report: ScanReport, topN = 10): string {
     (e) => e.status === 'expired' || e.status === 'rejected',
   ).length;
   lines.push(
-    `Exceptions: ${String(active)} active, ${String(problems)} expired or rejected · Excluded by policy: ${String(summary.excluded)}`,
+    t.exceptions(active, problems, summary.excluded),
     '',
-    `Tools: ${report.tools.map((t) => (t.status === 'skipped' ? `${t.name} (skipped)` : `${t.name} ${t.version ?? ''} (${t.status})`)).join(' · ')} · Policy source: ${policy.configFile ?? 'task inputs / defaults'}`,
+    `${t.tools}: ${report.tools.map((r) => (r.status === 'skipped' ? `${r.name} (${t.toolStatus.skipped})` : `${r.name} ${r.version ?? ''} (${t.toolStatus[r.status]})`)).join(' · ')} · ${t.source}: ${policy.configFile ?? t.noFile}`,
     '',
-    'Open the **ShiftGuard** tab of this run for the full, filterable list.',
+    t.openTab,
   );
   return lines.join('\n');
 }

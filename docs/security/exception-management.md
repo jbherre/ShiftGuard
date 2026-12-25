@@ -1,187 +1,189 @@
-# Gestión de excepciones de ciberseguridad en ShiftGuard
+# Cybersecurity exception management in ShiftGuard
 
-> Una excepción **no es un "ignorar"**: es una **aceptación formal de riesgo**, limitada en alcance y en tiempo, aprobada por quien tiene autoridad para aceptar ese riesgo y auditada de punta a punta.
+**English** · [Español](exception-management.es.md)
 
-> **Construido (entrega 4b):** solicitud por hallazgo, aprobación en uno o dos niveles, cambios, rechazo, retiro, revocación, renovaciones y auditoría. La tarea comprueba las aprobaciones desde la versión 1.6 ([ADR 0013](../adr/0013-governance-modes.md)). **Pendiente:** avisos, KEV/EPSS y métricas. Donde este documento y el [ADR 0012](../adr/0012-request-engine.md) difieran, manda el ADR.
+> An exception **is not an "ignore"**: it is a **formal risk acceptance**, limited in scope and in time, approved by someone with the authority to accept that risk and audited end to end.
 
-## 1. Marcos de referencia
+> **Built (delivery 4b):** request per finding, approval in one or two levels, changes, rejection, withdrawal, revocation, renewals and audit. The task checks the approvals since version 1.6 ([ADR 0013](../adr/0013-governance-modes.md)). **Pending:** notifications, KEV/EPSS and metrics. Where this document and [ADR 0012](../adr/0012-request-engine.md) differ, the ADR prevails.
 
-| Marco                                                              | Qué exige y cómo lo cubre ShiftGuard                                                      |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| ISO/IEC 27001:2022, cláusulas 6.1.3 y 8.3 (tratamiento del riesgo) | El riesgo aceptado debe tener dueño y aprobación: aprobadores por nivel y rol `RiskOwner` |
-| NIST SP 800-53 rev. 5: CA-5 (POA&M), RA-3, RA-5, PM-4              | Plan de remediación con fecha y seguimiento; revalidación periódica                       |
-| NIST CSF 2.0: GV.RM, ID.RA-06                                      | Respuestas al riesgo decididas, documentadas y comunicadas                                |
-| NIST SSDF (SP 800-218): RV.2                                       | Analizar y priorizar cada vulnerabilidad antes de decidir aceptarla                       |
-| OWASP SAMM: Implementation → Defect Management                     | Registro, métricas y SLA de corrección                                                    |
-| PCI DSS 4.0, req. 6.3.1 / 12.10                                    | Clasificación por riesgo y controles compensatorios documentados                          |
-| CISA BOD 22-01 (KEV)                                               | Las vulnerabilidades explotadas activamente no se aceptan sin escalamiento                |
+## 1. Reference frameworks
 
-## 2. Principios (buenas prácticas)
+| Framework                                                  | What it requires and how ShiftGuard covers it                                                      |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| ISO/IEC 27001:2022, clauses 6.1.3 and 8.3 (risk treatment) | The accepted risk must have an owner and an approval: approvers per level and the `RiskOwner` role |
+| NIST SP 800-53 rev. 5: CA-5 (POA&M), RA-3, RA-5, PM-4      | Remediation plan with a date and follow-up; periodic revalidation                                  |
+| NIST CSF 2.0: GV.RM, ID.RA-06                              | Risk responses decided, documented and communicated                                                |
+| NIST SSDF (SP 800-218): RV.2                               | Analyze and prioritize each vulnerability before deciding to accept it                             |
+| OWASP SAMM: Implementation → Defect Management             | Registry, metrics and fix SLA                                                                      |
+| PCI DSS 4.0, req. 6.3.1 / 12.10                            | Risk-based classification and documented compensating controls                                     |
+| CISA BOD 22-01 (KEV)                                       | Actively exploited vulnerabilities are not accepted without escalation                             |
 
-1. **Alcance mínimo.** Una excepción cubre _un_ hallazgo concreto (fingerprint) o, como máximo, regla + ruta o paquete + versión. **Prohibidos los comodines** (`*`, regla completa en todo el repo). Así, una nueva aparición del mismo problema vuelve a bloquear.
-2. **Siempre con vencimiento.** No existen excepciones permanentes. La duración máxima depende de la severidad (§4) y al vencer el hallazgo vuelve a bloquear el build automáticamente.
-3. **Separación de funciones.** Quien solicita no aprueba. `Admin` administra la plataforma pero no acepta riesgos. Para `high` y `critical` se exigen dos aprobadores de roles distintos.
-4. **La autoridad sube con el riesgo.** A mayor severidad, mayor nivel jerárquico del aprobador (matriz §4).
-5. **Justificación tipificada.** Cada solicitud declara un tipo (§3) con campos obligatorios distintos. Texto libre sí, pero no solo texto libre.
-6. **Controles compensatorios explícitos.** Para aceptar un riesgo real hay que decir qué lo mitiga mientras tanto (WAF, segmentación, feature flag apagado, etc.).
-7. **Plan de remediación con dueño y fecha.** Toda excepción que no sea falso positivo enlaza a un ticket (Azure Boards) con responsable.
-8. **Revalidación automática.** Si el contexto cambia (sube el CVSS, el CVE entra en CISA KEV, el EPSS supera un umbral, el repo pasa a estar expuesto a internet), la excepción se suspende y vuelve a aprobación.
-9. **Cierre automático por remediación.** Si el hallazgo desaparece del escaneo, la excepción pasa a `closed-remediated`.
-10. **Renovaciones limitadas.** Máximo 2 renovaciones; la tercera escala al siguiente nivel de aprobación.
-11. **Transparencia.** El hallazgo suprimido **no desaparece**: queda en el SARIF con `suppressions[]` y se ve en la pestaña, el portal y Security Hub (`Workflow.Status = SUPPRESSED`).
-12. **Auditoría inmutable.** Cada cambio de estado queda en una tabla de solo inserción, con actor, fecha, antes/después e ID de petición.
-13. **Integridad en el pipeline.** En modo Connected, la tarea **verifica** que cada excepción de `shiftguard.yml` exista aprobada y vigente en el registro central. Una excepción escrita a mano en el YAML, sin pasar por el proceso, no suprime nada.
-14. **Revisión periódica.** Cada trimestre, los `RiskOwner` reciben la lista de excepciones activas para reconfirmarlas (_attestation_).
-15. **Medir la deuda.** El número de excepciones y su antigüedad son KPIs visibles, no un secreto.
+## 2. Principles (best practices)
 
-## 3. Tipos de excepción
+1. **Minimum scope.** An exception covers _one_ specific finding (fingerprint) or, at most, rule + path or package + version. **Wildcards are forbidden** (`*`, a whole rule across the repo). That way, a new occurrence of the same problem blocks again.
+2. **Always with an expiry.** There are no permanent exceptions. The maximum duration depends on severity (§4), and on expiry the finding blocks the build again automatically.
+3. **Separation of duties.** Whoever requests does not approve. `Admin` administers the platform but does not accept risks. `high` and `critical` require two approvers with different roles.
+4. **Authority rises with risk.** The higher the severity, the higher the hierarchical level of the approver (matrix §4).
+5. **Typed justification.** Each request declares a type (§3) with different mandatory fields. Free text is fine, but not only free text.
+6. **Explicit compensating controls.** To accept a real risk you have to say what mitigates it in the meantime (WAF, segmentation, feature flag turned off, etc.).
+7. **Remediation plan with owner and date.** Every exception that is not a false positive links to a ticket (Azure Boards) with a person responsible.
+8. **Automatic revalidation.** If the context changes (the CVSS goes up, the CVE enters CISA KEV, the EPSS exceeds a threshold, the repo becomes exposed to the internet), the exception is suspended and goes back to approval.
+9. **Automatic closure on remediation.** If the finding disappears from the scan, the exception moves to `closed-remediated`.
+10. **Limited renewals.** At most 2 renewals; the third escalates to the next approval level.
+11. **Transparency.** The suppressed finding **does not disappear**: it stays in the SARIF with `suppressions[]` and is visible in the tab, the portal and Security Hub (`Workflow.Status = SUPPRESSED`).
+12. **Immutable audit.** Every state change is recorded in an insert-only table, with actor, date, before/after and request ID.
+13. **Integrity in the pipeline.** In Connected mode, the task **verifies** that each exception in `shiftguard.yml` exists, approved and in force, in the central registry. An exception written by hand in the YAML, without going through the process, suppresses nothing.
+14. **Periodic review.** Every quarter, the `RiskOwner`s receive the list of active exceptions to reconfirm them (_attestation_).
+15. **Measure the debt.** The number of exceptions and their age are visible KPIs, not a secret.
 
-| Tipo                  | Cuándo                                                                 | Campos obligatorios extra                                                 | Duración máxima                                                     |
-| --------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `false-positive`      | El escáner se equivoca: el código no es vulnerable                     | Evidencia técnica (por qué no aplica); validación del equipo de seguridad | 365 días (se revalida si cambia la versión de la regla o el código) |
-| `remediation-pending` | Es real, se va a corregir, pero no cabe en este sprint o no hay parche | Ticket, responsable, fecha objetivo                                       | Según severidad (§4)                                                |
-| `risk-acceptance`     | Es real y el negocio decide asumirlo                                   | Impacto de negocio, controles compensatorios, `RiskOwner`                 | Según severidad (§4), siempre con 2.º aprobador                     |
+## 3. Exception types
 
-Casos **no excepcionables**:
+| Type                  | When                                                                                  | Extra mandatory fields                                                      | Maximum duration                                               |
+| --------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `false-positive`      | The scanner is wrong: the code is not vulnerable                                      | Technical evidence (why it does not apply); validation by the security team | 365 days (revalidated if the rule version or the code changes) |
+| `remediation-pending` | It is real, it will be fixed, but it does not fit in this sprint or there is no patch | Ticket, person responsible, target date                                     | By severity (§4)                                               |
+| `risk-acceptance`     | It is real and the business decides to take it on                                     | Business impact, compensating controls, `RiskOwner`                         | By severity (§4), always with a 2nd approver                   |
 
-- **Secretos expuestos** (Gitleaks): solo `false-positive`. Si el secreto es real, la única salida es rotarlo y removerlo; no se acepta.
-- **CVE en CISA KEV con severidad `critical`**: requiere `RiskOwner` y duración máxima de 7 días.
+Cases that **cannot be excepted**:
 
-## 4. Matriz de aprobación y duración
+- **Exposed secrets** (Gitleaks): only `false-positive`. If the secret is real, the only way out is to rotate it and remove it; it is not accepted.
+- **CVE in CISA KEV with `critical` severity**: requires `RiskOwner` and a maximum duration of 7 days.
 
-| Severidad      | Aprobador nivel 1                        | Aprobador nivel 2         | Duración máx. `remediation-pending` | Duración máx. `risk-acceptance` |
-| -------------- | ---------------------------------------- | ------------------------- | ----------------------------------- | ------------------------------- |
-| low            | `SecurityApprover` (o security champion) | —                         | 180 días                            | 365 días                        |
-| medium         | `SecurityApprover`                       | —                         | 90 días                             | 180 días                        |
-| high           | `SecurityApprover`                       | `RiskOwner`               | 30 días                             | 90 días                         |
-| critical       | `SecurityApprover`                       | `RiskOwner` (obligatorio) | 14 días                             | 30 días                         |
-| critical + KEV | `SecurityApprover`                       | `RiskOwner`               | 7 días                              | No permitido                    |
+## 4. Approval and duration matrix
 
-Todos los valores se configuran por política (`maxExceptionDays`) y la plataforma **nunca permite superar** el máximo de la política organizacional desde un repo.
+| Severity       | Level 1 approver                          | Level 2 approver        | Max. duration `remediation-pending` | Max. duration `risk-acceptance` |
+| -------------- | ----------------------------------------- | ----------------------- | ----------------------------------- | ------------------------------- |
+| low            | `SecurityApprover` (or security champion) | —                       | 180 days                            | 365 days                        |
+| medium         | `SecurityApprover`                        | —                       | 90 days                             | 180 days                        |
+| high           | `SecurityApprover`                        | `RiskOwner`             | 30 days                             | 90 days                         |
+| critical       | `SecurityApprover`                        | `RiskOwner` (mandatory) | 14 days                             | 30 days                         |
+| critical + KEV | `SecurityApprover`                        | `RiskOwner`             | 7 days                              | Not allowed                     |
 
-## 5. Ciclo de vida
+All values are configured by policy (`maxExceptionDays`) and the platform **never allows a repo to exceed** the maximum of the organization policy.
+
+## 5. Lifecycle
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Draft: Developer crea
-  Draft --> Submitted: enviar
-  Submitted --> UnderReview: aprobador la toma
-  UnderReview --> ChangesRequested: pide cambios
-  ChangesRequested --> Submitted: solicitante corrige
-  UnderReview --> Rejected: rechaza
-  UnderReview --> AwaitingSecondApproval: aprueba nivel 1 (high/critical)
-  AwaitingSecondApproval --> Rejected: RiskOwner rechaza
-  UnderReview --> Approved: aprueba (low/medium)
-  AwaitingSecondApproval --> Approved: RiskOwner aprueba
-  Approved --> Active: PR a shiftguard.yml fusionado
-  Active --> ExpiringSoon: faltan ≤ 14 días
-  ExpiringSoon --> Submitted: solicitar renovación
-  ExpiringSoon --> Expired: vence
-  Active --> Suspended: cambio de contexto (KEV, CVSS, EPSS, exposición)
-  Suspended --> UnderReview: revalidación
-  Active --> Revoked: aprobador revoca
-  Active --> ClosedRemediated: el hallazgo desaparece
-  ExpiringSoon --> ClosedRemediated: el hallazgo desaparece
+  [*] --> Draft: Developer creates
+  Draft --> Submitted: submit
+  Submitted --> UnderReview: approver takes it
+  UnderReview --> ChangesRequested: requests changes
+  ChangesRequested --> Submitted: requester fixes
+  UnderReview --> Rejected: rejects
+  UnderReview --> AwaitingSecondApproval: approves level 1 (high/critical)
+  AwaitingSecondApproval --> Rejected: RiskOwner rejects
+  UnderReview --> Approved: approves (low/medium)
+  AwaitingSecondApproval --> Approved: RiskOwner approves
+  Approved --> Active: PR to shiftguard.yml merged
+  Active --> ExpiringSoon: ≤ 14 days left
+  ExpiringSoon --> Submitted: request renewal
+  ExpiringSoon --> Expired: expires
+  Active --> Suspended: context change (KEV, CVSS, EPSS, exposure)
+  Suspended --> UnderReview: revalidation
+  Active --> Revoked: approver revokes
+  Active --> ClosedRemediated: the finding disappears
+  ExpiringSoon --> ClosedRemediated: the finding disappears
   Expired --> [*]
   Revoked --> [*]
   Rejected --> [*]
   ClosedRemediated --> [*]
 ```
 
-Estados que **suprimen** en el pipeline: solo `Active` y `ExpiringSoon`. Todos los demás dejan el hallazgo bloqueando según la política.
+States that **suppress** in the pipeline: only `Active` and `ExpiringSoon`. All the others leave the finding blocking according to the policy.
 
-## 6. Flujo completo de punta a punta
+## 6. Complete end-to-end flow
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor Dev as Developer
-  participant Tab as Pestaña ADO
+  participant Tab as ADO tab
   participant Por as Portal
   participant API as api-bff
-  participant Reg as Registro (DynamoDB)
+  participant Reg as Registry (DynamoDB)
   actor Sec as SecurityApprover
   actor Risk as RiskOwner
   participant ADO as Azure DevOps (Repo/PR)
   participant Task as ShiftGuard@1
   participant Sch as scheduler
 
-  Dev->>Tab: ve hallazgo high que bloquea el build
-  Tab->>Por: "Solicitar excepción" (deep link con fingerprint)
-  Dev->>Por: completa tipo, justificación, controles, ticket, fecha
+  Dev->>Tab: sees a high finding that blocks the build
+  Tab->>Por: "Request an exception" (deep link with fingerprint)
+  Dev->>Por: fills in type, justification, controls, ticket, date
   Por->>API: POST /exceptions
-  API->>API: valida esquema, alcance sin comodines, duración ≤ máximo
-  API->>Reg: crea EXC-2026-0042 (Submitted) + evento de auditoría
-  API-->>Sec: notificación (correo / Teams)
-  Sec->>Por: revisa evidencia y riesgo
-  Por->>API: POST /exceptions/EXC-2026-0042/decision (approve, nivel 1)
-  API->>API: verifica rol y que Sec ≠ solicitante
+  API->>API: validates schema, scope without wildcards, duration ≤ maximum
+  API->>Reg: creates EXC-2026-0042 (Submitted) + audit event
+  API-->>Sec: notification (email / Teams)
+  Sec->>Por: reviews evidence and risk
+  Por->>API: POST /exceptions/EXC-2026-0042/decision (approve, level 1)
+  API->>API: verifies role and that Sec ≠ requester
   API->>Reg: AwaitingSecondApproval
-  API-->>Risk: notificación
-  Risk->>Por: aprueba nivel 2
+  API-->>Risk: notification
+  Risk->>Por: approves level 2
   API->>Reg: Approved
-  API->>ADO: abre PR "Exception EXC-2026-0042" en shiftguard.yml (token OBO del aprobador)
-  Note over ADO: Política de rama: revisor obligatorio<br/>del grupo ShiftGuard Security
-  ADO-->>API: PR fusionado (service hook)
+  API->>ADO: opens PR "Exception EXC-2026-0042" on shiftguard.yml (approver's OBO token)
+  Note over ADO: Branch policy: required reviewer<br/>from the ShiftGuard Security group
+  ADO-->>API: PR merged (service hook)
   API->>Reg: Active
-  Dev->>ADO: re-ejecuta el pipeline
+  Dev->>ADO: re-runs the pipeline
   Task->>Reg: GET /pipeline/exceptions (SigV4)
-  Reg-->>Task: EXC-2026-0042 activa, fingerprint X
-  Task->>Task: suprime hallazgo X (suppressions[] con justificación)
-  Task-->>Dev: build verde, hallazgo visible como "suprimido"
-  loop diario
-    Sch->>Reg: vencimientos, KEV, EPSS, hallazgos remediados
-    Sch-->>Dev: aviso 14/7/1 días antes de vencer
+  Reg-->>Task: EXC-2026-0042 active, fingerprint X
+  Task->>Task: suppresses finding X (suppressions[] with justification)
+  Task-->>Dev: green build, finding visible as "suppressed"
+  loop daily
+    Sch->>Reg: expiries, KEV, EPSS, remediated findings
+    Sch-->>Dev: notice 14/7/1 days before expiry
   end
 ```
 
-## 7. Cómo se ve en `shiftguard.yml`
+## 7. How it looks in `shiftguard.yml`
 
 ```yaml
 exceptions:
-  - id: EXC-2026-0042 # ID del registro central (modo Connected)
+  - id: EXC-2026-0042 # ID in the central registry (Connected mode)
     type: remediation-pending
     scope:
-      fingerprint: 'a3f9c1…' # preferido
-      # o: rule: CKV_AWS_20, path: terraform/s3.tf
-    reason: 'Sin versión parcheada de libxyz; WAF bloquea el vector'
+      fingerprint: 'a3f9c1…' # preferred
+      # or: rule: CKV_AWS_20, path: terraform/s3.tf
+    reason: 'No patched version of libxyz; WAF blocks the vector'
     approvedBy: [ana.security, luis.riskowner]
     ticket: https://dev.azure.com/contoso/Store/_workitems/edit/123
     expires: 2027-01-20
 ```
 
-- En modo **Standalone**, `id` es opcional y la confianza descansa en la revisión del PR (recomendado: política de rama con revisor obligatorio del grupo de seguridad y CODEOWNERS sobre `shiftguard.yml`).
-- En modo **Connected**, `id` es obligatorio y la tarea lo verifica contra el registro; los demás campos son informativos (la verdad está en el registro).
+- In **Standalone** mode, `id` is optional and trust rests on the PR review (recommended: branch policy with a required reviewer from the security group and CODEOWNERS on `shiftguard.yml`).
+- In **Connected** mode, `id` is mandatory and the task verifies it against the registry; the other fields are informational (the truth is in the registry).
 
-## 8. Notificaciones
+## 8. Notifications
 
-| Evento                                     | Destinatario                          | Canal                             |
-| ------------------------------------------ | ------------------------------------- | --------------------------------- |
-| Solicitud creada                           | Aprobadores del nivel correspondiente | Correo (SES) y/o webhook de Teams |
-| Cambios solicitados / rechazo / aprobación | Solicitante                           | Igual                             |
-| Vence en 14, 7 y 1 días                    | Solicitante + dueño del ticket        | Igual                             |
-| Vencida / suspendida / revocada            | Solicitante + aprobadores             | Igual                             |
-| Revisión trimestral                        | `RiskOwner`                           | Correo con resumen                |
+| Event                                    | Recipient                            | Channel                          |
+| ---------------------------------------- | ------------------------------------ | -------------------------------- |
+| Request created                          | Approvers of the corresponding level | Email (SES) and/or Teams webhook |
+| Changes requested / rejection / approval | Requester                            | Same                             |
+| Expires in 14, 7 and 1 days              | Requester + ticket owner             | Same                             |
+| Expired / suspended / revoked            | Requester + approvers                | Same                             |
+| Quarterly review                         | `RiskOwner`                          | Email with summary               |
 
-Los mensajes no incluyen detalles sensibles del hallazgo: solo el ID y un enlace al portal (que exige login).
+Messages do not include sensitive details of the finding: only the ID and a link to the portal (which requires login).
 
-## 9. Métricas (KPIs en el portal)
+## 9. Metrics (KPIs in the portal)
 
-- Excepciones activas por severidad, tipo, equipo y repo.
-- Antigüedad media y percentil 90.
-- % de excepciones renovadas vs. cerradas por remediación.
-- Excepciones vencidas que bloquearon builds (indica que el proceso funciona).
-- Tiempo medio de aprobación (SLA del equipo de seguridad: p. ej. 2 días hábiles).
-- "Deuda de riesgo aceptado": suma ponderada por severidad de las excepciones activas.
+- Active exceptions by severity, type, team and repo.
+- Average age and 90th percentile.
+- % of exceptions renewed vs. closed by remediation.
+- Expired exceptions that blocked builds (shows that the process works).
+- Average approval time (security team SLA: e.g. 2 business days).
+- "Accepted risk debt": severity-weighted sum of active exceptions.
 
-## 10. Controles técnicos que hacen cumplir el proceso
+## 10. Technical controls that enforce the process
 
-| Control                                                 | Dónde se implementa                                                       |
-| ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Validación de alcance (sin comodines) y duración máxima | `packages/core/exceptions` (compartido por API y tarea)                   |
-| Separación de funciones y matriz de aprobación          | `api-bff/authz` + pruebas automatizadas por rol                           |
-| Verificación de integridad en el pipeline               | `tasks/shiftguard/src/connected/exceptions-client.ts`                     |
-| Inmutabilidad de la auditoría                           | IAM: `api-bff` solo `PutItem` en `audit`; PITR activado                   |
-| Revalidación KEV/EPSS y vencimientos                    | `services/scheduler` (EventBridge diario)                                 |
-| Cambios en `shiftguard.yml` revisados                   | Política de rama de ADO + CODEOWNERS en GitHub                            |
-| Trazabilidad externa                                    | Security Hub `Workflow.Status = SUPPRESSED` + nota con el ID de excepción |
+| Control                                                 | Where it is implemented                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Validation of scope (no wildcards) and maximum duration | `packages/core/exceptions` (shared by API and task)                      |
+| Separation of duties and approval matrix                | `api-bff/authz` + automated tests per role                               |
+| Integrity verification in the pipeline                  | `tasks/shiftguard/src/connected/exceptions-client.ts`                    |
+| Audit immutability                                      | IAM: `api-bff` only `PutItem` on `audit`; PITR enabled                   |
+| KEV/EPSS revalidation and expiries                      | `services/scheduler` (daily EventBridge)                                 |
+| Reviewed changes to `shiftguard.yml`                    | ADO branch policy + CODEOWNERS on GitHub                                 |
+| External traceability                                   | Security Hub `Workflow.Status = SUPPRESSED` + note with the exception ID |

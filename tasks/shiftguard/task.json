@@ -91,6 +91,15 @@
       "helpMarkDown": "Full path, outside the repository, where an earlier step downloaded the exceptions published by AWS."
     },
     {
+      "name": "language",
+      "type": "pickList",
+      "label": "Language / Idioma",
+      "defaultValue": "en",
+      "required": false,
+      "options": { "en": "English", "es": "Español" },
+      "helpMarkDown": "Language of the run summary, the pull request comment and its status. / Idioma del resumen, del comentario del pull request y de su estado."
+    },
+    {
       "name": "publishSarifArtifact",
       "type": "boolean",
       "label": "Publish SARIF as CodeAnalysisLogs artifact",

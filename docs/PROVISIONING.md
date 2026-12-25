@@ -1,71 +1,73 @@
-# ShiftGuard Blueprints — Repos, pipelines y permisos que nacen seguros
+# ShiftGuard Blueprints — Repos, pipelines and permissions that are born secure
 
-> Aprobado en [ADR 0005](adr/0005-provisioning-gitops-terraform.md). Complementa a [POSTURE.md](POSTURE.md):
-> **Blueprints** hace que lo nuevo nazca cumpliendo las políticas; **Posture** detecta lo que deja de cumplirlas.
+**English** · [Español](PROVISIONING.es.md)
 
-## 1. Qué resuelve
+> Approved in [ADR 0005](adr/0005-provisioning-gitops-terraform.md). Complements [POSTURE.md](POSTURE.md):
+> **Blueprints** makes new things comply with the policies from birth; **Posture** detects what stops complying with them.
 
-Hoy, crear un repo en Azure DevOps suele terminar con:
+## 1. What it solves
 
-- Sin políticas de rama.
-- Un pipeline copiado de otro proyecto.
-- Permisos dados a mano.
-- Sin escaneo de seguridad.
+Today, creating a repo in Azure DevOps usually ends with:
 
-Con Blueprints, un desarrollador pide **"un servicio API en Node para el equipo Pagos"** y recibe, en minutos y sin tickets, todo configurado según el estándar:
+- No branch policies.
+- A pipeline copied from another project.
+- Permissions granted by hand.
+- No security scanning.
 
-| Se crea            | Configurado así                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Repositorio        | Nombre según convención, README, `.gitignore`, `CODEOWNERS`, `shiftguard.yml`, `SECURITY.md`                              |
-| Políticas de rama  | Las del paquete `org-baseline` (revisores, reset de votos, build validation, revisores obligatorios para rutas sensibles) |
-| Pipeline           | YAML que **extiende la plantilla obligatoria de ShiftGuard** (escaneo, gate, SBOM)                                        |
-| Entornos           | `dev` sin aprobación; `prod` con aprobaciones, _branch control_ y check de plantilla obligatoria                          |
-| Service connection | Solo con workload identity federation, limitada al proyecto, con aprobación para producción                               |
-| Permisos           | Modelo estándar de grupos (ver §4) vinculado a grupos de Entra ID                                                         |
-| Seguimiento        | Área en Azure Boards y metadatos del repo (equipo dueño, criticidad, exposición a internet) para métricas                 |
+With Blueprints, a developer asks for **"a Node API service for the Payments team"** and gets, in minutes and without tickets, everything configured to the standard:
 
-## 2. Cómo funciona: GitOps con Terraform sobre Azure DevOps
+| What gets created  | Configured like this                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Repository         | Name following the convention, README, `.gitignore`, `CODEOWNERS`, `shiftguard.yml`, `SECURITY.md`                 |
+| Branch policies    | Those of the `org-baseline` pack (reviewers, vote reset, build validation, required reviewers for sensitive paths) |
+| Pipeline           | YAML that **extends the ShiftGuard required template** (scan, gate, SBOM)                                          |
+| Environments       | `dev` without approval; `prod` with approvals, _branch control_ and a required template check                      |
+| Service connection | Only with workload identity federation, limited to the project, with approval for production                       |
+| Permissions        | Standard group model (see §4) linked to Entra ID groups                                                            |
+| Tracking           | Area in Azure Boards and repo metadata (owning team, criticality, internet exposure) for metrics                   |
+
+## 2. How it works: GitOps with Terraform on Azure DevOps
 
 ```mermaid
 sequenceDiagram
   autonumber
-  actor Dev as Desarrollador
-  participant P as Portal ShiftGuard
+  actor Dev as Developer
+  participant P as ShiftGuard Portal
   participant API as api-bff
-  participant G as Repo "ado-platform" (estado deseado)
-  participant CI as Pipeline de plataforma (Terraform)
-  actor Owner as Dueño de plataforma / seguridad
+  participant G as "ado-platform" repo (desired state)
+  participant CI as Platform pipeline (Terraform)
+  actor Owner as Platform / security owner
   participant ADO as Azure DevOps
 
-  Dev->>P: elige blueprint "node-api", equipo, criticidad
+  Dev->>P: chooses blueprint "node-api", team, criticality
   P->>API: POST /provisioning/requests
-  API->>API: valida contra políticas (nombre, equipo, criticidad, cuota)
-  API->>G: abre PR con la definición del repo (token del usuario)
-  G->>CI: el PR dispara terraform plan
-  CI-->>G: comenta el plan (qué se va a crear)
-  Owner->>G: aprueba el PR (obligatorio si la criticidad es alta o pide prod)
-  G->>CI: merge → terraform apply (identidad con permisos acotados, sin secretos)
-  CI->>ADO: crea repo, políticas, pipeline, entornos, permisos
-  CI->>API: notifica el resultado
-  API->>API: Posture verifica el nuevo recurso (debe cumplir al 100 %)
-  API-->>Dev: listo, con enlaces
+  API->>API: validates against policies (name, team, criticality, quota)
+  API->>G: opens PR with the repo definition (user's token)
+  G->>CI: the PR triggers terraform plan
+  CI-->>G: comments the plan (what will be created)
+  Owner->>G: approves the PR (required if criticality is high or it asks for prod)
+  G->>CI: merge → terraform apply (identity with scoped permissions, no secrets)
+  CI->>ADO: creates repo, policies, pipeline, environments, permissions
+  CI->>API: notifies the result
+  API->>API: Posture verifies the new resource (must comply 100%)
+  API-->>Dev: ready, with links
 ```
 
-**Por qué así:**
+**Why this way:**
 
-- **El estado deseado de Azure DevOps vive en Git.** Se puede revisar, versionar y auditar, y revertir es un `git revert`.
-- **Terraform** (proveedor oficial `microsoft/azuredevops`) ya sabe crear repos, políticas, pipelines, entornos, checks, grupos y permisos. No reinventamos un orquestador.
-- **El plan antes de aplicar** muestra exactamente qué cambiará. Es el mismo patrón _plan → aprobación → aplicar_ que usa la remediación de postura.
-- **Detección de desvíos gratis:** un `terraform plan` programado cada noche muestra si alguien cambió algo a mano. Eso alimenta la métrica POS-2.
-- **El portal no tiene permisos de escritura sobre ADO.** Solo abre PRs con la identidad del usuario. Quien escribe es el pipeline de plataforma, con una identidad federada y limitada, detrás de aprobación.
+- **The desired state of Azure DevOps lives in Git.** It can be reviewed, versioned and audited, and reverting is a `git revert`.
+- **Terraform** (official `microsoft/azuredevops` provider) already knows how to create repos, policies, pipelines, environments, checks, groups and permissions. We do not reinvent an orchestrator.
+- **The plan before applying** shows exactly what will change. It is the same _plan → approval → apply_ pattern that posture remediation uses.
+- **Drift detection for free:** a `terraform plan` scheduled every night shows whether someone changed something by hand. That feeds the POS-2 metric.
+- **The portal has no write permissions on ADO.** It only opens PRs with the user's identity. The one that writes is the platform pipeline, with a federated and limited identity, behind approval.
 
-## 3. Blueprints como código
+## 3. Blueprints as code
 
 ```yaml
 # blueprints/node-api.yml
 version: 1
 blueprint: node-api
-description: Servicio HTTP en Node.js con despliegue a AWS
+description: HTTP service in Node.js with deployment to AWS
 inputs:
   name: { pattern: '^[a-z][a-z0-9-]{2,40}$' }
   team: { from: teams }
@@ -73,7 +75,7 @@ inputs:
   internetFacing: { type: boolean }
 repository:
   namingConvention: '{team}-{name}'
-  template: templates/node-api # archivos iniciales
+  template: templates/node-api # initial files
   defaultBranch: main
 policies:
   pack: org-baseline
@@ -97,42 +99,42 @@ approvalRequired:
   when: "criticality == 'tier-1' || internetFacing"
 ```
 
-Los blueprints también son políticas como código. Crear o cambiar un blueprint pasa por PR con revisión del equipo de plataforma y de seguridad.
+Blueprints are also policy as code. Creating or changing a blueprint goes through a PR reviewed by the platform and security teams.
 
-## 4. Permisos: modelo estándar
+## 4. Permissions: standard model
 
-| Grupo por repo/proyecto | Vinculado a               | Puede                            | No puede                                    |
-| ----------------------- | ------------------------- | -------------------------------- | ------------------------------------------- |
-| `{team}-readers`        | Grupo de Entra del área   | Leer código, ver builds          | Contribuir                                  |
-| `{team}-contributors`   | Grupo de Entra del equipo | Ramas, PRs, ejecutar pipelines   | Saltar políticas, _force push_, borrar repo |
-| `{team}-maintainers`    | Líderes técnicos          | Gestionar ramas, aprobar PRs     | Cambiar permisos o políticas de seguridad   |
-| `{team}-leads`          | Líderes                   | Aprobar despliegues a prod       | Editar pipelines protegidos sin PR          |
-| `platform-admins`       | Equipo de plataforma      | Administrar (solo vía Terraform) | Acceso interactivo permanente               |
+| Group per repo/project | Linked to               | Can                                 | Cannot                                         |
+| ---------------------- | ----------------------- | ----------------------------------- | ---------------------------------------------- |
+| `{team}-readers`       | Entra group of the area | Read code, see builds               | Contribute                                     |
+| `{team}-contributors`  | Entra group of the team | Branches, PRs, run pipelines        | Bypass policies, _force push_, delete the repo |
+| `{team}-maintainers`   | Tech leads              | Manage branches, approve PRs        | Change permissions or security policies        |
+| `{team}-leads`         | Leads                   | Approve deployments to prod         | Edit protected pipelines without a PR          |
+| `platform-admins`      | Platform team           | Administer (only through Terraform) | Permanent interactive access                   |
 
-Buenas prácticas incluidas:
+Best practices included:
 
-- **Permisos por grupo, nunca por persona.** La pertenencia la gestiona Entra ID, que es la fuente única de identidades.
-- **Solicitud de acceso desde el portal:** pide entrar a un grupo, lo aprueba el dueño del repo y se registra en la auditoría. Se implementa como PR al estado deseado, o con _access packages_ de Entra si la organización tiene licencia.
-- **Acceso de administrador justo a tiempo (JIT):** sin administradores permanentes. Con Entra PIM si hay licencia; si no, con elevación temporal mediante PR que vence sola.
-- **Revisiones periódicas de acceso:** cada trimestre los dueños confirman quién sigue en sus grupos. Lo que no se confirma se retira, y alimenta la métrica de identidad.
-- **Detección:** las reglas SG-IAM de Posture encuentran permisos dados a mano a personas, exceso de administradores, herencias rotas y cuentas inactivas.
+- **Permissions by group, never by person.** Membership is managed by Entra ID, which is the single source of identities.
+- **Access requests from the portal:** you ask to join a group, the repo owner approves it and it is recorded in the audit. It is implemented as a PR to the desired state, or with Entra _access packages_ if the organization has the license.
+- **Just-in-time (JIT) administrator access:** no standing administrators. With Entra PIM if there is a license; if not, with temporary elevation through a PR that expires on its own.
+- **Periodic access reviews:** every quarter the owners confirm who is still in their groups. What is not confirmed is removed, and feeds the identity metric.
+- **Detection:** the Posture SG-IAM rules find permissions granted by hand to people, too many administrators, broken inheritance and inactive accounts.
 
-## 5. Escenarios que detecta (en combinación con Posture)
+## 5. Scenarios it detects (in combination with Posture)
 
-| Escenario                                           | Cómo se detecta                                              | Qué pasa                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| Repo creado a mano, fuera de Blueprints             | Inventario de Posture: repo sin definición en `ado-platform` | Hallazgo "recurso no gestionado" + opción de **adoptarlo** (import a Terraform vía PR) |
-| Alguien quitó una política de rama                  | Posture (SG-REPO-001) + `terraform plan` nocturno con desvío | Hallazgo + PR automático que restaura el estado deseado                                |
-| Pipeline de producción que no extiende la plantilla | SG-PIPE-003 + check _Required template_                      | El check bloquea el despliegue y aparece el hallazgo                                   |
-| Permiso dado directamente a una persona             | SG-IAM                                                       | Hallazgo; la corrección es moverlo a un grupo                                          |
-| Service connection con secreto                      | SG-SC-002                                                    | Hallazgo + guía de migración a workload identity federation                            |
-| Repo tier-1 con `failOnSeverity: none`              | Política del blueprint frente a `shiftguard.yml`             | Hallazgo; relajar requiere excepción aprobada                                          |
+| Scenario                                              | How it is detected                                           | What happens                                                                       |
+| ----------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Repo created by hand, outside Blueprints              | Posture inventory: repo with no definition in `ado-platform` | "Unmanaged resource" finding + option to **adopt it** (import to Terraform via PR) |
+| Someone removed a branch policy                       | Posture (SG-REPO-001) + nightly `terraform plan` with drift  | Finding + automatic PR that restores the desired state                             |
+| Production pipeline that does not extend the template | SG-PIPE-003 + _Required template_ check                      | The check blocks the deployment and the finding appears                            |
+| Permission granted directly to a person               | SG-IAM                                                       | Finding; the fix is to move it to a group                                          |
+| Service connection with a secret                      | SG-SC-002                                                    | Finding + guide to migrate to workload identity federation                         |
+| Tier-1 repo with `failOnSeverity: none`               | Blueprint policy versus `shiftguard.yml`                     | Finding; relaxing requires an approved exception                                   |
 
-## 6. Seguridad de esta función
+## 6. Security of this feature
 
-| Riesgo                                        | Control                                                                                                                                               |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Robo de la identidad que crea recursos en ADO | Vive solo en el pipeline de plataforma, federada (sin secretos), limitada a los permisos que Terraform necesita y detrás de un entorno con aprobación |
-| Alguien usa Blueprints para darse permisos    | Todo cambio de permisos es un PR al estado deseado, con CODEOWNERS del equipo de seguridad; nadie aprueba su propia solicitud                         |
-| Un blueprint malicioso o con errores          | Los blueprints se versionan y revisan; el plan de Terraform se muestra antes de aplicar; Posture valida cada recurso recién creado                    |
-| El estado de Terraform expone datos           | Backend remoto cifrado (S3 + KMS) con acceso solo para el pipeline de plataforma; sin secretos en el estado (WIF)                                     |
+| Risk                                                   | Control                                                                                                                                            |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Theft of the identity that creates resources in ADO    | It lives only in the platform pipeline, federated (no secrets), limited to the permissions Terraform needs and behind an environment with approval |
+| Someone uses Blueprints to give themselves permissions | Every permission change is a PR to the desired state, with CODEOWNERS from the security team; nobody approves their own request                    |
+| A malicious or faulty blueprint                        | Blueprints are versioned and reviewed; the Terraform plan is shown before applying; Posture validates each newly created resource                  |
+| The Terraform state exposes data                       | Encrypted remote backend (S3 + KMS) with access only for the platform pipeline; no secrets in the state (WIF)                                      |

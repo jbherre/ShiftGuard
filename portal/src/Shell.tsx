@@ -9,7 +9,7 @@ import {
   StateBox,
   TipLayer,
   saveSetting,
-  setLanguage,
+  LanguageButton,
   switchTheme,
 } from '@shiftguard/design';
 import { namesOf, repositoryNames } from './adapt.js';
@@ -133,19 +133,10 @@ export function Brand(): ReactElement {
 
 /** Theme and language: also on the cover, before signing in. */
 export function Preferences(): ReactElement {
-  const { t, i18n } = useTranslation();
-  const other = i18n.language === 'es' ? 'en' : 'es';
+  const { t } = useTranslation();
   return (
     <div className="prefs">
-      <button
-        type="button"
-        className="tool"
-        lang={other}
-        aria-label={t('nav.language')}
-        onClick={() => void setLanguage(other)}
-      >
-        {t('nav.languageShort')}
-      </button>
+      <LanguageButton className="tool" />
       <button
         type="button"
         className="tool"

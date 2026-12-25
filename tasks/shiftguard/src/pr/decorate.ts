@@ -1,5 +1,6 @@
 import type { ScanReport } from '@shiftguard/core';
 import { escapeMarkdown, renderSummary } from '../report/markdown.js';
+import { TEXTS, type Language, type Texts } from '../report/texts.js';
 import type { PullRequestContext, PullRequestMode } from './context.js';
 import { classifyChanges, type MaterialChange } from './material.js';
 
@@ -50,68 +51,65 @@ export function statusFor(
   report: ScanReport,
   scanErrors: number,
   targetUrl: string,
+  language: Language = 'en',
 ): PullRequestStatus {
+  const t = TEXTS[language];
   const { gate } = report;
   if (scanErrors > 0) {
     return {
       state: 'error',
-      description: 'ShiftGuard could not complete the scan',
+      description: t.scanFailed,
       targetUrl,
       context: STATUS_CONTEXT,
     };
   }
   const state = gate.status === 'failed' ? 'failed' : 'succeeded';
-  const newOnly = gate.scope === 'new' ? ' new' : '';
   const description =
     gate.status === 'failed'
-      ? `${String(gate.blocking)}${newOnly} blocking finding(s) at or above ${gate.threshold}`
+      ? t.prBlocking(gate.blocking, gate.threshold, gate.scope === 'new')
       : gate.status === 'passed-with-issues'
-        ? `Passed with ${String(report.summary.active)} finding(s) below ${gate.threshold}`
-        : 'No findings';
+        ? t.prIssues(report.summary.active, gate.threshold)
+        : t.prClean;
   return { state, description, targetUrl, context: STATUS_CONTEXT };
 }
 
-const KIND_LABEL: Record<MaterialChange['kind'], string> = {
-  'security-policy': 'ShiftGuard policy or exceptions',
-  pipeline: 'Pipeline definitions',
-  'scanner-config': 'Scanner configuration or ignore files',
-  'access-control': 'Code owners or update bots',
-  dependencies: 'Dependency manifests',
-  infrastructure: 'Infrastructure as code and containers',
-};
-
 /** "What changed against the target branch" and "what this PR touches that needs review". */
-export function contextSection(report: ScanReport, material: MaterialChange[]): string {
+export function contextSection(
+  report: ScanReport,
+  material: MaterialChange[],
+  language: Language = 'en',
+): string {
+  const t = TEXTS[language];
   const lines: string[] = [];
   const c = report.comparison;
   if (c !== undefined) {
-    const scope = report.gate.scope === 'new' ? ' The gate blocks only new findings.' : '';
+    const scope = report.gate.scope === 'new' ? ` ${t.onlyNew}` : '';
     lines.push(
-      `**This pull request vs \`${escapeMarkdown(c.baseline.branch, 100)}\`:** 🆕 ${String(c.new)} new (${String(c.newBlocking)} at or above \`${report.gate.threshold}\`) · ✅ ${String(c.fixed)} fixed.${scope}`,
+      `**${t.versus(escapeMarkdown(c.baseline.branch, 100))}** ${t.compared(c.new, c.newBlocking, report.gate.threshold, c.fixed)}${scope}`,
       '',
     );
   }
   const review = material.filter((m) => m.level === 'review');
   const info = material.filter((m) => m.level === 'info');
   if (review.length > 0) {
-    lines.push('**⚠️ Changes that need a security review**', '');
-    for (const m of review) lines.push(`- ${KIND_LABEL[m.kind]}: ${pathList(m.paths)}`);
+    lines.push(`**${t.review}**`, '');
+    for (const m of review) lines.push(`- ${t.kinds[m.kind]}: ${pathList(m.paths, t)}`);
     lines.push('');
   }
   if (info.length > 0) {
     lines.push(
-      `ℹ️ Also changes ${info.map((m) => `${KIND_LABEL[m.kind].toLowerCase()} (${String(m.paths.length)})`).join(', ')}.`,
+      t.alsoChanges(
+        info.map((m) => `${t.kinds[m.kind].toLowerCase()} (${String(m.paths.length)})`).join(', '),
+      ),
       '',
     );
   }
   return lines.join('\n');
 }
 
-function pathList(paths: string[]): string {
+function pathList(paths: string[], t: Texts): string {
   const shown = paths.slice(0, 5).map((p) => `\`${escapeMarkdown(p, 120).replace(/`/g, '')}\``);
-  return paths.length > 5
-    ? `${shown.join(', ')} and ${String(paths.length - 5)} more`
-    : shown.join(', ');
+  return paths.length > 5 ? `${shown.join(', ')} ${t.more(paths.length - 5)}` : shown.join(', ');
 }
 
 export function commentFor(
@@ -119,17 +117,13 @@ export function commentFor(
   scanErrors: string[],
   buildUrl: string,
   material: MaterialChange[] = [],
+  language: Language = 'en',
 ): string {
-  const head = `${THREAD_MARKER}\n### 🛡️ ShiftGuard\n\n${contextSection(report, material)}`;
-  const errors =
-    scanErrors.length === 0
-      ? ''
-      : `> ❗ The scan did not complete (fail-closed): ${String(scanErrors.length)} error(s). See the pipeline log.\n\n`;
-  const foot = `\n\n[Open the full report](${buildUrl}) · Updated on every run of this pull request.`;
-  let body = renderSummary(report).replace(
-    'Open the **ShiftGuard** tab of this run for the full, filterable list.',
-    '',
-  );
+  const t = TEXTS[language];
+  const head = `${THREAD_MARKER}\n### 🛡️ ShiftGuard\n\n${contextSection(report, material, language)}`;
+  const errors = scanErrors.length === 0 ? '' : `> ${t.incomplete(scanErrors.length)}\n\n`;
+  const foot = `\n\n[${t.openReport}](${buildUrl}) · ${t.updated}`;
+  let body = renderSummary(report, language).replace(t.openTab, '');
   const room = MAX_COMMENT - head.length - errors.length - foot.length;
   if (body.length > room) body = `${body.slice(0, room - 1)}…`;
   return `${head}${errors}${body.trimEnd()}${foot}`;
@@ -165,12 +159,13 @@ export async function decoratePullRequest(
   context: PullRequestContext,
   report: ScanReport,
   scanErrors: string[],
+  language: Language = 'en',
 ): Promise<string[]> {
   const problems: string[] = [];
   let iterationId: number | undefined;
   try {
     iterationId = await api.latestIterationId();
-    const status = statusFor(report, scanErrors.length, context.buildUrl);
+    const status = statusFor(report, scanErrors.length, context.buildUrl, language);
     await api.postStatus(iterationId === undefined ? status : { ...status, iterationId });
   } catch (error) {
     problems.push(`status: ${describe(error)}`);
@@ -185,7 +180,7 @@ export async function decoratePullRequest(
       }
     }
     try {
-      const content = commentFor(report, scanErrors, context.buildUrl, material);
+      const content = commentFor(report, scanErrors, context.buildUrl, material, language);
       const threadStatus = threadStatusFor(report, scanErrors.length);
       const own = findOwnThread(await api.listThreads(), await api.selfId());
       if (own === undefined) {

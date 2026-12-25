@@ -1,5 +1,7 @@
 # ShiftGuard demo (intentionally vulnerable)
 
+**English** · [Español](README.es.md)
+
 ⚠️ **Everything in this folder is insecure on purpose.** It exists to show ShiftGuard detecting,
 reporting and gating real findings. Never deploy it. It is excluded from ShiftGuard's own scan
 (`/shiftguard.yml`) and contains no real secrets.

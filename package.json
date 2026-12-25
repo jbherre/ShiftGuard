@@ -16,13 +16,14 @@
     "portal"
   ],
   "scripts": {
+    "docs:check": "node scripts/check-docs.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
+    "verify": "npm run format:check && npm run docs:check && npm run lint && npm run typecheck && npm run test:coverage",
     "package": "node scripts/package-extension.mjs",
     "package:governance": "node scripts/package-governance.mjs",
     "test:rules": "node scripts/test-rules.mjs",

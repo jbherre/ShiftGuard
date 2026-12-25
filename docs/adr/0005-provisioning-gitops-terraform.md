@@ -1,26 +1,28 @@
-# ADR 0005 — Aprovisionamiento de Azure DevOps con GitOps y Terraform
+# ADR 0005 — Azure DevOps provisioning with GitOps and Terraform
 
-- Estado: **aceptado** (2026-12-21)
-- Relacionado: [ADR 0004](0004-ado-posture-management.md), [PROVISIONING.md](../PROVISIONING.md)
+**English** · [Español](0005-provisioning-gitops-terraform.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
+- Related: [ADR 0004](0004-ado-posture-management.md), [PROVISIONING.md](../PROVISIONING.md)
 
-El dueño del producto quiere crear repos, pipelines y permisos siguiendo un estándar, con las políticas aplicadas desde el inicio y detección de lo que no cumpla.
+## Context
 
-## Opciones
+The product owner wants to create repos, pipelines and permissions following a standard, with policies applied from the start and detection of whatever does not comply.
 
-| Opción                                              | Pros                                                                                                                                                      | Contras                                                                                                                            |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **A. GitOps + Terraform (`microsoft/azuredevops`)** | Declarativo, revisable por PR, plan antes de aplicar, detección de desvíos con `terraform plan`, proveedor oficial, habilidad muy valorada en entrevistas | Requiere un repo de estado deseado y un pipeline de plataforma; no todas las configuraciones de organización están en el proveedor |
-| B. Lambda que llama a la REST de ADO                | Control total, respuesta inmediata                                                                                                                        | Hay que reimplementar idempotencia, planes y desvíos; el backend necesitaría permisos de escritura sobre ADO                       |
-| C. Plantillas de repos y scripts manuales           | Simple                                                                                                                                                    | No se gobierna, no detecta desvíos, no escala                                                                                      |
+## Options
 
-## Decisión propuesta
+| Option                                              | Pros                                                                                                                                            | Cons                                                                                                   |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **A. GitOps + Terraform (`microsoft/azuredevops`)** | Declarative, reviewable by PR, plan before apply, drift detection with `terraform plan`, official provider, a highly valued skill in interviews | Needs a desired-state repo and a platform pipeline; not every organization setting is in the provider  |
+| B. Lambda that calls the ADO REST API               | Full control, immediate response                                                                                                                | Idempotency, plans and drift have to be reimplemented; the backend would need write permissions on ADO |
+| C. Repo templates and manual scripts                | Simple                                                                                                                                          | Not governed, no drift detection, does not scale                                                       |
 
-**A.** El portal solo abre PRs sobre el repo `ado-platform`, con la identidad del usuario. Un pipeline de plataforma con identidad federada (sin secretos) ejecuta `terraform plan` en el PR y `apply` tras la aprobación. Lo que el proveedor de Terraform no cubra se implementa como un recurso propio, documentado y con el mismo ciclo plan/aplicar.
+## Proposed decision
 
-## Consecuencias
+**A.** The portal only opens PRs on the `ado-platform` repo, with the user's identity. A platform pipeline with a federated identity (no secrets) runs `terraform plan` in the PR and `apply` after approval. Whatever the Terraform provider does not cover is implemented as an own resource, documented and with the same plan/apply cycle.
 
-- El backend de ShiftGuard nunca tiene permisos de escritura sobre Azure DevOps. Esto reduce mucho el impacto si alguien lo compromete.
-- La remediación de postura (Fase 6) se implementa sobre el mismo mecanismo: un PR que restaura el estado deseado.
-- Hace falta un _spike_ para confirmar la cobertura del proveedor en políticas de rama, checks de entornos, permisos de repos y adopción (`import`) de recursos existentes.
+## Consequences
+
+- The ShiftGuard backend never has write permissions on Azure DevOps. This greatly reduces the impact if someone compromises it.
+- Posture remediation (Phase 6) is built on the same mechanism: a PR that restores the desired state.
+- A _spike_ is needed to confirm provider coverage of branch policies, environment checks, repo permissions and adoption (`import`) of existing resources.

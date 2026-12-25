@@ -1,5 +1,7 @@
 # ShiftGuard
 
+**English** · [Español](#en-español)
+
 **Shift-left security for Azure Pipelines.** One task runs the scanners, merges their results
 into a single SARIF, applies your policy and exceptions from `shiftguard.yml`, and gates the
 build by severity. Every run gets a **ShiftGuard** tab to explore the findings.
@@ -65,3 +67,49 @@ exceptions:
   vulnerability database updates of Trivy.
 
 Source code, documentation and issue tracker: <https://github.com/jbherre/ShiftGuard> (MIT).
+
+---
+
+## En español
+
+**Seguridad temprana para Azure Pipelines.** Una sola tarea ejecuta los escáneres, une sus resultados
+en un SARIF, aplica tu política y bloquea el build según la severidad. Cada run tiene una pestaña
+**ShiftGuard** para explorar los hallazgos.
+
+> Versión preliminar. Agentes Linux: `ubuntu-latest` (24.04) o cualquier imagen x64 con glibc 2.38+. Trivy también funciona en ARM64.
+
+### Qué obtienes
+
+- **Una tarea, varios escáneres:** Trivy (dependencias y CVE), Checkov (Terraform, Dockerfile,
+  Kubernetes, Helm, CloudFormation, Bicep, ARM), Gitleaks (secretos) y Opengrep (código). Las
+  versiones están fijadas y cada descarga se comprueba con su SHA-256 antes de ejecutarse.
+- **Un solo SARIF:** los hallazgos usan una misma escala de severidad y una huella que se mantiene
+  aunque cambien las líneas. Se publica como el artefacto `CodeAnalysisLogs`.
+- **Un gate por severidad:** bloquea en `critical`, `high` o `medium`, o usa `none` para solo
+  informar. Si un escáner no puede ejecutarse, el gate no aprueba.
+- **Excepciones con control:** cada una tiene tipo, motivo, aprobadores, ticket y fecha de
+  vencimiento. Vence sola, y los hallazgos suprimidos siguen visibles.
+- **Una sección en el proyecto (ShiftGuard → Overview):** el último gate de cada pipeline, la
+  tendencia, un simulador de políticas, las debilidades más frecuentes (CWE) y "Escanear ahora".
+- **Una pestaña en cada run:** qué detuvo el build, archivo por archivo, y qué arreglos abren el
+  gate. En español y en inglés.
+
+### Inicio rápido
+
+```yaml
+steps:
+  - task: ShiftGuard@1
+    inputs:
+      failOnSeverity: high # critical | high | medium | none
+      language: es # el resumen y el comentario del pull request
+```
+
+### Seguridad y privacidad
+
+- La extensión solo pide **`vso.build_execute`** (que incluye lectura). Las vistas usan tu propia
+  sesión, así que "Escanear ahora" solo funciona donde ya puedes encolar builds. No guarda tokens.
+- Los escáneres se ejecutan con un entorno mínimo, sin los secretos del pipeline y sin telemetría.
+- Nada sale de tu agente, salvo la descarga de los escáneres desde GitHub y las actualizaciones de la
+  base de vulnerabilidades de Trivy.
+
+Código, documentación e incidencias: <https://github.com/jbherre/ShiftGuard> (MIT).

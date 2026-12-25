@@ -1,25 +1,27 @@
-# ADR 0006: Motor de análisis de código (SAST): Opengrep
+# ADR 0006: Code analysis engine (SAST): Opengrep
 
-- Estado: **aceptado** (2026-12-21)
-- Contexto: Fase 2 pide "Semgrep" para análisis de código.
+**English** · [Español](0006-code-analysis-engine.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
+- Context: Phase 2 asks for "Semgrep" for code analysis.
 
-- **Semgrep CE** dejó de publicar binarios en GitHub: se instala con `pip` (Python en el agente) o Docker. No encaja con el patrón de ShiftGuard (binario fijo, SHA-256, caché del agente) y agrega una cadena de dependencias de Python.
-- Las reglas oficiales (`semgrep/semgrep-rules`) usan la _Semgrep Rules License v1.0_, que no es open source: permite uso interno, pero no redistribuirlas dentro de un producto.
-- **Opengrep** es un fork de Semgrep CE (LGPL-2.1), mantenido por varias empresas, con binarios por plataforma en GitHub firmados con Sigstore (`.sig` + `.cert`), y compatible con la sintaxis de reglas y la salida SARIF de Semgrep.
+## Context
 
-## Decisión
+- **Semgrep CE** stopped publishing binaries on GitHub: it is installed with `pip` (Python on the agent) or Docker. It does not fit the ShiftGuard pattern (pinned binary, SHA-256, agent cache) and it adds a chain of Python dependencies.
+- The official rules (`semgrep/semgrep-rules`) use the _Semgrep Rules License v1.0_, which is not open source: it allows internal use, but not redistributing them inside a product.
+- **Opengrep** is a fork of Semgrep CE (LGPL-2.1), maintained by several companies, with per-platform binaries on GitHub signed with Sigstore (`.sig` + `.cert`), and compatible with Semgrep's rule syntax and SARIF output.
 
-1. Usar **Opengrep** como motor SAST, con versión fija y SHA-256 en `tools.lock.json`, como Trivy, Checkov y Gitleaks. Se ejecuta como proceso aparte (sin enlazarlo), así que la LGPL no afecta la licencia MIT de ShiftGuard.
-2. Reglas:
-   - **Paquete propio de ShiftGuard** (MIT), enfocado en OWASP Top 10, empaquetado y fijado dentro de la tarea.
-   - Reglas del usuario desde `shiftguard.yml` (rutas dentro del repo).
-   - `semgrep-rules` solo como opción que el usuario activa: se descarga en su agente desde un commit fijo y verificado; ShiftGuard nunca la empaqueta.
-3. Sin telemetría ni descarga de reglas por defecto.
+## Decision
 
-## Consecuencias
+1. Use **Opengrep** as the SAST engine, with a pinned version and SHA-256 in `tools.lock.json`, like Trivy, Checkov and Gitleaks. It runs as a separate process (not linked), so the LGPL does not affect the MIT license of ShiftGuard.
+2. Rules:
+   - **ShiftGuard's own pack** (MIT), focused on OWASP Top 10, packaged and pinned inside the task.
+   - User rules from `shiftguard.yml` (paths inside the repo).
+   - `semgrep-rules` only as an option the user turns on: it is downloaded on their agent from a pinned, verified commit; ShiftGuard never packages it.
+3. No telemetry and no rule download by default.
 
-- Mismo modelo de cadena de suministro para todos los escáneres; sin Python en el agente.
-- El paquete propio cubre menos que el registro de Semgrep; se compensa con reglas del usuario y la opción `semgrep-rules`.
-- Si Opengrep dejara de mantenerse, el cambio a Semgrep CE afecta solo al instalador: las reglas y el SARIF son compatibles.
+## Consequences
+
+- Same supply chain model for all scanners; no Python on the agent.
+- The own pack covers less than the Semgrep registry; user rules and the `semgrep-rules` option make up for it.
+- If Opengrep stopped being maintained, switching to Semgrep CE would only affect the installer: rules and SARIF are compatible.
