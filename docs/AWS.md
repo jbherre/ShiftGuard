@@ -167,7 +167,7 @@ With extension 1.6 or later. An earlier step downloads the approved exceptions o
     exceptionsDirectory: $(Agent.TempDirectory)/shiftguard-exceptions
 ```
 
-- The exceptions in `shiftguard.yml` stop applying. Before turning this on, request in the portal those that are still in force. That file can only make the gate **stricter**: `exclude`, `tools`, a more permissive threshold or a lower severity are not applied either.
+- The exceptions in `shiftguard.yml` never apply (since version 1.8). Request in the portal those that are still needed. That file can only make the gate **stricter**: `exclude`, `tools`, a more permissive threshold or a lower severity are not applied either.
 - **Minimum threshold:** with AWS there is no central one. Set `failOnSeverity` and `tools` in the task and require that template in the pipelines.
 - `ORGANIZATION` must be written the same as in the upload step: S3 is case sensitive. If it does not match, the step fails on permissions.
 - The task only applies the exceptions if the scanned code belongs to the repository named by `Build.Repository.Name`. When another repository triggers the pipeline, that variable changes: the log says so and nothing is suppressed.

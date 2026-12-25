@@ -126,7 +126,7 @@ describe('scanner commands', () => {
   it.each(['trivy', 'checkov'] as ToolName[])(
     '%s runs offline-friendly, on the repository, without telemetry',
     (tool) => {
-      const cmd = buildCommand(tool, paths, { opengrepRules: [], ownSettingsOnly: true });
+      const cmd = buildCommand(tool, paths);
       expect(cmd.sarifPath.startsWith('/tmp/w/')).toBe(true);
       expect(cmd.args).toContain(
         tool === 'trivy' ? '.' : '--directory=/tmp/w/isolated/shiftguard-repository',
@@ -137,19 +137,13 @@ describe('scanner commands', () => {
     },
   );
 
-  it('trivy and checkov do not read settings of the repository when a registry governs', () => {
-    const strict = { opengrepRules: [], ownSettingsOnly: true };
-    const { args } = buildCommand('trivy', paths, strict);
+  it('trivy and checkov never read settings of the repository', () => {
+    const { args } = buildCommand('trivy', paths);
     for (const flag of ['--config', '--ignorefile']) expect(args[args.indexOf(flag) + 1]).toBe('');
     // Checkov looks in the working folder and in the argument after "--directory".
-    const checkov = buildCommand('checkov', paths, strict);
+    const checkov = buildCommand('checkov', paths);
     expect(checkov.isolated).toEqual({ cwd: '/tmp/w/isolated', root: 'shiftguard-repository' });
     expect(checkov.args).not.toContain('--directory');
-    // Without one, everything as before.
-    expect(buildCommand('trivy', paths).args).not.toContain('--ignorefile');
-    const before = buildCommand('checkov', paths);
-    expect(before.isolated).toBeUndefined();
-    expect(before.args.slice(0, 2)).toEqual(['--directory', '.']);
   });
 
   it('opengrep uses the pinned pack, ignores in-code suppressions and runs repo rules apart', () => {
@@ -404,7 +398,7 @@ describe('runShiftGuard', () => {
     });
     const high = async () => {
       const { report } = await runShiftGuard({ ...inputs, governance: '' }, makeDeps());
-      expect(report.policy.governance).toBe('file');
+      expect(report.policy.governance).toBeUndefined();
       const found = report.findings.find((f) => f.severity === 'high');
       if (found === undefined) throw new Error('the fixture has a high finding');
       return found;
@@ -608,14 +602,16 @@ severityOverrides:
     expect(report.gate.status).toBe('failed');
   });
 
-  it('applies shiftguard.yml: excludes, overrides and exceptions', async () => {
-    const config = `
+  it.each(['', 'none', 'file'])(
+    'does not let a repository approve its own exceptions (governance: "%s")',
+    async (governance) => {
+      const config = `
 version: 1
-tools: [trivy, checkov, gitleaks]
-failOnSeverity: critical
-exclude: ["demo/app/**"]
+failOnSeverity: medium
+exclude: ["**"]
 severityOverrides:
   CKV_DOCKER_2: critical
+  CKV_AWS_24: info
 exceptions:
   - id: EXC-2026-0001
     type: risk-acceptance
@@ -624,20 +620,23 @@ exceptions:
     approvedBy: ana.security
     expires: 2027-01-31
 `;
-    const { report } = await runShiftGuard(
-      { tools: '', failOnSeverity: '', configFile: '' },
-      makeDeps({ config }),
-    );
-    expect(report.policy).toMatchObject({
-      configFile: 'shiftguard.yml',
-      failOnSeverity: 'critical',
-    });
-    expect(report.summary.excluded).toBe(18);
-    expect(report.summary.suppressed).toBe(1);
-    expect(report.exceptions[0]).toMatchObject({ id: 'EXC-2026-0001', status: 'active' });
-    expect(report.findings.find((f) => f.ruleId === 'CKV_DOCKER_2')?.severity).toBe('critical');
-    expect(report.gate).toMatchObject({ status: 'failed', blocking: 1 });
-  });
+      const { report } = await runShiftGuard(
+        { tools: 'checkov', failOnSeverity: '', configFile: '', governance },
+        makeDeps({ config }),
+      );
+      const severity = (rule: string) => report.findings.find((f) => f.ruleId === rule)?.severity;
+      expect(report.summary).toMatchObject({ excluded: 0, suppressed: 0 });
+      expect(report.exceptions).toEqual([]);
+      expect(report.policy).not.toHaveProperty('governance');
+      const warnings = report.warnings.join('\n');
+      expect(warnings).toMatch(/shiftguard\.yml: exceptions, exclude not applied/);
+      expect(warnings.includes('governance: file no longer exists')).toBe(governance === 'file');
+      // What makes the gate stricter does count.
+      expect(report.policy.failOnSeverity).toBe('medium');
+      expect(severity('CKV_DOCKER_2')).toBe('critical');
+      expect(severity('CKV_AWS_24')).toBe('high');
+    },
+  );
 
   it('lets task inputs win and supports report-only mode', async () => {
     const { report } = await runShiftGuard(

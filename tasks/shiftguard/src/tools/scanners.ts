@@ -39,8 +39,6 @@ const DEFAULT_TIMEOUT_MINUTES = 20;
 export interface ScanOptions {
   /** Repository-relative rule paths, already checked to stay inside the repository. */
   opengrepRules: readonly string[];
-  /** With a registry of exceptions: the settings of the repository cannot silence anything. */
-  ownSettingsOnly?: boolean;
 }
 
 /** Third-party and generated folders: never the project's own code. */
@@ -52,7 +50,7 @@ export function buildCommands(
   paths: ScanPaths,
   options: ScanOptions,
 ): ScannerCommand[] {
-  const first = buildCommand(tool, paths, options);
+  const first = buildCommand(tool, paths);
   if (tool !== 'opengrep' || options.opengrepRules.length === 0) return [first];
   const sarifPath = join(paths.workDir, 'opengrep-repository.sarif');
   // "./" keeps a local path like "p/python" from being read as a registry pack (which would
@@ -61,11 +59,7 @@ export function buildCommands(
   return [first, { ...first, sarifPath, args: opengrepArgs(rules, sarifPath) }];
 }
 
-export function buildCommand(
-  tool: ToolName,
-  paths: ScanPaths,
-  options: ScanOptions = { opengrepRules: [] },
-): ScannerCommand {
+export function buildCommand(tool: ToolName, paths: ScanPaths): ScannerCommand {
   switch (tool) {
     case 'trivy': {
       const sarifPath = join(paths.workDir, 'trivy.sarif');
@@ -89,7 +83,10 @@ export function buildCommand(
           '--disable-telemetry',
           '--skip-version-check',
           // Empty: not the trivy.yaml nor the .trivyignore of the repository.
-          ...(options.ownSettingsOnly === true ? ['--config', '', '--ignorefile', ''] : []),
+          '--config',
+          '',
+          '--ignorefile',
+          '',
           '.',
         ],
       };
@@ -103,13 +100,9 @@ export function buildCommand(
         // Checkov merges the .checkov.yaml of the working folder and of the value after
         // "--directory", even when it is given another one: it runs elsewhere, with "=". The path
         // is absolute because Kubernetes findings would repeat a relative one.
-        ...(options.ownSettingsOnly === true
-          ? { isolated: { cwd: paths.isolatedDir, root: REPOSITORY_LINK } }
-          : {}),
+        isolated: { cwd: paths.isolatedDir, root: REPOSITORY_LINK },
         args: [
-          ...(options.ownSettingsOnly === true
-            ? [`--directory=${join(paths.isolatedDir, REPOSITORY_LINK)}`]
-            : ['--directory', '.']),
+          `--directory=${join(paths.isolatedDir, REPOSITORY_LINK)}`,
           '--framework',
           'terraform',
           'dockerfile',
@@ -143,7 +136,7 @@ export function buildCommand(
           '--config',
           join(paths.assetsDir, 'gitleaks.toml'),
           // Same for .gitleaksignore and inline "gitleaks:allow" comments: exceptions are
-          // approved in shiftguard.yml, not in the code under review.
+          // approved in a central registry, not in the code under review.
           '--gitleaks-ignore-path',
           paths.workDir,
           '--ignore-gitleaks-allow',
@@ -181,7 +174,7 @@ const opengrepArgs = (rules: readonly string[], sarifPath: string): string[] => 
   // Keep the rule ids from the rule files ("sg-py-sql-injection"), not path-prefixed.
   '--no-rewrite-rule-ids',
   // A commit must not silence findings in the code under review: inline "nosem"
-  // comments and .semgrepignore files are ignored. Exceptions go in shiftguard.yml.
+  // comments and .semgrepignore files are ignored. Exceptions go in the registry.
   '--disable-nosem',
   '--x-ignore-semgrepignore-files',
   ...OPENGREP_SKIP.flatMap((dir) => ['--exclude', dir]),

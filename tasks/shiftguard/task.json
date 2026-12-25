@@ -3,7 +3,7 @@
   "id": "94760efc-7d2f-4b59-b8e2-2a16103af3af",
   "name": "ShiftGuard",
   "friendlyName": "ShiftGuard security scan",
-  "description": "Runs Trivy, Checkov, Gitleaks and Opengrep, normalizes findings to SARIF, applies your shiftguard.yml policy and exceptions, and gates the build by severity.",
+  "description": "Runs Trivy, Checkov, Gitleaks and Opengrep, normalizes findings to SARIF, applies your policy and the exceptions approved in a central registry, and gates the build by severity.",
   "helpUrl": "https://github.com/jbherre/ShiftGuard",
   "helpMarkDown": "[ShiftGuard documentation](https://github.com/jbherre/ShiftGuard#readme)",
   "category": "Utility",
@@ -71,15 +71,15 @@
     {
       "name": "governance",
       "type": "pickList",
-      "label": "Exceptions",
-      "defaultValue": "file",
+      "label": "Registry of exceptions",
+      "defaultValue": "none",
       "required": false,
       "options": {
-        "file": "shiftguard.yml of this repository",
+        "none": "No exceptions",
         "azure-devops": "Approved in the shiftguard-config repository",
         "aws": "Approved in the AWS portal"
       },
-      "helpMarkDown": "Where exceptions are approved. `azure-devops` reads the `shiftguard-config` repository of this project and checks who approved each pull request; declare it under `uses` in the job. `aws` reads what the portal publishes, downloaded by an earlier step. With either one, exceptions in shiftguard.yml are not applied."
+      "helpMarkDown": "Where exceptions are approved. `azure-devops` reads the `shiftguard-config` repository of this project and checks who approved each pull request; declare it under `uses` in the job. `aws` reads what the portal publishes, downloaded by an earlier step. Exceptions in shiftguard.yml are never applied: the people of a repository could approve their own."
     },
     {
       "name": "exceptionsDirectory",

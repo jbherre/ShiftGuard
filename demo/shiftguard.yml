@@ -6,19 +6,9 @@ tools: auto
 # Fail the build on high or critical findings that are not excepted.
 failOnSeverity: high
 
-# Rules can be made stricter (or looser) for this repository.
+# Rules can only be made stricter for this repository.
 severityOverrides:
   CKV_DOCKER_7: high # unpinned base images are a supply-chain risk for us
 
-# Every exception is a formal, time-boxed risk acceptance.
+# Exceptions are not here: other people approve them in a central registry.
 # See docs/security/exception-management.md
-exceptions:
-  - id: EXC-2026-0001
-    type: risk-acceptance
-    scope:
-      rule: CKV_AWS_24
-      path: terraform/main.tf
-    reason: 'Demo bastion host: SSH reachable only through the corporate VPN (compensating control)'
-    approvedBy: [security.lead, risk.owner]
-    ticket: https://dev.azure.com/contoso/Store/_workitems/edit/1
-    expires: 2027-02-28

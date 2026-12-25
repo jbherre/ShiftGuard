@@ -91,11 +91,11 @@ Todas las solicitudes comparten un motor: borrador → enviada → en revisión 
 
 ### GitOps para lo que se crea, con el portal como entrada
 
-| Qué                                       | Dónde queda la verdad                               | Por qué                                                                       |
-| ----------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Repositorios, ramas, pipelines y permisos | Git: repositorio `ado-platform`, con Terraform      | Se revisa antes de aplicar, se puede revertir y se detecta lo cambiado a mano |
-| Solicitudes y aprobaciones                | Base de datos del portal                            | Son un proceso con estados, bandejas y vencimientos; Git no sirve para eso    |
-| Excepciones                               | Base de datos, y copiadas a `shiftguard.yml` por PR | El pipeline las lee del repositorio y las contrasta con el registro           |
+| Qué                                       | Dónde queda la verdad                          | Por qué                                                                       |
+| ----------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------- |
+| Repositorios, ramas, pipelines y permisos | Git: repositorio `ado-platform`, con Terraform | Se revisa antes de aplicar, se puede revertir y se detecta lo cambiado a mano |
+| Solicitudes y aprobaciones                | Base de datos del portal                       | Son un proceso con estados, bandejas y vencimientos; Git no sirve para eso    |
+| Excepciones                               | Registro central: `shiftguard-config` o AWS    | El pipeline las lee del registro y comprueba quién las aprobó                 |
 
 Quien pide llena un formulario; no necesita saber Git, YAML ni Terraform.
 

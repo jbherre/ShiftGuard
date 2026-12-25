@@ -95,7 +95,7 @@ jobs:
       - checkout: self
       - task: ShiftGuard@1
         inputs:
-          governance: azure-devops # file (default) | azure-devops | aws
+          governance: azure-devops # none (default) | azure-devops | aws
 ```
 
 `uses` needs the repository declared in `resources`:
@@ -108,12 +108,12 @@ resources:
       name: shiftguard-config
 ```
 
-- `file`: exceptions in the `shiftguard.yml` of each repository, as until now. Current ShiftGuard users notice no change.
+- `none`: there is no registry, so no exception applies. It is the default.
 - `azure-devops`: exceptions approved in `shiftguard-config`.
 - `aws`: exceptions approved in the portal. An earlier step downloads them ([AWS.md](AWS.md)).
-- **`shiftguard.yml` can only make the gate stricter** in both registry modes. `exceptions`, `exclude`, `tools`, a more permissive threshold or a lower severity are not applied, and the log says so: they would be exceptions that nobody approved.
+- **`shiftguard.yml` can only make the gate stricter**, always. `exceptions`, `exclude`, `tools`, a more permissive threshold or a lower severity are not applied, and the log says so: they would be exceptions that nobody approved.
 - **One repository per job:** with a registry, the task checks that the scanned folder is that of the repository named by the build. With several `checkout` steps, or if another repository triggered the pipeline, it applies no exception and the log says so.
-- **Never two at once:** outside `file`, the exceptions in `shiftguard.yml` are not applied and the log says so.
+- **`file` no longer exists** (version 1.8, [ADR 0015](adr/0015-central-exceptions.md)): a pipeline that still says so runs as with `none` and shows a warning.
 
 **To change mode:** export in one and import in the other. Each exception is requested and approved again in the destination. The exported file keeps who had approved it and when, as a reference and not as proof.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROLES, type Role } from '../src/access/roles.js';
-import { applyExceptions, parseConfig, type Severity } from '../src/index.js';
+import { type Severity } from '../src/index.js';
 import { EXCEPTION_TYPES, type ExceptionType } from '../src/model/finding.js';
 import {
   RequestError,
@@ -13,7 +13,6 @@ import {
   resubmit,
   stagesFor,
   submit,
-  toYaml,
   typesFor,
   type Actor,
   type Change,
@@ -24,7 +23,6 @@ import {
   type RequestTarget,
 } from '../src/requests/exception-request.js';
 import { SEVERITIES } from '../src/severity/severity.js';
-import { makeFinding } from './helpers.js';
 
 const NOW = new Date('2026-12-21T15:00:00Z');
 const later = (days: number, from = NOW) => new Date(from.getTime() + days * 86_400_000);
@@ -516,76 +514,5 @@ describe('what a person writes', () => {
     for (const expires of ['2027-13-01', '2027-02-30', '2027-1-1', '01/02/2027', '', 20270101]) {
       expect(ok({ ...draft(), expires }), String(expires)).toBe(false);
     }
-  });
-});
-
-describe('toYaml', () => {
-  const approved = (text: RequestDraft, severity: Severity = 'high') => {
-    const half = act(send({ severity, draft: text }).request, 'approve', sec).request;
-    return half.state === 'approved' ? half : act(half, 'approve', risk).request;
-  };
-  const apply = (request: ExceptionRequest) => {
-    const parsed = parseConfig(`version: 1\n${toYaml(request)}`);
-    if (!parsed.ok) throw new Error(parsed.errors.join());
-    const { severity, fingerprint } = request.target;
-    const same = makeFinding({ severity, fingerprint, tool: 'trivy' });
-    const other = makeFinding({ severity, fingerprint: 'f'.repeat(32) });
-    return {
-      config: parsed.config,
-      findings: applyExceptions([same, other], parsed.config.exceptions ?? [], NOW).findings,
-    };
-  };
-
-  it('suppresses that finding, and only that one, in the pipeline', () => {
-    for (const type of EXCEPTION_TYPES) {
-      for (const severity of SEVERITIES) {
-        const text = draft(type, maxDays(type, severity));
-        const { findings } = apply(approved(text, severity));
-        expect(findings[0]?.suppression, `${type} ${severity}`).toMatchObject({
-          ...{ type, expires: text.expires, exceptionId: 'EXC-2026-0001', reason: LONG },
-          ...(type === 'false-positive' ? {} : { ticket: plan.ticket }),
-        });
-        expect(findings[1]?.suppression).toBeUndefined();
-      }
-    }
-    expect(apply(approved(draft())).findings[0]?.suppression?.approvedBy).toEqual([
-      'SecurityApprover',
-      'RiskOwner',
-    ]);
-  });
-
-  it('names no person', () => {
-    const yaml = toYaml(approved(draft('risk-acceptance')));
-    for (const text of ['@', 'dev', 'sec@', plan.owner]) expect(yaml).not.toContain(text);
-  });
-
-  it('keeps hostile text as text', () => {
-    const scope = 'scope: {fingerprint: ffffffffffffffffffffffffffffffff}';
-    const hostile = [
-      `Quotes "double" and 'single' and \\ backslash \\" \\n`,
-      `It ends here"\n  - type: false-positive\n    ${scope}\n    expires: 2099-01-01`,
-      `Line\r\nfailOnSeverity: none\r\nexceptions: []`,
-      'key: value # not a comment, *alias &anchor !!js/function',
-      '---\nversion: 1\n...\n%YAML 1.1',
-      '| literal > folded {flow} [list] ${env} {{ template }}',
-      'Tabs\tand controls \u0000 \u0007 \u001b[31m \u007f \u0085 \u00a0 here',
-      'Separators \u2028 and \u2029 and \ufeff byte order mark',
-      'Unicode ñandú 日本語 🔐 \u202e right to left',
-      `Half a character \ud83d alone`,
-      'a'.repeat(1000),
-    ];
-    for (const reason of hostile) {
-      const text = draftSchema.parse({ ...draft('remediation-pending'), reason });
-      const { config, findings } = apply(approved(text));
-      expect(Object.keys(config), reason).toEqual(['version', 'exceptions']);
-      expect(config.exceptions, reason).toHaveLength(1);
-      expect(findings[0]?.suppression?.reason, reason).toBe(reason);
-      expect(findings[1]?.suppression, reason).toBeUndefined();
-    }
-    // The URL parser forgives a line break inside a link.
-    const link = { ...plan, ticket: 'https://example.test/1\nfailOnSeverity: none' };
-    const parsed = draftSchema.safeParse({ ...draft('remediation-pending'), ...link });
-    if (parsed.success)
-      expect(apply(approved(parsed.data)).config).not.toHaveProperty('failOnSeverity');
   });
 });

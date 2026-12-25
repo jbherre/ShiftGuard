@@ -15,7 +15,6 @@ import {
   resubmit,
   stagesFor,
   submit,
-  toYaml,
   typesFor,
   type Actor,
   type Change,
@@ -222,9 +221,6 @@ export async function getRequest({ store, now }: RequestDeps, { query, actor }: 
       /** The pipeline applies this exception, not another one over the same finding. */
       applied: finding.status === 'suppressed' && finding.exceptionId === request.id,
     },
-    yaml: ['approved', 'expiring-soon'].includes(phaseOf(request, at))
-      ? toYaml(request)
-      : undefined,
     events: events.sort((a, b) => a.seq - b.seq).map(eventView),
   };
 }

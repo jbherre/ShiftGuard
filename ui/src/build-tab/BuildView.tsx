@@ -26,7 +26,7 @@ import {
   type OpenFinding,
 } from '@shiftguard/design';
 import { fixKey } from '@shiftguard/core/fixes';
-import { distinct, exceptionSnippet } from '../shared/filters.js';
+import { distinct } from '../shared/filters.js';
 import { safeHttpsUrl, type Report, type ReportFinding } from '../shared/report.js';
 import {
   buildLanes,
@@ -46,6 +46,8 @@ export function BuildView(props: {
   /** The other scans of the same run, when there are several. */
   scans?: ReactNode;
   links?: SectionLinks | undefined;
+  /** Governance has been seen in this organization: exceptions can be requested there. */
+  governance?: boolean;
 }): ReactElement {
   const { report } = props;
   const { t, i18n } = useTranslation();
@@ -56,6 +58,7 @@ export function BuildView(props: {
   const [order, setOrder] = useState<readonly string[]>([]);
 
   const policy = policyOf(report);
+  const governed = props.governance === true || report.policy.governance === 'azure-devops';
   const { lanes, fixes } = useMemo(
     () => buildLanes(report, (n) => i18n.t('unit.rule', { count: n })),
     [report, i18n],
@@ -258,7 +261,11 @@ export function BuildView(props: {
               fix: fixes.find((f) => f.key === keyOf(finding)),
             }}
           >
-            <ExceptionPart key={finding.fingerprint} finding={finding} />
+            <ExceptionPart
+              key={finding.fingerprint}
+              finding={finding}
+              links={governed ? props.links : undefined}
+            />
           </FindingBody>
         )}
       </Drawer>
@@ -399,11 +406,13 @@ function Exceptions(props: { report: Report }): ReactElement {
   );
 }
 
-function ExceptionPart(props: { finding: ReportFinding }): ReactElement {
+function ExceptionPart(props: {
+  finding: ReportFinding;
+  links: SectionLinks | undefined;
+}): ReactElement {
   const { finding } = props;
   const { t } = useTranslation();
   const format = useFormat();
-  const [copy, setCopy] = useState<'copied' | 'copyFailed'>();
   const { suppression: s } = finding;
   if (s !== undefined) {
     const ticket = safeHttpsUrl(s.ticket);
@@ -439,31 +448,15 @@ function ExceptionPart(props: { finding: ReportFinding }): ReactElement {
       </section>
     );
   }
-  const snippet = exceptionSnippet(finding, new Date());
   return (
     <section>
       <h3>{t('detail.request')}</h3>
       <p>{t('detail.requestHelp')}</p>
-      <pre className="snippet" tabIndex={0} aria-label="YAML">
-        {snippet}
-      </pre>
-      <button
-        type="button"
-        className="btn sec sm"
-        onClick={() => {
-          navigator.clipboard.writeText(snippet).then(
-            () => {
-              setCopy('copied');
-            },
-            () => {
-              setCopy('copyFailed');
-            },
-          );
-        }}
-      >
-        {t('detail.copy')}
-      </button>{' '}
-      <span role="status">{copy !== undefined && t(`detail.${copy}`)}</span>
+      {props.links !== undefined && (
+        <SectionLink links={props.links} entry="findings" className="btn sec sm">
+          {t('detail.requestGo')}
+        </SectionLink>
+      )}
     </section>
   );
 }

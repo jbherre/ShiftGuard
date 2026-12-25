@@ -102,6 +102,7 @@ export const reportSchema = z.object({
     sources: z.record(z.string(), text(20)),
     configFile: text(1024).nullable(),
     /** Where the exceptions came from. Missing in reports older than 1.6. */
+    /** Absent without a registry. `file` is of reports older than 1.8. */
     governance: z.enum(['file', 'azure-devops', 'aws']).optional(),
   }),
   summary: z.object({

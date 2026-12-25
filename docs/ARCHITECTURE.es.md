@@ -11,10 +11,10 @@
 
 ShiftGuard funciona en dos modos, para que la extensión sea útil sin desplegar nada en AWS:
 
-| Modo           | Qué incluye                                                                                               | Para quién                           |
-| -------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| **Standalone** | Tarea + pestaña + hub en Azure DevOps. Política y excepciones solo en `shiftguard.yml` (revisadas por PR) | Cualquier usuario del Marketplace    |
-| **Connected**  | Todo lo anterior + backend AWS + portal web + registro central de excepciones con aprobación              | Equipos que quieren gobierno central |
+| Modo           | Qué incluye                                                                                      | Para quién                           |
+| -------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| **Standalone** | Tarea + pestaña + hub en Azure DevOps. Excepciones en el repositorio central `shiftguard-config` | Cualquier usuario del Marketplace    |
+| **Connected**  | Todo lo anterior + backend AWS + portal web + registro central de excepciones con aprobación     | Equipos que quieren gobierno central |
 
 La tarea detecta el modo por un input (`awsServiceConnection`). Si no hay conexión, se comporta en modo Standalone.
 

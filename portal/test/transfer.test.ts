@@ -22,7 +22,7 @@ const detail = (patch: Partial<RequestDetail> = {}): RequestDetail => ({
   stages: [{ stage: 'security', by: 'marco@example.com', at: NOW.toISOString() }],
   createdAt: NOW.toISOString(),
   updatedAt: NOW.toISOString(),
-  ...{ finding: undefined, yaml: undefined, events: [] },
+  ...{ finding: undefined, events: [] },
   ...patch,
 });
 

@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HostFrame, Loading, PageBody, StateBox, statusOfGate } from '@shiftguard/design';
 import { asError, loaded, startView } from '../shared/host.js';
-import { loadSection, type SectionLinks } from '../shared/section.js';
+import { loadSection, sawGovernance, type SectionLinks } from '../shared/section.js';
 import { BuildView } from './BuildView.js';
 import { loadReports, type LoadResult } from './load.js';
 
@@ -65,6 +65,7 @@ function BuildTab(): ReactElement {
       key={current.recordId}
       report={current.report}
       links={links}
+      governance={sawGovernance(SDK.getHost().name)}
       scans={
         state.reports.length > 1 && (
           <div className="togs" role="group" aria-label={t('host.scans')}>

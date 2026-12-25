@@ -95,7 +95,7 @@ jobs:
       - checkout: self
       - task: ShiftGuard@1
         inputs:
-          governance: azure-devops # file (por defecto) | azure-devops | aws
+          governance: azure-devops # none (por defecto) | azure-devops | aws
 ```
 
 `uses` necesita el repositorio declarado en `resources`:
@@ -108,12 +108,12 @@ resources:
       name: shiftguard-config
 ```
 
-- `file`: excepciones en el `shiftguard.yml` de cada repositorio, como hasta ahora. Quien ya usa ShiftGuard no nota ningún cambio.
+- `none`: no hay registro, así que no se aplica ninguna excepción. Es el valor por defecto.
 - `azure-devops`: excepciones aprobadas en `shiftguard-config`.
 - `aws`: excepciones aprobadas en el portal. Un paso anterior las descarga ([AWS.es.md](AWS.es.md)).
-- **`shiftguard.yml` solo puede endurecer el gate** en los dos modos con registro. `exceptions`, `exclude`, `tools`, un umbral más permisivo o una severidad más baja no se aplican, y el log lo dice: serían excepciones que nadie aprobó.
+- **`shiftguard.yml` solo puede endurecer el gate**, siempre. `exceptions`, `exclude`, `tools`, un umbral más permisivo o una severidad más baja no se aplican, y el log lo dice: serían excepciones que nadie aprobó.
 - **Un solo repositorio por job:** con registro, la tarea comprueba que la carpeta analizada sea la del repositorio que nombra el build. Con varios `checkout`, o si otro repositorio disparó el pipeline, no aplica ninguna excepción y el log lo dice.
-- **Nunca dos a la vez:** fuera de `file`, las excepciones de `shiftguard.yml` no se aplican y el log lo dice.
+- **`file` ya no existe** (versión 1.8, [ADR 0015](adr/0015-central-exceptions.es.md)): un pipeline que todavía lo use funciona como con `none` y muestra un aviso.
 
 **Para cambiar de modo:** exporta en uno e importa en el otro. Cada excepción se vuelve a pedir y a aprobar en el destino. El archivo exportado conserva quién la había aprobado y cuándo, como referencia y no como prueba.
 

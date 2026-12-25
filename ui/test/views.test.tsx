@@ -10,6 +10,7 @@ import { BuildView } from '../src/build-tab/BuildView.js';
 import { HubView } from '../src/hub/HubView.js';
 import { groupByPipeline, type PipelineRun } from '../src/shared/hub.js';
 import { parseReport, type Report } from '../src/shared/report.js';
+import { SAMPLE_LINKS } from '../src/shared/section.js';
 import {
   buildLanes,
   filterFindings,
@@ -76,18 +77,20 @@ describe('from a report to the gate', () => {
 });
 
 describe('build tab', () => {
-  it('opens a finding and gives an exception request that approves nothing', async () => {
+  it('opens a finding, and says where an exception is requested', async () => {
     const user = userEvent.setup();
-    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
-    render(<BuildView report={report} />);
+    const { rerender } = render(<BuildView report={report} links={SAMPLE_LINKS} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       '52 findings stop this build',
     );
     await user.click(screen.getByRole('button', { name: /SQL injection possibility in key/ }));
     expect(screen.getByText('Upgrade Django from 2.2.0 to 2.2.4')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Copy YAML' }));
-    expect(write.mock.calls[0]?.[0]).toContain('approvedBy: [security.approver]');
-    expect(screen.getByText('Copied')).toBeTruthy();
+    expect(screen.getByText(/approve it in the central registry/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Request it' })).toBeNull();
+    rerender(<BuildView report={report} links={SAMPLE_LINKS} governance />);
+    expect(screen.getByRole('link', { name: 'Request it' }).getAttribute('href')).toBe(
+      SAMPLE_LINKS.hrefs.findings,
+    );
     await user.keyboard('j');
     expect(screen.getByText('2 of 130')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));

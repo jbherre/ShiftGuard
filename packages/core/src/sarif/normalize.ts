@@ -20,9 +20,8 @@ export class SarifValidationError extends Error {
 
 export interface NormalizeOptions {
   /** ruleId → severity, from shiftguard.yml. Highest priority. */
+  /** They can only make a finding more severe. */
   severityOverrides?: Readonly<Record<string, Severity>> | undefined;
-  /** An override can only make a finding more severe. */
-  raiseOnly?: boolean | undefined;
   /** Folder through which the scanner saw the repository; not part of the path of a file. */
   root?: string | undefined;
 }
@@ -108,7 +107,6 @@ function normalizeRun(run: SarifRun, options: NormalizeOptions, warnings: string
       result,
       score,
       overrides: options.severityOverrides,
-      raiseOnly: options.raiseOnly === true,
     });
 
     const startLine = physical?.region?.startLine;
@@ -157,21 +155,19 @@ interface SeverityInput {
   result: SarifResult;
   score: number | undefined;
   overrides: Readonly<Record<string, Severity>> | undefined;
-  raiseOnly: boolean;
 }
 
 const withoutRoot = (file: string | undefined, root: string | undefined) =>
   root !== undefined && file?.startsWith(`${root}/`) === true ? file.slice(root.length + 1) : file;
 
 /**
- * Priority: explicit override (shiftguard.yml) → the tool's own label (e.g. Trivy "HIGH" tag)
+ * Priority: a stricter override (shiftguard.yml) → the tool's own label (e.g. Trivy "HIGH" tag)
  * → numeric score (CVSS bands) → ShiftGuard built-in map → SARIF level.
  */
 function resolveSeverity(input: SeverityInput): { severity: Severity; source: SeveritySource } {
+  const own = ownSeverity(input);
   const override = input.overrides?.[input.ruleId];
-  if (override === undefined) return ownSeverity(input);
-  const own = input.raiseOnly ? ownSeverity(input) : undefined;
-  return own === undefined || compareSeverity(override, own.severity) < 0
+  return override !== undefined && compareSeverity(override, own.severity) < 0
     ? { severity: override, source: 'override' }
     : own;
 }

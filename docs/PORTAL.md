@@ -115,9 +115,7 @@ An exposed secret only allows a false positive: if it is real, it has to be chan
 
 ### Apply it
 
-The page of an approved exception shows the text for `shiftguard.yml`. Take it to the repository with a pull request: **until it is merged, the build keeps stopping**. That file must have a required reviewer, because with `governance: file` the pipeline does not check who approved.
-
-With [`governance: aws`](AWS.md#apply-the-exceptions-approved-in-the-portal) there is nothing to copy: the pipeline reads the exceptions approved in the portal and checks their approvals.
+There is nothing to copy: once an exception is approved, **the next scan applies it on its own**. The pipeline needs [`governance: aws`](AWS.md#apply-the-exceptions-approved-in-the-portal), which reads the exceptions approved in the portal and checks their approvals. The page of the exception says whether the latest report already applies it.
 
 ## Audit
 

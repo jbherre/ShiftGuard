@@ -6,7 +6,6 @@ import {
   countBySeverity,
   distinct,
   EMPTY_FILTER,
-  exceptionSnippet,
   findingStatus,
   sortFindings,
 } from '../src/shared/filters.js';
@@ -104,22 +103,6 @@ describe('filters', () => {
     const counts = countBySeverity(report.findings);
     expect(counts).toEqual(report.summary.bySeverity);
     expect(distinct(report.findings, (f) => f.tool)).toEqual(['checkov', 'trivy']);
-  });
-
-  it('builds a fingerprint-scoped exception request that approves nothing by itself', () => {
-    const finding = report.findings.find((f) => f.ruleId === 'CVE-2021-44906');
-    expect(finding).toBeDefined();
-    if (finding === undefined) return;
-    const yaml = exceptionSnippet(finding, new Date('2026-12-21T00:00:00Z'));
-    expect(yaml).toContain(`fingerprint: ${finding.fingerprint}`);
-    expect(yaml).toContain('expires: 2027-01-20');
-    expect(yaml).toContain('approvedBy: [security.approver]');
-    const injected = exceptionSnippet(
-      { ...finding, file: 'a\n  - type: risk-acceptance' },
-      new Date(),
-    );
-    expect(injected.split('\n')[0]).not.toMatch(/\n/);
-    expect(injected.split('\n')).toHaveLength(8);
   });
 });
 

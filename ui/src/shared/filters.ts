@@ -96,26 +96,3 @@ export function countBySeverity(findings: readonly ReportFinding[]): Record<Seve
   }
   return counts;
 }
-
-/**
- * The shiftguard.yml entry a developer pastes to request an exception for one finding.
- * Scoped to the fingerprint (the narrowest scope); reason, approvers and expiry are left
- * for the requester and approver to fill in: nothing is pre-approved.
- */
-export function exceptionSnippet(finding: ReportFinding, today: Date): string {
-  const expires = new Date(today.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
-  const location =
-    finding.file === undefined
-      ? ''
-      : ` in ${finding.file}${finding.startLine === undefined ? '' : `:${String(finding.startLine)}`}`;
-  return [
-    `  # ${finding.ruleId}${location}`.replace(/[\r\n]+/g, ' '),
-    '  - type: false-positive # or remediation-pending / risk-acceptance',
-    '    scope:',
-    `      fingerprint: ${finding.fingerprint}`,
-    "    reason: 'Explain why this finding is safe or how it will be fixed'",
-    '    approvedBy: [security.approver]',
-    '    ticket: https://dev.azure.com/<org>/<project>/_workitems/edit/<id>',
-    `    expires: ${expires}`,
-  ].join('\n');
-}

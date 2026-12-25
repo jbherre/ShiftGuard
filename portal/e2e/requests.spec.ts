@@ -79,19 +79,15 @@ test('a high finding is requested by one person and approved by two others', asy
   await decide(page, 'Approve', 'The plan is realistic and the date is close.');
   await expect(page.getByRole('status')).toContainText('It now waits for the risk owner');
   await expect(page.getByText('You approved the previous step')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Apply it in the pipeline' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'In the pipeline' })).toBeHidden();
 
   await signIn(page, 'ines', url.slice(url.indexOf('/request')));
   await decide(page, 'Approve', 'Accepted until the move is finished.');
   await expect(page.getByRole('status').filter({ hasText: 'Approved' })).toContainText(
     'ready for the pipeline',
   );
-  await expect(page.getByRole('region', { name: 'shiftguard.yml' })).toContainText(`- id: ${id}`);
-  await expect(page.getByText('it keeps stopping it')).toBeVisible();
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByRole('button', { name: 'Copy YAML' }).click();
-  await expect(page.getByText('Copied')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('exceptions:');
+  await expect(page.getByText('applies it on its own. There is nothing to copy')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See how' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Audit' }).click();
   const row = page.getByRole('row').filter({ hasText: id });
@@ -193,10 +189,10 @@ test('rejecting, withdrawing and revoking are asked twice', async ({ page }) => 
 
   await openIn(page, 'ines', 'approved');
   await decide(page, 'Revoke exception', 'The bucket will hold private files.');
-  await expect(page.getByText(/Take its entry out of shiftguard\.yml too/)).toBeVisible();
+  await expect(page.getByText(/The next scan stops applying it/)).toBeVisible();
   await page.getByRole('button', { name: 'Yes, revoke' }).click();
   await expect(page.getByRole('status')).toContainText('Exception revoked.');
-  await expect(page.getByRole('heading', { name: 'Apply it in the pipeline' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'In the pipeline' })).toBeHidden();
 });
 
 test('nobody decides over something that changed meanwhile', async ({ page, context }, info) => {
@@ -333,7 +329,7 @@ test('in the public demo the visitor asks as one person and approves as others',
   await expect(page.getByRole('status')).toContainText('It now waits for the risk owner');
   await as.selectOption('RiskOwner');
   await decide(page, 'Approve', 'Accepted until the move is finished.');
-  await expect(page.getByRole('heading', { name: 'Apply it in the pipeline' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'In the pipeline' })).toBeVisible();
   expect(asked.filter((path) => !path.startsWith('/ShiftGuard/'))).toEqual([]);
 
   // Nothing is stored: a reload starts over.

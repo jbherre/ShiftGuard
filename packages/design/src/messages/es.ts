@@ -220,8 +220,8 @@ export const es: Messages = {
       'risk-acceptance': 'Aceptación del riesgo',
     },
     request: 'Solicitar una excepción',
-    requestHelp:
-      'Si no puedes corregirlo ahora, añade esta entrada a shiftguard.yml en una pull request. El aprobador de seguridad la revisa ahí y vence sola.',
+    requestHelp: 'Si no puedes corregirlo ahora, solicita una excepción en ShiftGuard. Otras personas la aprueban en el registro central, el próximo escaneo la aplica solo y vence.',
+    requestGo: 'Solicitarla',
     copy: 'Copiar YAML',
     copied: 'Copiado',
     copyFailed: 'No se pudo copiar. Selecciona el texto y cópialo.',
@@ -398,8 +398,7 @@ export const es: Messages = {
     confirm: {
       reject: '¿Rechazar {{id}}? No se puede deshacer; haría falta una solicitud nueva.',
       withdraw: '¿Retirar {{id}}? No se puede deshacer; tendrías que solicitarla de nuevo.',
-      revoke:
-        '¿Revocar {{id}}? No se puede deshacer. Quita también su entrada de shiftguard.yml: el pipeline aplica lo que dice ese archivo.',
+      revoke: '¿Revocar {{id}}? No se puede deshacer. El próximo escaneo deja de aplicarla.',
     },
     confirmYes: {
       reject: 'Sí, rechazar',
@@ -418,14 +417,12 @@ export const es: Messages = {
     },
     fix: 'Responder y enviar otra vez',
     again: 'Solicitar una renovación',
-    apply: 'Aplicarla en el pipeline',
-    applyHelp:
-      'Añade este texto a shiftguard.yml en una pull request. Si el archivo ya tiene exceptions:, pega solo lo que va debajo.',
-    applyWarn:
-      'Aprobarla aquí no cambia el pipeline. Hasta que este texto se fusione, allí todo sigue igual: si el hallazgo detenía el build, lo sigue deteniendo.',
-    applyDone: 'El último reporte ya la aplica. El texto sigue aquí por si lo necesitas.',
-    removeYaml:
-      'El pipeline todavía la aplica. Quita su entrada de shiftguard.yml en una pull request.',
+    apply: 'En el pipeline',
+    applyNext: 'El próximo escaneo del pipeline la aplica solo. No hay que copiar nada.',
+    applyNeeds: 'Su tarea de ShiftGuard tiene que usar el registro de AWS (governance: aws).',
+    applyGuide: 'Ver cómo',
+    applyDone: 'El último reporte ya la aplica.',
+    applyEnds: 'El último reporte todavía la aplicaba. El próximo escaneo deja de aplicarla.',
     history: 'Historial',
     did: {
       submit: 'Solicitada',
@@ -675,7 +672,7 @@ export const es: Messages = {
     queuedPlain: 'En cola',
     queueFailed: 'No se pudo encolar: {{error}}',
     simulator: 'Simulador de política',
-    simulatorHelp: 'Mueve la compuerta y mira qué cambiaría antes de editar shiftguard.yml.',
+    simulatorHelp: 'Mueve la compuerta y mira qué cambiaría antes de cambiar la política.',
     simStop: 'Detener el build desde',
     simLevel: {
       critical: 'Solo críticos',
@@ -736,7 +733,7 @@ export const es: Messages = {
     doubtful:
       'Una solicitud anterior sobre este hallazgo no es de fiar, así que necesita las dos aprobaciones.',
     applied: 'El último reporte ya la aplica.',
-    notApplied: 'El próximo escaneo la aplica. No hay que pegar nada en shiftguard.yml.',
+    notApplied: 'El próximo escaneo la aplica solo. No hay que copiar nada.',
     notGoverned:
       'El último reporte no se hizo con governance: azure-devops, así que su pipeline ignora esta excepción.',
     status: 'En el pipeline',
@@ -857,7 +854,7 @@ export const es: Messages = {
     pipelines: 'Pipelines',
     pipelinesHelp: 'Solo aplican estas excepciones los que tienen governance: azure-devops.',
     governed: 'Las aplica',
-    ungoverned: 'Usa su propio shiftguard.yml',
+    ungoverned: 'Sin registro: sus excepciones no se aplican',
     oldTask: 'Necesita la tarea 1.6 o posterior',
     addYaml: 'Agrega esto a los pipelines que no las aplican:',
   },

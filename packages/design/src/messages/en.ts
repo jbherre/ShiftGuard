@@ -219,8 +219,8 @@ export const en = {
       'risk-acceptance': 'Accepted risk',
     },
     request: 'Request an exception',
-    requestHelp:
-      'If you cannot fix it now, add this entry to shiftguard.yml in a pull request. The security approver reviews it there, and it expires on its own.',
+    requestHelp: 'If you cannot fix it now, request an exception in ShiftGuard. Other people approve it in the central registry, the next scan applies it on its own, and it expires.',
+    requestGo: 'Request it',
     copy: 'Copy YAML',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it.',
@@ -396,8 +396,7 @@ export const en = {
     confirm: {
       reject: 'Reject {{id}}? It cannot be undone; a new request would be needed.',
       withdraw: 'Withdraw {{id}}? It cannot be undone; you would have to request it again.',
-      revoke:
-        'Revoke {{id}}? It cannot be undone. Take its entry out of shiftguard.yml too: the pipeline applies what that file says.',
+      revoke: 'Revoke {{id}}? It cannot be undone. The next scan stops applying it.',
     },
     confirmYes: {
       reject: 'Yes, reject',
@@ -416,14 +415,12 @@ export const en = {
     },
     fix: 'Answer and send again',
     again: 'Request a renewal',
-    apply: 'Apply it in the pipeline',
-    applyHelp:
-      'Add this text to shiftguard.yml in a pull request. If the file already has exceptions:, paste only what goes under it.',
-    applyWarn:
-      'Approving it here does not change the pipeline. Until this text is merged, nothing changes there: if the finding stopped the build, it keeps stopping it.',
-    applyDone: 'The latest report already applies it. The text stays here in case you need it.',
-    removeYaml:
-      'The pipeline still applies it. Take its entry out of shiftguard.yml in a pull request.',
+    apply: 'In the pipeline',
+    applyNext: 'The next scan of the pipeline applies it on its own. There is nothing to copy.',
+    applyNeeds: 'Its ShiftGuard task has to use the registry of AWS (governance: aws).',
+    applyGuide: 'See how',
+    applyDone: 'The latest report already applies it.',
+    applyEnds: 'The latest report still applied it. The next scan stops applying it.',
     history: 'History',
     did: {
       submit: 'Requested',
@@ -665,7 +662,7 @@ export const en = {
     queuedPlain: 'Queued',
     queueFailed: 'It could not be queued: {{error}}',
     simulator: 'Policy simulator',
-    simulatorHelp: 'Move the gate and see what would change before you edit shiftguard.yml.',
+    simulatorHelp: 'Move the gate and see what would change before you change the policy.',
     simStop: 'Stop the build from',
     simLevel: {
       critical: 'Critical only',
@@ -725,7 +722,7 @@ export const en = {
     doubtful:
       'An earlier request over this finding cannot be trusted, so it needs both approvals.',
     applied: 'The latest report applies it.',
-    notApplied: 'The next scan applies it. There is nothing to paste in shiftguard.yml.',
+    notApplied: 'The next scan applies it on its own. There is nothing to copy.',
     notGoverned:
       'The latest report was not made with governance: azure-devops, so its pipeline ignores this exception.',
     status: 'In the pipeline',
@@ -843,7 +840,7 @@ export const en = {
     pipelines: 'Pipelines',
     pipelinesHelp: 'Only the ones with governance: azure-devops apply these exceptions.',
     governed: 'Applies them',
-    ungoverned: 'Uses its own shiftguard.yml',
+    ungoverned: 'Without a registry: its exceptions do not apply',
     oldTask: 'It needs task 1.6 or later',
     addYaml: 'Add this to the pipelines that do not apply them:',
   },
