@@ -25,12 +25,18 @@ const show = (backend: Memory, as: Person) => {
 const date = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 describe('setting it up', () => {
+  const step = () =>
+    within(screen.getByRole('list', { name: 'Steps to start' }))
+      .getAllByRole('listitem')
+      .find((x) => x.getAttribute('aria-current') === 'step')?.textContent;
+
   it('goes from an empty repository to the four policies', async () => {
     const b = memoryBackend({ me: laura, teams: TEAMS });
     const { onReady } = show(b, laura);
     await click('Open setup');
     expect(onReady).toHaveBeenCalled();
     const security = await screen.findByLabelText('Team that approves for security');
+    expect(step()).toContain('Choose who approves');
     const risk = screen.getByLabelText('Team that accepts the risk');
     await user.selectOptions(security, 'Security');
     await user.selectOptions(risk, 'Security');
@@ -44,6 +50,7 @@ describe('setting it up', () => {
     await screen.findByText('Ready. Exceptions can be requested now.');
     expect(await screen.findAllByText('In place')).toHaveLength(4);
     screen.getByText('High or above');
+    expect(step()).toContain('Connect a pipeline');
     expect(b.policiesNow).toHaveLength(4);
   });
 
@@ -78,6 +85,7 @@ describe('setting it up', () => {
     b.me = me;
     await click('Try again');
     await click('Open setup');
+    expect(step()).toContain('Create the repository');
     expect(screen.getByRole('link', { name: 'Open Repos' }).getAttribute('href')).toEqual(
       'https://dev.azure.com/contoso/Store/_git',
     );

@@ -135,9 +135,6 @@
   .d-act .btn {
     flex: 1 1 100%;
   }
-  .host main {
-    padding-inline: 16px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,

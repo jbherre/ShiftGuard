@@ -1,3 +1,4 @@
+import '@shiftguard/design/fonts.css';
 import '@shiftguard/design/styles.css';
 import '../../../ui/src/host.css';
 import '../ui/style.css';
@@ -5,7 +6,7 @@ import * as SDK from 'azure-devops-extension-sdk';
 import type { ILocationService } from 'azure-devops-extension-api';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loading, StateBox } from '@shiftguard/design';
+import { HostFrame, Loading, PageBody, StateBox } from '@shiftguard/design';
 import { loadHubData } from '../../../ui/src/hub/load.js';
 import { asError, loaded, startView } from '../../../ui/src/shared/host.js';
 import type { Backend } from '../ports.js';
@@ -40,17 +41,17 @@ function Hub(): ReactElement {
     return <App backend={backend} onReady={loaded} />;
   }
   return (
-    <div className="host">
-      <main>
+    <HostFrame name={t('gov.title')}>
+      <PageBody lead={<h1>{t('gov.nav.requests')}</h1>}>
         {backend === undefined ? (
           <Loading label={t('host.loading')} />
         ) : (
-          <StateBox level={1} icon="warn" alert title={t('gov.failedTitle')}>
+          <StateBox icon="warn" alert title={t('gov.failedTitle')}>
             {backend.message}
           </StateBox>
         )}
-      </main>
-    </div>
+      </PageBody>
+    </HostFrame>
   );
 }
 

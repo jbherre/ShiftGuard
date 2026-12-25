@@ -2,12 +2,6 @@
 body {
   margin: 0;
 }
-.host .instrument {
-  margin-top: 16px;
-}
-.host .d-head {
-  background: var(--page);
-}
 .dialog-body {
   display: grid;
   gap: 16px;
@@ -70,11 +64,6 @@ body {
   margin-top: 16px;
   font-size: 16px;
 }
-.host.switch {
-  min-height: 0;
-  padding: 16px 24px 0;
-}
-
 h1 + .scan {
   margin-top: 8px;
 }

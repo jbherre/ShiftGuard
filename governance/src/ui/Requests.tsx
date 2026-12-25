@@ -10,7 +10,7 @@ import {
   type RequestView,
 } from '@shiftguard/design';
 import { rowOf } from '../registry.js';
-import { Title, useHub, useOpenRequest } from './parts.js';
+import { Page, useHub, useOpenRequest } from './parts.js';
 
 export function RequestsPage(): ReactElement {
   const { t } = useTranslation();
@@ -41,14 +41,10 @@ export function RequestsPage(): ReactElement {
     snapshot.findings.map((f) => [f.target.repository.toLowerCase(), f.repositoryName]),
   );
   return (
-    <>
-      <div className="stackup">
-        <Title>
-          {counts.waiting > 0 ? t('req.waiting', { count: counts.waiting }) : t('req.title')}
-        </Title>
-        <p className="g-lead">{t('gov.whoText')}</p>
-        {all.length > 0 && <div>{ask}</div>}
-      </div>
+    <Page
+      title={counts.waiting > 0 ? t('req.waiting', { count: counts.waiting }) : t('req.title')}
+      help={all.length > 0 && ask}
+    >
       {snapshot.ignored.length > 0 && (
         <Note>{t('gov.ignored', { list: format.list(snapshot.ignored) })}</Note>
       )}
@@ -87,6 +83,7 @@ export function RequestsPage(): ReactElement {
           {snapshot.truncated && <p className="muted">{t('gov.truncated')}</p>}
         </div>
       )}
-    </>
+      <p className="g-lead">{t('gov.whoText')}</p>
+    </Page>
   );
 }

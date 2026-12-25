@@ -11,7 +11,6 @@ import {
   RequestHistory,
   Section,
   SeverityLabel,
-  StateBox,
   shortTitle,
   stepsOf,
   type RequestChange,
@@ -21,7 +20,7 @@ import { historyOf } from '../events.js';
 import { findingKey } from '../findings.js';
 import { sameId } from '../ports.js';
 import { actionsOf, canDecideRevocation, canRevoke, type RequestRecord } from '../registry.js';
-import { PullLink, Title, useErrorText, useHub } from './parts.js';
+import { Page, PullLink, useErrorText, useHub } from './parts.js';
 
 export function RequestPage(props: {
   id: string;
@@ -42,17 +41,17 @@ export function RequestPage(props: {
     </button>
   );
   if (record === undefined) {
-    return <StateBox level={1} icon="doc" title={t('req.error.not-found')} action={back} />;
+    return (
+      <Page title={t('req.error.not-found')}>
+        <div>{back}</div>
+      </Page>
+    );
   }
-  return (
-    <>
-      <div>{back}</div>
-      <OneRequest record={record} sent={props.sent} />
-    </>
-  );
+  return <OneRequest record={record} sent={props.sent} back={back} />;
 }
 
 function OneRequest(props: {
+  back: ReactElement;
   record: RequestRecord;
   sent: 'submit' | 'resubmit' | undefined;
 }): ReactElement {
@@ -123,16 +122,18 @@ function OneRequest(props: {
   const doneText = done?.text ?? (sent !== undefined ? t(`gov.done.${sent}`, { id }) : undefined);
 
   return (
-    <>
-      <div className="stackup">
-        <Title>{shortTitle((finding?.target ?? target).title)}</Title>
+    <Page
+      title={shortTitle((finding?.target ?? target).title)}
+      help={
         <p className="scan">
           <b>{id}</b>
           <PhaseBadge phase={phase} />
           <SeverityLabel severity={finding?.target.severity ?? target.severity} />
           <PullLink id={pull.id} />
         </p>
-      </div>
+      }
+    >
+      <div>{props.back}</div>
       {live && record.untrusted && <Note tone="bad">{t('gov.untrusted')}</Note>}
       {pending && record.extra && <Note tone="bad">{t('gov.extra')}</Note>}
       {pending && record.misleading && <Note tone="bad">{t('gov.misleading')}</Note>}
@@ -332,6 +333,6 @@ function OneRequest(props: {
           <RequestHistory events={history} />
         )}
       </Section>
-    </>
+    </Page>
   );
 }

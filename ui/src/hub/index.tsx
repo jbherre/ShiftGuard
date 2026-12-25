@@ -1,9 +1,10 @@
+import '@shiftguard/design/fonts.css';
 import '@shiftguard/design/styles.css';
 import '../host.css';
 import * as SDK from 'azure-devops-extension-sdk';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loading, StateBox } from '@shiftguard/design';
+import { HostFrame, Loading, PageBody, StateBox } from '@shiftguard/design';
 import { asError, loaded, startView } from '../shared/host.js';
 import { groupByPipeline, type PipelineSummary } from '../shared/hub.js';
 import { HubView } from './HubView.js';
@@ -49,12 +50,11 @@ function Hub(props: { project: string }): ReactElement {
     );
   }
   return (
-    <div className="host">
-      <main>
+    <HostFrame>
+      <PageBody lead={<h1>{t('host.hubTitle')}</h1>}>
         {state === 'loading' && <Loading label={t('host.loading')} />}
         {state instanceof Error && (
           <StateBox
-            level={1}
             icon="warn"
             alert
             title={t('host.failedTitle')}
@@ -68,12 +68,12 @@ function Hub(props: { project: string }): ReactElement {
           </StateBox>
         )}
         {state !== 'loading' && !(state instanceof Error) && (
-          <StateBox level={1} icon="pipe" title={t('host.noneProjectTitle')}>
+          <StateBox icon="pipe" title={t('host.noneProjectTitle')}>
             {state.errors.join(' ') || t('host.noneProjectText')}
           </StateBox>
         )}
-      </main>
-    </div>
+      </PageBody>
+    </HostFrame>
   );
 }
 

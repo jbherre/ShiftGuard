@@ -645,6 +645,8 @@ export const en = {
     passTitle: 'This build passes the gate',
     warnTitle: 'This build passes with warnings',
     findings: 'Findings of this build',
+    runTitle: 'Security of this run',
+    hubTitle: 'Security of the project',
     hubHelp: 'Latest run of each pipeline of this project, pull request validations excluded.',
     refresh: 'Refresh',
     unread: 'Some runs could not be read: {{list}}',
@@ -779,8 +781,19 @@ export const en = {
     setupHelp:
       'Exceptions are kept in a repository of this project. Nothing is created in any cloud.',
     noRepoTitle: 'First, create the repository',
-    noRepo:
-      'Create an empty repository named {{name}} in this project. This extension does not ask for the permission to create repositories.',
+    noRepo: 'In Repos, open the list of repositories, choose New repository and name it',
+    noRepoWhy:
+      'Leave "Add a README" unchecked. This extension does not ask for the permission to create repositories.',
+    steps: {
+      label: 'Steps to start',
+      done: 'Done',
+      repository: 'Create the repository',
+      repositoryHelp: 'It keeps the exceptions and their history.',
+      teams: 'Choose who approves',
+      teamsHelp: 'Two teams you already have. The protections are created for you.',
+      pipelines: 'Connect a pipeline',
+      pipelinesHelp: 'Copy a few lines to your YAML.',
+    },
     noRepoOpen: 'Open Repos',
     noRepoDone: 'I created it',
     badConfig:

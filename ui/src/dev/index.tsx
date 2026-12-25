@@ -1,5 +1,6 @@
 // Local harness: renders the tab (or the hub with ?view=hub) from a sample report, outside
 // Azure DevOps (no SDK, no auth). ?lang=es and ?theme=dark choose how.
+import '@shiftguard/design/fonts.css';
 import '@shiftguard/design/styles.css';
 import '../host.css';
 import { StrictMode } from 'react';

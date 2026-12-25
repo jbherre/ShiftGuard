@@ -1,36 +1,48 @@
 /* Only what the governance hub adds to the shared design. */
-.g-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 24px 0;
-  border-bottom: 1px solid var(--line);
+.g-failed {
+  padding: 20px var(--gut) 0;
 }
-.g-nav button {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
+.g-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 20px 32px;
+}
+.g-steps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 3px solid var(--line);
   color: var(--ink2);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
 }
-.g-nav button:hover {
-  color: var(--ink);
+.g-steps small {
+  display: block;
+  font-size: 14px;
 }
-.g-nav button[aria-current] {
-  border-color: var(--act);
-  color: var(--ink);
+.g-steps .n {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line2);
+  border-radius: 50%;
   font-weight: 600;
 }
-.g-nav .btn.sm {
-  min-height: 36px;
-  margin-left: auto;
-  border: 1px solid var(--act);
-  color: var(--act);
+.g-steps [aria-current] {
+  border-color: var(--act);
+  color: var(--ink);
+}
+.g-steps [aria-current] .n {
+  border-color: var(--act);
+  background: var(--act);
+  color: var(--on-act);
+}
+.g-steps .done {
+  border-color: var(--good);
+}
+.g-steps .done .n {
+  border-color: var(--good);
+  color: var(--good);
 }
 .host .stackup {
   display: grid;
@@ -91,14 +103,8 @@
   text-align: left;
 }
 @media (max-width: 760px) {
-  .g-nav {
-    padding: 4px 12px 0;
-  }
   .g-list li {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .host main {
-    padding-inline: 16px;
   }
 }
 .g-form.wide {

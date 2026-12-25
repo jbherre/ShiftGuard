@@ -5,6 +5,7 @@ export * from './motion.js';
 export * from './requests.js';
 export * from './components/Charts.js';
 export * from './components/Findings.js';
+export * from './components/Frame.js';
 export * from './components/Gate.js';
 export * from './components/Icon.js';
 export * from './components/Page.js';

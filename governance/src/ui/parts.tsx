@@ -1,7 +1,7 @@
 import { createContext, use, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CONFIG_REPOSITORY } from '@shiftguard/core/governance';
-import { requestProblem } from '@shiftguard/design';
+import { PageBody, requestProblem } from '@shiftguard/design';
 import { codeOf } from '../actions.js';
 import { AdoError, type Backend } from '../ports.js';
 import type { Snapshot } from '../registry.js';
@@ -31,7 +31,7 @@ export function useHub(): Hub {
 }
 
 /** The title of the page takes the focus, as when a page loads. */
-export function Title(props: { children: ReactNode }): ReactElement {
+function Title(props: { children: ReactNode }): ReactElement {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus();
@@ -40,6 +40,26 @@ export function Title(props: { children: ReactNode }): ReactElement {
     <h1 ref={title} tabIndex={-1}>
       {props.children}
     </h1>
+  );
+}
+
+/** The band with the message of the page, and what it has. */
+export function Page(props: {
+  title: ReactNode;
+  help?: ReactNode;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <PageBody
+      lead={
+        <div className="lead-row">
+          <Title>{props.title}</Title>
+          {props.help}
+        </div>
+      }
+    >
+      {props.children}
+    </PageBody>
   );
 }
 

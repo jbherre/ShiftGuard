@@ -1,5 +1,6 @@
 // The hub outside Azure DevOps, over the fake in memory: nothing leaves the page.
 // ?lang=es, ?theme=dark, ?as=marco|ines and ?empty choose what to see.
+import '@shiftguard/design/fonts.css';
 import '@shiftguard/design/styles.css';
 import '../../../ui/src/host.css';
 import '../ui/style.css';

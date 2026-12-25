@@ -30,6 +30,7 @@ for (const page of pages) {
       __SHIFTGUARD_PINNED__: JSON.stringify(pinned),
     },
     jsx: 'automatic',
+    loader: { '.woff2': 'file' },
     logLevel: 'info',
   };
   await copyFile(join('public', `${page}.html`), join(dir, 'index.html'));

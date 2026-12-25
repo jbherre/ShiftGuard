@@ -18,7 +18,7 @@ import { historyOf } from '../events.js';
 import { findingKey, type FoundFinding } from '../findings.js';
 import { sameId } from '../ports.js';
 import { lastOver, renewalsOver, type RequestRecord } from '../registry.js';
-import { Title, useErrorText, useHub, useOpenRequest } from './parts.js';
+import { Page, useErrorText, useHub, useOpenRequest } from './parts.js';
 
 const SHOWN = 50;
 /** With one of these, another request over the same finding is refused. */
@@ -42,11 +42,7 @@ export function FindingsPage(): ReactElement {
     [x.title, x.ruleId, x.file ?? '', repositoryName].some((v) => v.toLowerCase().includes(query)),
   );
   return (
-    <>
-      <div className="stackup">
-        <Title>{t('gov.pickTitle')}</Title>
-        <p className="g-lead">{t('gov.pickHelp')}</p>
-      </div>
+    <Page title={t('gov.pickTitle')} help={<p>{t('gov.pickHelp')}</p>}>
       {snapshot.findings.length === 0 ? (
         <StateBox icon="pipe" title={t('gov.noReports')}>
           {t('gov.noReportsText')}
@@ -137,7 +133,7 @@ export function FindingsPage(): ReactElement {
           )}
         </div>
       )}
-    </>
+    </Page>
   );
 }
 
@@ -268,11 +264,7 @@ function AskPage(props: {
     }
   };
   return (
-    <>
-      <div className="stackup">
-        <Title>{props.title}</Title>
-        <p className="g-lead">{t(sent === 'submit' ? 'req.newHelp' : 'req.editHelp')}</p>
-      </div>
+    <Page title={props.title} help={<p>{t(sent === 'submit' ? 'req.newHelp' : 'req.editHelp')}</p>}>
       <div className="g-form wide">
         <section className="stackup">
           <h2>{target.title}</h2>
@@ -307,6 +299,6 @@ function AskPage(props: {
           }}
         />
       </div>
-    </>
+    </Page>
   );
 }

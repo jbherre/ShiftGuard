@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -7,9 +7,11 @@ import {
   FindingBody,
   FindingsTable,
   FixGroups,
+  HostFrame,
   Instrument,
   LaneName,
   NO_FILTERS,
+  PageBody,
   ResultCount,
   Roll,
   Section,
@@ -38,7 +40,11 @@ import {
 const PAGE = 100;
 const name = (tool: string) => tool.charAt(0).toUpperCase() + tool.slice(1);
 
-export function BuildView(props: { report: Report }): ReactElement {
+export function BuildView(props: {
+  report: Report;
+  /** The other scans of the same run, when there are several. */
+  scans?: ReactNode;
+}): ReactElement {
   const { report } = props;
   const { t, i18n } = useTranslation();
   const plan = usePlan();
@@ -86,53 +92,56 @@ export function BuildView(props: { report: Report }): ReactElement {
   const index = opened === undefined ? -1 : order.indexOf(opened);
 
   return (
-    <div className="host">
-      <main>
-        <section>
-          <h1>
-            {report.gate.blocking === 0 ? (
-              t(quietTitle(report))
-            ) : (
-              <>
-                <Roll value={blocking} />{' '}
-                {t(planned ? 'headline.buildIf' : 'headline.build', { count: blocking })}{' '}
-                {t('headline.thisBuild')}
-              </>
+    <HostFrame end={props.scans}>
+      <PageBody
+        lead={
+          <>
+            <h1>
+              {report.gate.blocking === 0 ? (
+                t(quietTitle(report))
+              ) : (
+                <>
+                  <Roll value={blocking} />{' '}
+                  {t(planned ? 'headline.buildIf' : 'headline.build', { count: blocking })}{' '}
+                  {t('headline.thisBuild')}
+                </>
+              )}
+            </h1>
+            <ScanFacts report={report} />
+            {scannerFailed(report) && <FailedScanners report={report} />}
+            {lanes.length > 0 && (
+              <Instrument
+                lanes={lanes}
+                fixes={fixes}
+                plan={plan}
+                help="helpFiles"
+                entrance="build"
+                name={(lane) => <LaneName lane={lane} />}
+                onOpen={(cell, lane) => {
+                  setOrder(lane.cells.map((c) => c.id));
+                  setOpened(cell.id);
+                }}
+                legend={
+                  <SeverityCounts
+                    counts={report.summary.bySeverity}
+                    render={(severity, content) => (
+                      <button
+                        type="button"
+                        className="row"
+                        onClick={() => {
+                          change({ severity: [severity] });
+                        }}
+                      >
+                        {content}
+                      </button>
+                    )}
+                  />
+                }
+              />
             )}
-          </h1>
-          <ScanFacts report={report} />
-          {scannerFailed(report) && <FailedScanners report={report} />}
-          {lanes.length > 0 && (
-            <Instrument
-              lanes={lanes}
-              fixes={fixes}
-              plan={plan}
-              help="helpFiles"
-              entrance="build"
-              name={(lane) => <LaneName lane={lane} />}
-              onOpen={(cell, lane) => {
-                setOrder(lane.cells.map((c) => c.id));
-                setOpened(cell.id);
-              }}
-              legend={
-                <SeverityCounts
-                  counts={report.summary.bySeverity}
-                  render={(severity, content) => (
-                    <button
-                      type="button"
-                      className="row"
-                      onClick={() => {
-                        change({ severity: [severity] });
-                      }}
-                    >
-                      {content}
-                    </button>
-                  )}
-                />
-              }
-            />
-          )}
-        </section>
+          </>
+        }
+      >
         <Section title={t('host.findings')}>
           {report.findings.length === 0 ? (
             <StateBox icon="check" title={t('find.cleanTitle')}>
@@ -203,7 +212,7 @@ export function BuildView(props: { report: Report }): ReactElement {
             </ul>
           </Section>
         )}
-      </main>
+      </PageBody>
       <Drawer
         className="host"
         open={finding !== undefined}
@@ -241,7 +250,7 @@ export function BuildView(props: { report: Report }): ReactElement {
         )}
       </Drawer>
       <TipLayer />
-    </div>
+    </HostFrame>
   );
 }
 

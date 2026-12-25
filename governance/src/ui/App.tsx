@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loading, StateBox } from '@shiftguard/design';
+import { HostFrame, Loading, Note, PageBody, StateBox } from '@shiftguard/design';
 import type { Backend } from '../ports.js';
-import { load, type Cache, type Snapshot } from '../registry.js';
+import { load, rowOf, type Cache, type Snapshot } from '../registry.js';
 import { AuditPage } from './Audit.js';
 import { AgainPage, FindingsPage, NewPage } from './Ask.js';
-import { HubProvider, useErrorText, type Hub, type Place } from './parts.js';
+import { HubProvider, Page, useErrorText, type Hub, type Place } from './parts.js';
 import { RequestPage } from './Request.js';
 import { RequestsPage } from './Requests.js';
 import { SetupPage } from './Setup.js';
@@ -61,13 +61,12 @@ export function App(props: { backend: Backend; onReady?: () => void; now?: Date 
 
   if (hub === undefined) {
     return (
-      <div className="host">
-        <main>
+      <HostFrame name={t('gov.title')}>
+        <PageBody lead={<h1>{t('gov.nav.requests')}</h1>}>
           {busy ? (
             <Loading label={t('host.loading')} />
           ) : (
             <StateBox
-              level={1}
               icon="warn"
               alert
               title={t('gov.failedTitle')}
@@ -80,27 +79,41 @@ export function App(props: { backend: Backend; onReady?: () => void; now?: Date 
               {say(failed)}
             </StateBox>
           )}
-        </main>
-      </div>
+        </PageBody>
+      </HostFrame>
     );
   }
   const ready = hub.snapshot.setup === 'ready';
+  const waiting = hub.snapshot.records.filter(
+    (r) => rowOf(r, hub.snapshot, hub.now).waitsForMe,
+  ).length;
   return (
     <HubProvider value={hub}>
-      <div className="host">
-        <nav className="g-nav" aria-label={t('gov.menu')}>
-          {TABS.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              aria-current={TAB_OF[place.page] === tab ? 'page' : undefined}
-              onClick={() => {
-                go({ page: tab });
-              }}
-            >
-              {t(`gov.nav.${tab}`)}
-            </button>
-          ))}
+      <HostFrame
+        name={t('gov.title')}
+        menu={
+          <nav className="menu" aria-label={t('gov.menu')}>
+            {TABS.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                aria-current={TAB_OF[place.page] === tab ? 'page' : undefined}
+                onClick={() => {
+                  go({ page: tab });
+                }}
+              >
+                {t(`gov.nav.${tab}`)}
+                {tab === 'requests' && waiting > 0 && (
+                  <b>
+                    <span aria-hidden="true">{waiting}</span>
+                    <span className="vh">{t('req.badge', { count: waiting })}</span>
+                  </b>
+                )}
+              </button>
+            ))}
+          </nav>
+        }
+        end={
           <button
             type="button"
             className="btn sec sm"
@@ -111,20 +124,20 @@ export function App(props: { backend: Backend; onReady?: () => void; now?: Date 
           >
             {t(busy ? 'host.loading' : 'gov.refresh')}
           </button>
-        </nav>
-        <main key={visit}>
-          {failed !== undefined && (
-            <div className="note bad" role="alert">
-              <div>
-                <b>{t('gov.failedTitle')}.</b> {say(failed)}
-              </div>
-            </div>
-          )}
-          {ready || place.page === 'setup' ? (
-            <Current place={place} />
-          ) : (
+        }
+      >
+        {failed !== undefined && (
+          <div className="g-failed">
+            <Note tone="bad" alert>
+              <b>{t('gov.failedTitle')}.</b> {say(failed)}
+            </Note>
+          </div>
+        )}
+        {ready || place.page === 'setup' ? (
+          <Current key={visit} place={place} />
+        ) : (
+          <Page key={visit} title={t(`gov.nav.${TAB_OF[place.page]}`)}>
             <StateBox
-              level={1}
               icon="doc"
               title={t('gov.notReadyTitle')}
               action={
@@ -141,9 +154,9 @@ export function App(props: { backend: Backend; onReady?: () => void; now?: Date 
             >
               {t('gov.notReadyText')}
             </StateBox>
-          )}
-        </main>
-      </div>
+          </Page>
+        )}
+      </HostFrame>
     </HubProvider>
   );
 }

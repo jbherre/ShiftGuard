@@ -651,6 +651,8 @@ export const es: Messages = {
     passTitle: 'Este build pasa la compuerta',
     warnTitle: 'Este build pasa con avisos',
     findings: 'Hallazgos de este build',
+    runTitle: 'Seguridad de esta ejecución',
+    hubTitle: 'Seguridad del proyecto',
     hubHelp:
       'Última ejecución de cada pipeline de este proyecto, sin las validaciones de pull requests.',
     refresh: 'Actualizar',
@@ -793,8 +795,19 @@ export const es: Messages = {
     setupHelp:
       'Las excepciones se guardan en un repositorio de este proyecto. No se crea nada en ninguna nube.',
     noRepoTitle: 'Primero, crea el repositorio',
-    noRepo:
-      'Crea un repositorio vacío llamado {{name}} en este proyecto. Esta extensión no pide el permiso de crear repositorios.',
+    noRepo: 'En Repos, abre la lista de repositorios, elige New repository y ponle el nombre',
+    noRepoWhy:
+      'Deja sin marcar "Add a README". Esta extensión no pide el permiso para crear repositorios.',
+    steps: {
+      label: 'Pasos para empezar',
+      done: 'Listo',
+      repository: 'Crea el repositorio',
+      repositoryHelp: 'Guarda las excepciones y su historial.',
+      teams: 'Elige quién aprueba',
+      teamsHelp: 'Dos equipos que ya tengas. Las protecciones se crean solas.',
+      pipelines: 'Conecta un pipeline',
+      pipelinesHelp: 'Copia unas líneas en tu YAML.',
+    },
     noRepoOpen: 'Abrir Repos',
     noRepoDone: 'Ya lo creé',
     badConfig:

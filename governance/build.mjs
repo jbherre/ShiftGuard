@@ -21,6 +21,7 @@ const options = {
   legalComments: 'external',
   define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production') },
   jsx: 'automatic',
+  loader: { '.woff2': 'file' },
   logLevel: 'info',
 };
 if (dev) {
