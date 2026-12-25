@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "shiftguard",
   "publisher": "jcbherre",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "name": "ShiftGuard",
   "description": "Shift-left security for Azure Pipelines: Trivy, Checkov, Gitleaks and Opengrep in one task, a severity gate with time-boxed exceptions, a findings tab and a project hub.",
   "public": false,
