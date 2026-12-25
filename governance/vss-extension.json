@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "shiftguard-governance",
   "publisher": "jcbherre",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "ShiftGuard Governance",
   "description": "Request, approve and audit security exceptions inside Azure DevOps, with pull requests and branch policies. No cloud account needed.",
   "public": false,
