@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "shiftguard-governance",
   "publisher": "jcbherre",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "name": "ShiftGuard Governance",
   "description": "Request, approve and audit security exceptions inside Azure DevOps, with pull requests and branch policies. No cloud account needed.",
   "public": false,
@@ -21,7 +21,6 @@
     "repository": { "uri": "https://github.com/jbherre/ShiftGuard" }
   },
   "repository": { "type": "git", "uri": "https://github.com/jbherre/ShiftGuard" },
-  "demands": ["extension/jcbherre.shiftguard"],
   "scopes": ["vso.build", "vso.code_write", "vso.project"],
   "files": [
     { "path": "hub", "addressable": true },
