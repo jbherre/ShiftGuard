@@ -1,0 +1,252 @@
+/* Exceptions: the form, the approvals and the history. */
+.steps {
+  display: grid;
+}
+.steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 20px;
+}
+.steps li:last-child {
+  padding-bottom: 0;
+}
+.steps li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 28px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+.steps b {
+  font-weight: 600;
+}
+.steps small {
+  display: block;
+  color: var(--ink2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--line2);
+  color: var(--ink2);
+}
+.dot .i {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+.done .dot {
+  background: var(--good);
+  border-color: var(--good);
+  color: var(--page);
+}
+.now .dot {
+  border-color: var(--act);
+  color: var(--act);
+}
+.no .dot {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--page);
+}
+.said {
+  max-width: 68ch;
+  margin-top: 6px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.fresh .done .dot {
+  animation: pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+.fresh .done:not(:last-child)::before {
+  background: var(--good);
+  transform-origin: top;
+  animation: line 0.5s 0.2s cubic-bezier(0.77, 0, 0.175, 1) backwards;
+}
+
+.tog small {
+  font-size: 13px;
+  color: var(--ink2);
+}
+.tog input:checked + span small {
+  color: var(--ink);
+}
+.kinds {
+  display: grid;
+  gap: 8px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.kinds legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.kind {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r1);
+  cursor: pointer;
+}
+.kind:hover {
+  border-color: var(--ink);
+}
+.kind:has(:checked) {
+  border-color: var(--act);
+  background: var(--sel);
+  box-shadow: inset 0 0 0 1px var(--act);
+}
+.kind:has(:focus-visible) {
+  outline: 3px solid var(--act);
+  outline-offset: 2px;
+}
+.kind input {
+  accent-color: var(--act);
+  width: 18px;
+  height: 18px;
+  margin: 2px 0;
+}
+.kind input:focus-visible {
+  outline: none;
+}
+.kind b {
+  font-weight: 600;
+}
+.kind small {
+  grid-column: 2 / -1;
+  color: var(--ink2);
+  font-size: 14px;
+}
+.kind:has(:checked) small,
+.kind:has(:checked) .muted {
+  color: var(--ink);
+}
+
+.ask-form,
+.decide {
+  display: grid;
+  gap: 24px;
+  max-width: 760px;
+}
+.decide {
+  gap: 16px;
+}
+.fields {
+  display: grid;
+  gap: 20px;
+}
+/* Side by side, the boxes line up even if one hint takes two lines. */
+.fields.c2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.fields .f,
+.decide .f {
+  align-content: start;
+  font-size: 15px;
+}
+.fields .hint,
+.decide .hint {
+  font-size: 13px;
+}
+.btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.sure {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r2);
+}
+.sure p {
+  max-width: 60ch;
+}
+.sure:focus,
+.done-msg:focus {
+  outline: none;
+}
+.note.good {
+  background: var(--good-bg);
+}
+.note.good .i {
+  color: var(--good);
+}
+.facts.long {
+  grid-template-columns: minmax(0, 168px) minmax(0, 1fr);
+  gap: 12px 24px;
+}
+.facts.long dd {
+  max-width: 68ch;
+  white-space: pre-line;
+}
+.snippet {
+  margin: 10px 0;
+  padding: 12px 14px;
+  overflow: auto;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.to {
+  width: 12px;
+  height: 12px;
+  margin: 0 5px;
+  vertical-align: -1px;
+  color: var(--ink2);
+}
+.t-req td:nth-child(2) {
+  min-width: 260px;
+}
+.t-req td:first-child .row,
+.t-audit .row,
+.t-audit time {
+  white-space: nowrap;
+}
+.t-audit td:last-child {
+  max-width: 46ch;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .kind {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .kind small,
+  .kind .muted {
+    grid-column: 2;
+  }
+  .t-audit td:last-child {
+    max-width: none;
+  }
+  .facts.long {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .facts.long dd {
+    margin-bottom: 12px;
+  }
+}

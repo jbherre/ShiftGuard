@@ -56,7 +56,19 @@ module "api" {
     pipelines = { name = module.storage.pipelines_table_name, arn = module.storage.pipelines_table_arn }
     scans     = { name = module.storage.scans_table_name, arn = module.storage.scans_table_arn }
     findings  = { name = module.storage.findings_table_name, arn = module.storage.findings_table_arn }
+    requests  = { name = module.storage.requests_table_name, arn = module.storage.requests_table_arn }
+    audit     = { name = module.storage.audit_table_name, arn = module.storage.audit_table_arn }
   }
+}
+
+module "audit" {
+  source                 = "./modules/audit"
+  account_id             = var.account_id
+  region                 = var.region
+  bundle_dir             = "${path.root}/../services/audit/dist"
+  audit_table_stream_arn = module.storage.audit_table_stream_arn
+  audit_retention_days   = var.audit_retention_days
+  kms_key_arn            = module.storage.kms_key_arn
 }
 
 module "portal" {

@@ -3,7 +3,18 @@
 import reportFile from '../../../ui/public/sample-report.json' with { type: 'json' };
 import { countActive } from '@shiftguard/core/metrics';
 import { parseReport, type Report, type ReportFinding } from '@shiftguard/core/report-schema';
+import {
+  decide,
+  submit,
+  type Actor,
+  type Change,
+  type Decision,
+  type RequestDraft,
+} from '@shiftguard/core/requests';
+import type { Role } from '@shiftguard/core/roles';
 import type { DataStore } from './reads.js';
+import { repositoryOf } from './repositories.js';
+import { memoryRequests, type RequestStore } from './requests.js';
 import type { FindingRow, PipelineRow, ScanRow } from './queries.js';
 
 const DAY = 86_400_000;
@@ -171,4 +182,141 @@ export function sampleStore(now: Date): DataStore {
     getFinding: (p, id) =>
       Promise.resolve(findings.find((f) => f.pipeline === p && f.fingerprint === id)),
   };
+}
+
+const someone = (name: string, role: Role): Actor => ({
+  subject: `sample-${name}`,
+  email: `${name}@example.com`,
+  roles: [role],
+});
+/** The invented people; the public demo lets its visitor be any of them. */
+export const SAMPLE_PEOPLE = {
+  developer: someone('laura', 'Developer'),
+  security: someone('marco', 'SecurityApprover'),
+  risk: someone('ines', 'RiskOwner'),
+} as const;
+
+type Step = [days: number, action: Decision, who: keyof typeof SAMPLE_PEOPLE, comment?: string];
+
+/** Requests in the states a team sees most, made with the same rules as the real ones. */
+export function sampleRequests(now: Date): RequestStore {
+  const { pipelines, findings } = sampleData(now);
+  const ago = (days: number) => new Date(now.getTime() - days * DAY);
+  const until = (days: number) => ago(-days).toISOString().slice(0, 10);
+  const changes: Change[] = [];
+
+  const add = (rule: string, sent: number, draft: RequestDraft, steps: Step[]) => {
+    const f = findings.find((x) => x.ruleId === rule && x.status === 'active');
+    const from = pipelines.find((p) => p.pipeline === f?.pipeline);
+    if (f === undefined || from === undefined) throw new Error(`The sample has no ${rule}`);
+    const { pipeline, fingerprint, tool, ruleId, title, severity, file } = f;
+    const at = ago(sent);
+    const number = String(changes.filter((c) => c.request.version === 1).length + 1);
+    let change = submit(
+      {
+        id: `EXC-${String(at.getUTCFullYear())}-${number.padStart(4, '0')}`,
+        draft,
+        target: {
+          ...{ repository: repositoryOf(from).id, pipeline, fingerprint, tool, ruleId, title },
+          severity,
+          ...(file === undefined ? {} : { file }),
+        },
+      },
+      SAMPLE_PEOPLE.developer,
+      at,
+    );
+    changes.push(change);
+    for (const [days, action, who, comment] of steps) {
+      change = decide(change.request, action, SAMPLE_PEOPLE[who], {
+        comment,
+        current: { severity },
+        now: ago(days),
+      });
+      changes.push(change);
+    }
+  };
+
+  const plan = { owner: 'Web team', ticket: 'https://dev.azure.com/contoso/Store/_workitems' };
+  // lodash, medium
+  add(
+    'CVE-2020-28500',
+    80,
+    {
+      type: 'remediation-pending',
+      reason: 'The new version goes out with the next release, after testing the price formats.',
+      expires: until(9),
+      ...plan,
+    },
+    [[79, 'approve', 'security', 'Checked with the team: the plan and its date are realistic.']],
+  );
+  // A base image without a fixed version, high
+  add(
+    'CKV_DOCKER_7',
+    20,
+    {
+      type: 'risk-acceptance',
+      reason: 'The base image is rebuilt every night, so it always has the latest fixes.',
+      expires: until(60),
+      ...plan,
+      owner: 'Platform team',
+      impact: 'The image could change from one day to the next without anyone noticing.',
+      controls: 'Every build scans the image, and only an approved digest is deployed.',
+    },
+    [
+      [19, 'approve', 'security', 'Checked that only approved digests reach production.'],
+      [17, 'approve', 'risk', 'Accepted for this quarter, until the new base image is ready.'],
+    ],
+  );
+  // body-parser, low
+  add(
+    'CVE-2026-12590',
+    12,
+    {
+      type: 'false-positive',
+      reason: 'The size limit is a constant in our code, so nobody can send a wrong one.',
+      expires: until(200),
+      evidence: 'The limit is set once when the server starts, and no request can change it.',
+    },
+    [[11, 'reject', 'security', 'True today, but there is a fixed version and it is one line.']],
+  );
+  // minimist, critical
+  add(
+    'CVE-2021-44906',
+    2,
+    {
+      type: 'remediation-pending',
+      reason: 'The fixed version breaks the build scripts; the team is adapting them this week.',
+      expires: until(9),
+      ...plan,
+    },
+    [[1, 'approve', 'security', 'It is only used while building, never with data from outside.']],
+  );
+  // lodash templates, high
+  add(
+    'CVE-2021-23337',
+    1,
+    {
+      type: 'remediation-pending',
+      reason: 'The update needs new tests for the email templates, planned for the next sprint.',
+      expires: until(25),
+      ...plan,
+    },
+    [],
+  );
+  // Port 22 open in the image, medium
+  add(
+    'CKV_DOCKER_1',
+    4,
+    {
+      type: 'risk-acceptance',
+      reason: 'Support connects over SSH until the new remote console is ready.',
+      expires: until(90),
+      ...plan,
+      owner: 'Platform team',
+      impact: 'Someone inside the network could try to sign in to the container.',
+      controls: 'The port is only open to the support network, with a key for each person.',
+    },
+    [[3, 'request-changes', 'security', 'Say who reviews those keys, and when it will be closed.']],
+  );
+  return memoryRequests(changes);
 }

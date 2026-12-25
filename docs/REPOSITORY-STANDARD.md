@@ -1,6 +1,6 @@
 # Estándar de repositorios y autoservicio
 
-> **Propuesta, pendiente de aprobación.** Amplía [POSTURE.md](POSTURE.md) (qué se revisa), [PROVISIONING.md](PROVISIONING.md) (cómo se crea) y [exception-management.md](security/exception-management.md) (cómo se aprueba).
+> **Aprobada (2026-12-25). Se construye por pasos, ver la sección 6.** Amplía [POSTURE.md](POSTURE.md) (qué se revisa), [PROVISIONING.md](PROVISIONING.md) (cómo se crea) y [exception-management.md](security/exception-management.md) (cómo se aprueba).
 
 ## 1. Qué estrategia de ramas usa un repositorio
 
@@ -120,7 +120,7 @@ sequenceDiagram
 - **Una sola aprobación.** La del portal vale para lo normal. Solo pide otra revisión en Git lo que el plan muestre fuera de lo aprobado, como borrar algo o ampliar permisos.
 - **Cada noche** se compara Git con Azure DevOps. Lo cambiado a mano aparece como desvío en el portal.
 
-Esto cambia lo previsto en [PROVISIONING.md](PROVISIONING.md), donde el portal abría el pull request con el token del usuario: hoy el login es de Cognito y ese token no existe. Si se aprueba, se registra en un ADR.
+Esto cambia lo previsto en [PROVISIONING.md](PROVISIONING.md), donde el portal abría el pull request con el token del usuario: hoy el login es de Cognito y ese token no existe. Se registrará en un ADR al construir el paso 3.
 
 ## 6. Orden propuesto
 

@@ -11,6 +11,8 @@ export interface Formats {
   short: (iso: string) => string;
   /** 21 Dec, 16:12 */
   time: (iso: string) => string;
+  /** 21 Dec 2026, 16:12 */
+  stamp: (iso: string) => string;
   /** Monday, 21 December */
   long: (iso: string) => string;
   /** 3 hours ago */
@@ -38,6 +40,10 @@ export function formats(language: string, minutesAgo: string): Formats {
     date: make({ day: 'numeric', month: 'short', year: 'numeric' }),
     short: make({ day: 'numeric', month: 'short' }),
     time: make({ day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
+    stamp: make({
+      ...{ day: 'numeric', month: 'short', year: 'numeric' },
+      ...{ hour: 'numeric', minute: '2-digit' },
+    }),
     long: make({ weekday: 'long', day: 'numeric', month: 'long' }),
     ago: (iso, now = new Date()) => {
       const hours = Math.round((now.getTime() - parse(iso).getTime()) / 3_600_000);

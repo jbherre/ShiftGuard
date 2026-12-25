@@ -1,7 +1,7 @@
 // What the address may carry. Anything else is dropped, so a link cannot break a page.
 import { z } from 'zod';
 import { SEVERITIES } from '@shiftguard/core/report-schema';
-import { NO_FILTERS, type Filters } from '@shiftguard/design';
+import { NO_FILTERS, REQUEST_PHASES, REQUEST_VIEWS, type Filters } from '@shiftguard/design';
 
 const text = (max: number) => z.coerce.string().max(max).optional().catch(undefined);
 
@@ -26,6 +26,16 @@ export type FilterSearch = z.infer<typeof filterSearch>;
 export const oneSearch = filterSearch.omit({ repository: true }).extend({
   id: text(600).transform((id) => id ?? ''),
 });
+
+export const requestsSearch = z.object({
+  view: z.enum(REQUEST_VIEWS).optional().catch(undefined),
+  state: z.enum(REQUEST_PHASES).optional().catch(undefined),
+});
+
+export const requestSearch = z.object({ id: text(20).transform((id) => id ?? '') });
+
+/** The finding a request is about, or the request that is answered. */
+export const askSearch = z.object({ pipeline: text(300), fingerprint: text(32), id: text(20) });
 
 export function toFilters(s: FilterSearch): Filters {
   const wanted = (s.severity ?? '').split(',');

@@ -6,6 +6,11 @@ export type Role = (typeof ROLES)[number];
 const PERMISSIONS = {
   'posture:read': ROLES,
   'portal:manage': ['Admin'],
+  'requests:read': ROLES,
+  'requests:create': ['Developer', 'SecurityApprover'],
+  // Which of the two decides, and when, is in ../requests: it depends on the request.
+  'requests:decide': ['SecurityApprover', 'RiskOwner'],
+  'audit:read': ['SecurityApprover', 'RiskOwner', 'Admin'],
 } as const satisfies Record<string, readonly Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 

@@ -1,6 +1,11 @@
 import type { ExceptionEntry } from '../config/schema.js';
 import type { Finding } from '../model/finding.js';
-import { EXPIRING_SOON_DAYS, FALSE_POSITIVE_ONLY_TOOLS, MAX_EXCEPTION_DAYS } from './rules.js';
+import {
+  EXPIRING_SOON_DAYS,
+  FALSE_POSITIVE_ONLY_TOOLS,
+  MAX_EXCEPTION_DAYS,
+  daysUntil,
+} from './rules.js';
 
 export type ExceptionStatus = 'active' | 'expiring-soon' | 'expired' | 'rejected' | 'unused';
 
@@ -32,13 +37,10 @@ export function applyExceptions(
   exceptions: readonly ExceptionEntry[],
   now: Date,
 ): ApplyResult {
-  const today = utcDay(now);
   const result = findings.map((f) => ({ ...f }));
 
   const evaluations = exceptions.map((exception, index): ExceptionEvaluation => {
-    const daysLeft = Math.round(
-      (utcDay(new Date(`${exception.expires}T00:00:00Z`)) - today) / 86_400_000,
-    );
+    const daysLeft = daysUntil(exception.expires, now);
     const matches = result.filter((f) => matchesScope(exception, f));
     const problems: string[] = [];
     const suppressed: string[] = [];
@@ -125,8 +127,4 @@ function matchesScope(exception: ExceptionEntry, finding: Finding): boolean {
   return (
     scope.package === pkg.name || scope.package === `${pkg.name}@${pkg.installedVersion ?? ''}`
   );
-}
-
-function utcDay(date: Date): number {
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }

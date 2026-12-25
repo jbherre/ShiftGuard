@@ -128,7 +128,7 @@
   width: 17px;
   height: 17px;
 }
-.ask + .who {
+.ask ~ .who {
   margin-left: 0;
 }
 kbd {
@@ -309,7 +309,7 @@ kbd {
     display: none;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   .menu {
     position: fixed;
     z-index: 20;
@@ -343,9 +343,23 @@ kbd {
     line-height: 16px;
     min-width: 16px;
   }
+  #toast {
+    bottom: 80px;
+  }
+}
+@media (max-width: 760px) {
   .stage {
     margin-top: 28px;
   }
+}
+
+/* Room for every entry of the menu: the search keeps only its icon. */
+@media (min-width: 1001px) and (max-width: 1240px) {
+  .menu a {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 1400px) {
   .ask {
     min-width: 44px;
     min-height: 44px;
@@ -362,9 +376,6 @@ kbd {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-  #toast {
-    bottom: 80px;
   }
 }
 
@@ -449,7 +460,7 @@ main {
 .cmd-none {
   padding: 20px 18px;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
   .top .who {
     display: none;
   }
@@ -461,9 +472,6 @@ main {
   .top > .tool,
   .ask ~ .prefs {
     margin-left: 0;
-  }
-  .body {
-    padding-bottom: 130px;
   }
 }
 
@@ -553,4 +561,93 @@ main {
 }
 .lead .lane-name small {
   white-space: normal;
+}
+
+/* Exceptions */
+.band .st.wait {
+  color: #5cc4d0;
+}
+.lead .scan {
+  align-items: center;
+}
+.parts,
+.act,
+.apply,
+.ask-page,
+.about {
+  display: grid;
+  align-content: start;
+}
+.parts {
+  gap: clamp(32px, 4vw, 48px);
+}
+.act,
+.apply {
+  gap: 16px;
+}
+.act:empty {
+  display: none;
+}
+.apply {
+  max-width: 760px;
+}
+.ask-page {
+  gap: 28px;
+  max-width: 760px;
+}
+.about {
+  gap: 8px;
+}
+.about h2 {
+  overflow-wrap: anywhere;
+}
+.sample .as {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sample select {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid #2b2100;
+  border-radius: var(--r1);
+  background: #fff;
+  color: #2b2100;
+  color-scheme: light;
+}
+.sample :focus-visible {
+  outline-color: #2b2100;
+}
+
+.brand,
+.menu,
+.ask,
+.prefs,
+.top > .tool {
+  flex: none;
+}
+.menu a {
+  white-space: nowrap;
+}
+/* The menu is a bar at the bottom: the content ends above it. */
+@media (max-width: 1000px) {
+  .body {
+    padding-bottom: 130px;
+  }
+}
+/* Six entries only fit on a phone in a narrower letter: the typeface has that width. */
+@media (max-width: 420px) {
+  .menu a:first-child:nth-last-child(n + 6),
+  .menu a:first-child:nth-last-child(n + 6) ~ a {
+    font-size: 11px;
+    font-stretch: 72%;
+  }
+}
+.act section {
+  margin-top: 8px;
+}
+@media (max-width: 480px) {
+  .sample > .i {
+    display: none;
+  }
 }

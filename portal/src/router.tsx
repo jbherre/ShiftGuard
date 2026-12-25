@@ -1,11 +1,22 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { AdminPage } from './pages/Admin.js';
+import { AuditPage } from './pages/Audit.js';
 import { FindingsPage } from './pages/Findings.js';
 import { OverviewPage } from './pages/Overview.js';
 import { NotFound, PipelinePage } from './pages/Pipeline.js';
 import { RepositoriesPage } from './pages/Repositories.js';
 import { RepositoryPage } from './pages/Repository.js';
-import { filterSearch, oneSearch, rootSearch } from './search.js';
+import { RequestPage } from './pages/Request.js';
+import { RequestNewPage } from './pages/RequestNew.js';
+import { RequestsPage } from './pages/Requests.js';
+import {
+  askSearch,
+  filterSearch,
+  oneSearch,
+  requestSearch,
+  requestsSearch,
+  rootSearch,
+} from './search.js';
 import { Shell } from './Shell.js';
 
 const root = createRootRoute({
@@ -48,7 +59,33 @@ const findings = createRoute({
   component: FindingsPage,
   validateSearch: filterSearch,
 });
-const routeTree = root.addChildren([overview, repositories, repository, pipeline, findings, admin]);
+const requests = createRoute({
+  getParentRoute: () => root,
+  path: '/requests',
+  component: RequestsPage,
+  validateSearch: requestsSearch,
+});
+const request = createRoute({
+  getParentRoute: () => root,
+  path: '/request',
+  component: RequestPage,
+  validateSearch: requestSearch,
+});
+const requestNew = createRoute({
+  getParentRoute: () => root,
+  path: '/request-new',
+  component: RequestNewPage,
+  validateSearch: askSearch,
+});
+const audit = createRoute({
+  getParentRoute: () => root,
+  path: '/audit',
+  component: AuditPage,
+});
+const routeTree = root.addChildren([
+  ...[overview, repositories, repository, pipeline, findings],
+  ...[requests, request, requestNew, audit, admin],
+]);
 
 export const createPortalRouter = () =>
   createRouter({ routeTree, basepath: import.meta.env.BASE_URL, scrollRestoration: true });
@@ -56,5 +93,9 @@ export const createPortalRouter = () =>
 declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof createPortalRouter>;
+  }
+  interface HistoryState {
+    /** The request was just sent from the form: its page says it. */
+    sent?: 'submit' | 'resubmit';
   }
 }

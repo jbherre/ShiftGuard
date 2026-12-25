@@ -18,3 +18,10 @@ export const EXPIRING_SOON_DAYS = 14;
 
 /** Tools whose findings can only be excepted as false positives (a real secret must be rotated). */
 export const FALSE_POSITIVE_ONLY_TOOLS: readonly string[] = ['gitleaks'];
+
+const utcDay = (date: Date) =>
+  Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+
+/** Whole days from today to a YYYY-MM-DD date, both in UTC. 0: it is the last day. */
+export const daysUntil = (expires: string, now: Date): number =>
+  Math.round((utcDay(new Date(`${expires}T00:00:00Z`)) - utcDay(now)) / 86_400_000);

@@ -1,5 +1,6 @@
 // Request and response shapes of a Lambda function URL, reduced to what the API uses.
 import { timingSafeEqual } from 'node:crypto';
+import { HttpError } from './errors.js';
 
 export interface Request {
   method: string;
@@ -8,6 +9,7 @@ export interface Request {
   /** Lower-case names. */
   headers: Record<string, string | undefined>;
   cookies: Map<string, string>;
+  body?: string;
 }
 
 export interface Response {
@@ -27,6 +29,20 @@ export function json(status: number, body: unknown, cookies?: string[]): Respons
     body: JSON.stringify(body),
     ...(cookies === undefined ? {} : { cookies }),
   };
+}
+
+const MAX_BODY = 20_000;
+
+/** JSON only: a form of another site can send other types, not this one. */
+export function readJson({ headers, body }: Request): unknown {
+  const type = headers['content-type']?.split(';')[0]?.trim().toLowerCase();
+  if (type !== 'application/json') throw new HttpError(415, 'json-only');
+  if (body === undefined || body.length > MAX_BODY) throw new HttpError(400, 'invalid-request');
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    throw new HttpError(400, 'invalid-request');
+  }
 }
 
 export function redirect(location: string, cookies: string[]): Response {

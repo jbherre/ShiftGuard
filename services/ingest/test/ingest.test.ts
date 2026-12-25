@@ -206,6 +206,16 @@ describe('ingestReport', () => {
     expect(fake.workflow.flatMap((w) => w.ids)).toHaveLength(suppressed);
     expect(fake.workflow[0]?.status).toBe('SUPPRESSED');
     expect(fake.workflow[0]?.note).toMatch(/approved by/);
+    // What the portal needs to know about its exceptions, apart from the text.
+    const covered = base.findings.find((f) => f.suppression?.exceptionId !== undefined);
+    if (covered === undefined) throw new Error('the sample has an exception with id');
+    expect([...fake.findings.values()]).toContainEqual(
+      expect.objectContaining({
+        fingerprint: covered.fingerprint,
+        exceptionId: covered.suppression?.exceptionId,
+        severitySource: covered.severitySource,
+      }),
+    );
   });
 
   it('archives findings that disappear, and reopens expired exceptions', async () => {

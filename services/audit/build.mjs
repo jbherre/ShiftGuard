@@ -1,0 +1,23 @@
+// Bundles the Lambda (and its pinned AWS SDK client) into dist/index.mjs, zipped by Terraform.
+import { build } from 'esbuild';
+import { mkdir, rm } from 'node:fs/promises';
+
+await rm('dist', { recursive: true, force: true });
+await mkdir('dist', { recursive: true });
+
+await build({
+  entryPoints: ['src/handler.ts'],
+  outfile: 'dist/index.mjs',
+  bundle: true,
+  platform: 'node',
+  target: 'node24',
+  format: 'esm',
+  minify: true,
+  sourcemap: false,
+  legalComments: 'external',
+  // Some SDK dependencies are CommonJS and call require().
+  banner: {
+    js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
+  },
+  logLevel: 'info',
+});

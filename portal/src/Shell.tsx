@@ -19,12 +19,14 @@ import {
   meQuery,
   pipelinesQuery,
   repositoriesQuery,
+  requestsQuery,
   signOut,
   type Me,
 } from './api.js';
 import { can } from '@shiftguard/core/roles';
 import { SampleBanner, useFreshData } from './data-source.js';
 import { CommandPalette } from './CommandPalette.js';
+import { dropDrafts, dropWithOthers } from './drafts.js';
 import { FindingDrawer } from './FindingDrawer.js';
 import { OpenProvider } from './open.js';
 import { Login } from './pages/Login.js';
@@ -169,6 +171,7 @@ function SignOut(props: { me: Me; className: string; compact?: boolean }): React
   const leave = async () => {
     try {
       const location = await signOut(props.me);
+      dropDrafts();
       window.location.assign(location);
     } catch {
       // Nothing was closed, or it already was: asking again who is signed in tells which.
@@ -193,12 +196,16 @@ const NAV = [
   { to: '/', icon: 'home', text: 'nav.overview' },
   { to: '/repositories', icon: 'repo', text: 'repo.title' },
   { to: '/findings', icon: 'find', text: 'find.title' },
+  { to: '/requests', icon: 'doc', text: 'req.title' },
+  { to: '/audit', icon: 'clock', text: 'audit.title', needs: 'audit:read' },
+  { to: '/admin', icon: 'admin', text: 'admin.nav', needs: 'portal:manage' },
 ] as const;
-const ADMIN = { to: '/admin', icon: 'admin', text: 'admin.nav' } as const;
 /** The page of one repository or pipeline belongs to the list. */
 const INSIDE: Partial<Record<string, string>> = {
   '/repository': '/repositories',
   '/pipeline': '/repositories',
+  '/request': '/requests',
+  '/request-new': '/requests',
 };
 
 function SignedIn(props: { me: Me }): ReactElement {
@@ -207,7 +214,8 @@ function SignedIn(props: { me: Me }): ReactElement {
   const pipelines = useQuery(pipelinesQuery);
   const [searching, setSearching] = useState(false);
   const repositories = repositoryNames(useQuery(repositoriesQuery).data ?? []);
-  const isAdmin = can(props.me.roles, 'portal:manage');
+  const waiting = (useQuery(requestsQuery).data ?? []).filter((r) => r.waitsForMe).length;
+  const entries = NAV.filter((n) => !('needs' in n) || can(props.me.roles, n.needs));
   const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const role = props.me.roles.at(-1);
 
@@ -223,7 +231,8 @@ function SignedIn(props: { me: Me }): ReactElement {
     };
   }, []);
 
-  useFreshData(props.me.data);
+  useEffect(dropWithOthers, []);
+  useFreshData(props.me);
 
   // A new page starts at its content for keyboards and screen readers, as a page load would.
   const last = useRef(pathname);
@@ -244,12 +253,18 @@ function SignedIn(props: { me: Me }): ReactElement {
             ShiftGuard
           </Link>
           <nav className="menu" aria-label={t('nav.main')}>
-            {[...NAV, ...(isAdmin ? [ADMIN] : [])].map(({ to, icon, text }) => {
+            {entries.map(({ to, icon, text }) => {
               const here = (INSIDE[pathname] ?? pathname) === to;
               return (
                 <Link key={to} to={to} viewTransition aria-current={here ? 'page' : undefined}>
                   <Icon name={icon} />
                   {t(text)}
+                  {to === '/requests' && waiting > 0 && (
+                    <b>
+                      <span aria-hidden="true">{waiting}</span>
+                      <span className="vh">{t('req.badge', { count: waiting })}</span>
+                    </b>
+                  )}
                 </Link>
               );
             })}

@@ -19,13 +19,17 @@ const repoPath = exactValue.refine(
   'Path must be relative to the repository root and must not contain ".."',
 );
 
-const isoDate = z.preprocess(
+export const isoDate = z.preprocess(
   // YAML 1.1 parsers may turn dates into Date objects; accept both forms.
   (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v),
   z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD')
-    .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'Invalid date'),
+    // Date.parse takes February 30 as March 2.
+    .refine((v) => {
+      const date = new Date(`${v}T00:00:00Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(v);
+    }, 'Invalid date'),
 );
 
 const person = z.string().trim().min(2).max(100);

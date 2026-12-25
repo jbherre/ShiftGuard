@@ -3,18 +3,45 @@ import { parseRoles, type Role } from '@shiftguard/core/roles';
 import { handleRequest, type AppDeps } from '../../services/api/src/app.js';
 import type { Session } from '../../services/api/src/auth/session.js';
 import { parseCookies, type Request } from '../../services/api/src/http.js';
-import { sampleStore } from '../../services/api/src/sample.js';
+import { SAMPLE_PEOPLE, sampleRequests, sampleStore } from '../../services/api/src/sample.js';
+
+interface Account {
+  /** The same as in the sample, for the requests this person made there to be theirs. */
+  subject?: string;
+  email: string;
+  roles: readonly Role[];
+}
 
 /** Accounts the browser tests sign in with: ?as=none tests an account without a role. */
-const ACCOUNTS: Record<string, { email: string; roles: Role[] }> = {
+const ACCOUNTS: Record<string, Account> = {
+  laura: SAMPLE_PEOPLE.developer,
+  marco: SAMPLE_PEOPLE.security,
+  ines: SAMPLE_PEOPLE.risk,
+  // An administrator who also approves: sees decisions over sample data, and cannot take them.
+  lead: { email: 'lead@example.test', roles: parseRoles(['Admin', 'SecurityApprover']) },
   ana: { email: 'ana@example.test', roles: parseRoles(['SecurityApprover']) },
   admin: { email: 'admin@example.test', roles: parseRoles(['Admin']) },
   none: { email: 'new@example.test', roles: [] },
 };
 
+const MAX_BODY = 100_000;
+
+async function readBody(req: IncomingMessage): Promise<string | undefined> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new Error('The body is too large');
+    chunks.push(chunk);
+  }
+  return size === 0 ? undefined : Buffer.concat(chunks).toString('utf8');
+}
+
 export function createDevApi(): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const now = () => new Date();
-  const data = sampleStore(now());
+  const newData = () => ({ ...sampleStore(now()), ...sampleRequests(now()) });
+  // Each browser test may have its own (x-store): what one approves does not reach the others.
+  const stores = new Map<string, ReturnType<typeof newData>>();
   const sessions = new Map<string, Session>();
   let account = 'ana';
 
@@ -22,6 +49,9 @@ export function createDevApi(): (req: IncomingMessage, res: ServerResponse) => P
     const origin = `http://${req.headers.host ?? 'localhost'}`;
     const url = new URL(req.url ?? '/', origin);
     const empty = req.headers['x-demo'] === 'empty';
+    const name = String(req.headers['x-store'] ?? '');
+    const data = stores.get(name) ?? newData();
+    stores.set(name, data);
     const deps: AppDeps = {
       config: { origin, issuer: origin, loginUrl: origin, clientId: 'dev' },
       store: {
@@ -39,11 +69,12 @@ export function createDevApi(): (req: IncomingMessage, res: ServerResponse) => P
       },
       login: (_attempt, code) => {
         const who = ACCOUNTS[code] ?? { email: 'nobody@example.test', roles: [] };
-        return Promise.resolve({ subject: code, ...who });
+        return Promise.resolve({ subject: code, ...who, roles: [...who.roles] });
       },
       now,
       log: () => undefined,
     };
+    const sent = await readBody(req);
     const request: Request = {
       method: req.method ?? 'GET',
       path: url.pathname,
@@ -52,6 +83,7 @@ export function createDevApi(): (req: IncomingMessage, res: ServerResponse) => P
         Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : v]),
       ),
       cookies: parseCookies((req.headers.cookie ?? '').split(';')),
+      ...(sent === undefined ? {} : { body: sent }),
     };
     const response = await handleRequest(deps, request);
     let { body } = response;

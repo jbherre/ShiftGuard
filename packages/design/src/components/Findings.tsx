@@ -316,7 +316,7 @@ export function FilterBar(props: {
   );
 }
 
-function Select<T extends string>(props: {
+export function Select<T extends string>(props: {
   label: string;
   value: T;
   options: readonly (readonly [T, string])[];

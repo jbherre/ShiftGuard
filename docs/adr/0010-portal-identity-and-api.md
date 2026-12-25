@@ -2,6 +2,7 @@
 
 - Estado: **aceptado** (2026-12-21)
 - Ajusta: [ADR 0001](0001-portal-hosting.md) y [ARCHITECTURE.md](../ARCHITECTURE.md)
+- El punto 6 lo ajusta el [ADR 0012](0012-request-engine.md)
 
 ## Contexto
 

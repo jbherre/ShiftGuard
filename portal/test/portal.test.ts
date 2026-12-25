@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NO_FILTERS } from '@shiftguard/design';
+import { EMPTY_DRAFT, NO_FILTERS, type RequestDraft } from '@shiftguard/design';
 import {
   findingId,
   namesOf,
@@ -26,8 +26,30 @@ import {
   repositoryQuery,
   setData,
   signOut,
+  auditQuery,
+  become,
+  createRequest,
+  decideRequest,
+  isReadOnly,
+  problemOf,
+  refreshRequests,
+  requestOptionsQuery,
+  requestQuery,
+  requestsQuery,
+  resubmitRequest,
+  type Me,
 } from '../src/api.js';
-import { filterSearch, oneSearch, rootSearch, toFilters, toSearch } from '../src/search.js';
+import { dropDraft, dropDrafts, saveDraft, savedDraft } from '../src/drafts.js';
+import {
+  askSearch,
+  filterSearch,
+  oneSearch,
+  requestSearch,
+  requestsSearch,
+  rootSearch,
+  toFilters,
+  toSearch,
+} from '../src/search.js';
 import type { FindingsPage, PipelineDetail, RepositorySummary } from '@shiftguard/api/types';
 
 const FINGERPRINT = 'a'.repeat(32);
@@ -213,6 +235,127 @@ describe('API client', () => {
   });
 });
 
+describe('requests', () => {
+  const me: Me = { email: 'a', roles: ['Developer'], csrf: 'token-3', expiresAt: 1, data: 'real' };
+  const draft: RequestDraft = {
+    type: 'false-positive',
+    reason: 'Está en una librería que no se usa.',
+    evidence: 'Only the date parser is imported.',
+    expires: '2027-01-20',
+  };
+  const calls: [string, RequestInit][] = [];
+  const answer = (status: number, body: string) => {
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      calls.push([url, init]);
+      return Promise.resolve(new Response(body, { status }));
+    });
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    calls.length = 0;
+  });
+
+  it('are sent as JSON with the CSRF token and the hash of the exact body', async () => {
+    answer(200, '{"id":"EXC-2026-0001","version":1,"state":"pending-security"}');
+    await createRequest(me, { pipeline: 'acme/Shop/7', fingerprint: FINGERPRINT, draft });
+    await resubmitRequest(me, { id: 'EXC-2026-0001', version: 2, draft });
+    await decideRequest(me, { id: 'EXC-2026-0001', version: 3, action: 'withdraw' });
+    expect(calls.map(([url]) => url)).toEqual([
+      '/api/requests',
+      '/api/request/resubmit',
+      '/api/request/decision',
+    ]);
+    const { createHash } = await import('node:crypto');
+    for (const [, { method, body, headers }] of calls) {
+      expect(method).toBe('POST');
+      expect(headers).toMatchObject({
+        'content-type': 'application/json',
+        'x-csrf-token': 'token-3',
+        'x-amz-content-sha256': createHash('sha256')
+          .update(body as string)
+          .digest('hex'),
+      });
+    }
+  });
+
+  it('say which rule was broken, or that the service failed', async () => {
+    const decide = () => decideRequest(me, { id: 'EXC-2026-0001', version: 1, action: 'approve' });
+    const problem = () => decide().then(() => 'none', problemOf);
+    answer(403, '{"error":"own-request"}');
+    expect(await problem()).toBe('own-request');
+    answer(403, '<html>CloudFront</html>');
+    expect(await problem()).toBe('failed');
+    answer(500, 'null');
+    expect(await problem()).toBe('failed');
+    answer(500, '{"error":7}');
+    expect(await problem()).toBe('failed');
+    expect(problemOf(new TypeError('offline'))).toBe('failed');
+  });
+
+  it('are read, and read again after a change', async () => {
+    const client = createQueryClient();
+    answer(200, '{"items":[],"limit":200}');
+    await client.query(requestsQuery);
+    await client.query(requestQuery('EXC-2026-0001'));
+    await client.query(requestOptionsQuery('acme/Shop/7', FINGERPRINT));
+    await client.query(auditQuery);
+    expect(calls.map(([url]) => url)).toEqual([
+      '/api/requests',
+      '/api/request?id=EXC-2026-0001',
+      `/api/request/options?pipeline=acme%2FShop%2F7&fingerprint=${FINGERPRINT}`,
+      '/api/audit',
+    ]);
+    await refreshRequests(client);
+    const stale = client.getQueryCache().getAll();
+    expect(stale.map((q) => q.state.isInvalidated)).toEqual([true, true, true, true]);
+  });
+
+  it('close the page session when the write answers 401', async () => {
+    const client = createQueryClient();
+    client.setQueryData(meQuery.queryKey, me);
+    answer(401, '{"error":"signed-out"}');
+    const mutation = client.getMutationCache().build(client, {
+      mutationFn: () => decideRequest(me, { id: 'EXC-2026-0001', version: 1, action: 'approve' }),
+    });
+    await expect(mutation.execute(undefined)).rejects.toThrow('401');
+    expect(client.getQueryData(meQuery.queryKey)).toBeNull();
+  });
+
+  it('cannot be changed over the sample of an administrator', async () => {
+    expect(isReadOnly(me)).toBe(false);
+    expect(isReadOnly({ ...me, data: 'sample' })).toBe(true);
+    // Only the demo changes who one is.
+    await expect(become('RiskOwner')).resolves.toBeUndefined();
+  });
+
+  it('keep their address clean', () => {
+    expect(requestsSearch.parse({ view: 'mine', state: 'expired' })).toEqual({
+      view: 'mine',
+      state: 'expired',
+    });
+    expect(requestsSearch.parse({ view: 'x', state: 'y' })).toEqual({});
+    expect(requestSearch.parse({})).toEqual({ id: '' });
+    expect(askSearch.parse({ fingerprint: 'x'.repeat(40), pipeline: 'a/b/1' })).toEqual({
+      pipeline: 'a/b/1',
+    });
+  });
+
+  it('keep what was being written, for that person and until it is sent', () => {
+    const form = { ...EMPTY_DRAFT, type: 'false-positive', reason: 'Half a rea' } as const;
+    saveDraft('ana@example.com', 'finding', form);
+    expect(savedDraft('ana@example.com', 'finding')).toEqual(form);
+    expect(savedDraft('luis@example.com', 'finding')).toBeUndefined();
+    dropDraft('ana@example.com', 'finding');
+    expect(savedDraft('ana@example.com', 'finding')).toBeUndefined();
+    saveDraft('ana@example.com', 'finding', form);
+    sessionStorage.setItem('other', '1');
+    dropDrafts();
+    expect(Object.keys(sessionStorage)).toEqual(['other']);
+    sessionStorage.setItem('sg-draft ana@example.com finding', '{broken');
+    expect(savedDraft('ana@example.com', 'finding')).toBeUndefined();
+  });
+});
+
 describe('public demo', () => {
   it('answers from the sample, and only what the pages read', async () => {
     const { answer: demo } = await import('../src/demo.js');
@@ -220,5 +363,48 @@ describe('public demo', () => {
     expect(await demo('/api/repositories')).toMatchObject({ status: 200 });
     expect((await demo('/api/repository?id=nope')).status).toBe(404);
     expect((await demo('/api/admin')).status).toBe(404);
+  });
+
+  it('runs the real rules in memory, as each person', async () => {
+    const { answer: demo, become: be } = await import('../src/demo.js');
+    interface Item {
+      id: string;
+      phase: string;
+      version: number;
+      actions: string[];
+    }
+    const get = async (path: string) => (await demo(path)).body as Item & { items: Item[] };
+    const post = (path: string, body: unknown) =>
+      demo(path, { method: 'POST', body: JSON.stringify(body) });
+    const error = (code: string) => ({ body: { error: code } });
+
+    expect(await demo('/api/auth/me')).toMatchObject({ body: { roles: ['SecurityApprover'] } });
+    const { items } = await get('/api/requests');
+    const pending = items.find((r) => r.phase === 'pending-security');
+    if (pending === undefined) throw new Error('no pending request in the sample');
+    const { id, version } = pending;
+    const approve = { id, action: 'approve', comment: 'The plan is realistic.' };
+
+    be('Developer');
+    expect(await demo('/api/audit')).toMatchObject({ status: 403, ...error('forbidden') });
+    expect(await post('/api/request/decision', { ...approve, version })).toMatchObject({
+      status: 403,
+      ...error('forbidden'),
+    });
+    be('SecurityApprover');
+    expect(await post('/api/request/decision', { ...approve, version: 9 })).toMatchObject({
+      status: 409,
+      ...error('changed-meanwhile'),
+    });
+    expect(await post('/api/request/decision', { ...approve, version })).toMatchObject({
+      status: 200,
+      body: { state: 'pending-risk' },
+    });
+    be('RiskOwner');
+    expect((await get(`/api/request?id=${id}`)).actions).toContain('approve');
+    // Nobody in the demo has this role: the person stays the same.
+    be('Admin');
+    expect(await demo('/api/auth/me')).toMatchObject({ body: { roles: ['RiskOwner'] } });
+    expect((await demo('/api/requests', { method: 'DELETE' })).status).toBe(404);
   });
 });

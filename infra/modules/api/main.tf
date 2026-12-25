@@ -10,6 +10,8 @@ variable "tables" {
     pipelines = object({ name = string, arn = string })
     scans     = object({ name = string, arn = string })
     findings  = object({ name = string, arn = string })
+    requests  = object({ name = string, arn = string })
+    audit     = object({ name = string, arn = string })
   })
 }
 
@@ -67,6 +69,17 @@ data "aws_iam_policy_document" "api" {
     resources = [var.tables.scans.arn, var.tables.findings.arn]
   }
   statement {
+    sid       = "ManageRequests"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
+    resources = [var.tables.requests.arn]
+  }
+  # No update or delete, and no access to the bucket of modules/audit that keeps the evidence.
+  statement {
+    sid       = "AppendAudit"
+    actions   = ["dynamodb:PutItem", "dynamodb:Query"]
+    resources = [var.tables.audit.arn, "${var.tables.audit.arn}/index/by-date"]
+  }
+  statement {
     sid       = "ReadConfig"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:${data.aws_partition.current.partition}:ssm:${var.region}:${var.account_id}:parameter${var.config_parameter}"]
@@ -117,6 +130,8 @@ resource "aws_lambda_function" "api" {
       PIPELINES_TABLE  = var.tables.pipelines.name
       SCANS_TABLE      = var.tables.scans.name
       FINDINGS_TABLE   = var.tables.findings.name
+      REQUESTS_TABLE   = var.tables.requests.name
+      AUDIT_TABLE      = var.tables.audit.name
       CONFIG_PARAMETER = var.config_parameter
     }
   }

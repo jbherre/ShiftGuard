@@ -23,7 +23,9 @@
 | Build tab and project hub                    | Working. The new interface shown here ships with the next extension release |
 | AWS: reports, history and Security Hub       | Working, optional                                                           |
 | Web portal: overview, pipelines and findings | Deployed to a test account, optional                                        |
-| Exceptions and audit in the portal           | Next                                                                        |
+| Exceptions and audit in the portal           | Built. The pipeline does not check them against the portal yet              |
+
+**[Try the demo](https://jbherre.github.io/ShiftGuard/)**: invented data, no account.
 
 [A quick tour](#a-quick-tour) · [How it works](#how-it-works) · [Installation](#installation) · [Configuration](#configuration-shiftguardyml) · [Security](#security-design) · [Development](#development) · [Documentation](docs/README.md)
 
@@ -42,6 +44,14 @@ in front of all of them.
 first the ones that unblock builds. Open any finding to see the smallest upgrade that fixes it.
 
 ![A finding in the portal: how to fix it, where it is and when it is due](docs/images/portal-finding.png)
+
+### Accept a risk, with an owner and a date
+
+An exception covers one finding until a date. Whoever asks cannot approve, high and critical
+findings need two people, and every decision stays in the audit trail. In the demo you can ask as
+the developer and approve as the others.
+
+![An exception in the portal: the request, its approvals and the decision](docs/images/portal-request.png)
 
 ### On every pipeline run
 
@@ -300,7 +310,7 @@ creates a local commit and the `vX.Y.Z` tag; pushing them is up to you.
 | 1     | Task with Trivy and Checkov, SARIF, gate, exceptions, run tab, demo ✅                 |
 | 2     | Gitleaks and Opengrep, pull request integration, project hub with trends ✅            |
 | 3     | AWS: Security Hub (ASFF), S3 for SARIF, Inspector for ECR, OIDC with no stored keys ✅ |
-| 4     | Web portal: findings and fixes ✅, exceptions, audit, reminders                        |
+| 4     | Web portal: findings and fixes ✅, exceptions and audit ✅, reminders                  |
 | 5–6   | Azure DevOps posture management and standardized repos and pipelines from blueprints   |
 
 All the documentation, by topic: [docs/README.md](docs/README.md).
