@@ -21,6 +21,7 @@ describe('normalizeArtifactPath', () => {
     ['a/../../b'],
     ['/etc/passwd'],
     ['C:/Windows/system.ini'],
+    ['.%5cC:%2Fx'],
     ['file:///other/place/x.tf'],
     ['https://evil.example/x'],
     ['%E0%A4%A'],

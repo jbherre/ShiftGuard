@@ -1,0 +1,5 @@
+# This application is vulnerable on purpose: it is what the scanners of the demo pipeline look for.
+# It is never deployed, and nothing of ShiftGuard depends on it. This file only covers this folder.
+[[PackageOverrides]]
+vulnerability.ignore = true
+reason = "Intentionally vulnerable sample to test the scanners; it is never deployed"

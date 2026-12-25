@@ -32,12 +32,16 @@ export function normalizeArtifactPath(
   }
 
   decoded = decoded.replace(/\\/g, '/');
-  if (decoded.startsWith('/') || /^[a-z]:\//i.test(decoded)) {
+  if (decoded.startsWith('/')) {
     return undefined;
   }
 
   const segments = decoded.split('/').filter((s) => s !== '' && s !== '.');
   if (segments.length === 0 || segments.includes('..')) {
+    return undefined;
+  }
+  // "./C:/x" only shows its drive once the dots are gone.
+  if (/^[a-z]:$/i.test(segments[0] ?? '')) {
     return undefined;
   }
   if (segments.some((s) => s.includes('\0'))) {
