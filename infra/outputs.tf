@@ -18,6 +18,16 @@ output "failure_queue_url" {
   value       = module.ingest.failure_queue_url
 }
 
+output "audit_bucket" {
+  description = "Bucket with the protected copy of the audit trail."
+  value       = module.audit.bucket_name
+}
+
+output "audit_failure_queue_url" {
+  description = "SQS queue with the audit records that could not be copied to the bucket."
+  value       = module.audit.failure_queue_url
+}
+
 output "portal_url" {
   description = "Address of the web portal."
   value       = module.portal.origin

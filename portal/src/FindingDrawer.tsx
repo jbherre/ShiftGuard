@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { can } from '@shiftguard/core/roles';
 import { Drawer, FindingBody, Loading, StateBox } from '@shiftguard/design';
 import { parseFindingId, toView, type Names } from './adapt.js';
-import { ApiError, findingQuery } from './api.js';
+import { ApiError, findingQuery, meQuery, requestOptionsQuery } from './api.js';
 import { useOpenFinding, useOrder } from './open.js';
 
 export function FindingDrawer(props: { repositories: Names; pipelines: Names }): ReactElement {
@@ -65,6 +66,11 @@ export function FindingDrawer(props: { repositories: Names; pipelines: Names }):
             {props.pipelines.get(id) ?? id}
           </Link>
         ))}
+        actions={
+          f.status === 'active' ? (
+            <AskException pipeline={f.pipeline} fingerprint={f.fingerprint} />
+          ) : undefined
+        }
       >
         {f.status === 'suppressed' && (
           <section>
@@ -99,5 +105,29 @@ export function FindingDrawer(props: { repositories: Names; pipelines: Names }):
     <Drawer open={id !== undefined} label={title} title={title} position={position} onClose={close}>
       {body}
     </Drawer>
+  );
+}
+
+/** To ask for an exception, or to see the one it already has. */
+function AskException(props: { pipeline: string; fingerprint: string }): ReactElement | null {
+  const { t } = useTranslation();
+  const { data: me } = useQuery(meQuery);
+  const allowed = me != null && can(me.roles, 'requests:create');
+  const { data } = useQuery({
+    ...requestOptionsQuery(props.pipeline, props.fingerprint),
+    enabled: allowed,
+  });
+  if (!allowed) return null;
+  if (data?.current !== undefined) {
+    return (
+      <Link className="btn sec" to="/request" search={{ id: data.current.id }}>
+        {t('req.see', { id: data.current.id })}
+      </Link>
+    );
+  }
+  return (
+    <Link className="btn sec" to="/request-new" search={{ ...props }}>
+      {t('detail.request')}
+    </Link>
   );
 }

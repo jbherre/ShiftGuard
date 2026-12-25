@@ -2,6 +2,8 @@
 
 > Una excepción **no es un "ignorar"**: es una **aceptación formal de riesgo**, limitada en alcance y en tiempo, aprobada por quien tiene autoridad para aceptar ese riesgo y auditada de punta a punta.
 
+> **Construido (entrega 4b):** solicitud por hallazgo, aprobación en uno o dos niveles, cambios, rechazo, retiro, revocación, renovaciones y auditoría. **Pendiente:** comprobar el `id` en el pipeline, avisos, KEV/EPSS y métricas. Donde este documento y el [ADR 0012](../adr/0012-request-engine.md) difieran, manda el ADR.
+
 ## 1. Marcos de referencia
 
 | Marco                                                              | Qué exige y cómo lo cubre ShiftGuard                                                      |
@@ -144,7 +146,7 @@ exceptions:
       # o: rule: CKV_AWS_20, path: terraform/s3.tf
     reason: 'Sin versión parcheada de libxyz; WAF bloquea el vector'
     approvedBy: [ana.security, luis.riskowner]
-    ticket: https://dev.azure.com/camilobarrientosh/DevSecOps/_workitems/edit/123
+    ticket: https://dev.azure.com/contoso/Store/_workitems/edit/123
     expires: 2027-01-20
 ```
 

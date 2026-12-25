@@ -30,6 +30,10 @@ export interface StoredFinding {
   fixedAt?: string;
   reopenedAt?: string;
   suppressionNote?: string;
+  /** The entry of shiftguard.yml that applies: the portal compares it with its requests. */
+  exceptionId?: string;
+  /** "override": the repository itself changed the severity. */
+  severitySource?: string;
 }
 
 export interface AsffContext {
@@ -93,6 +97,7 @@ export function toStored(
     ruleId: f.ruleId,
     title: f.title,
     severity: f.severity,
+    severitySource: f.severitySource,
     ...(f.description === undefined ? {} : { description: cut(f.description, 1024) }),
     ...(f.file === undefined ? {} : { file: f.file }),
     ...(f.startLine === undefined ? {} : { startLine: f.startLine }),
@@ -115,6 +120,7 @@ export function toStored(
     ...(s === undefined
       ? {}
       : {
+          ...(s.exceptionId === undefined ? {} : { exceptionId: s.exceptionId }),
           suppressionNote: cut(
             `ShiftGuard ${s.type}${s.exceptionId === undefined ? '' : ` ${s.exceptionId}`}: ${s.reason} (approved by ${s.approvedBy.join(', ')}; expires ${s.expires})`,
             512,

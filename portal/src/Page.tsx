@@ -29,6 +29,8 @@ export function LeadRow(props: { title: ReactNode; children?: ReactNode }): Reac
 export function Waiting(props: {
   title: string;
   query: Pick<UseQueryResult, 'isError' | 'refetch'>;
+  /** What could not be loaded; the findings, if not said. */
+  failed?: string;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -41,7 +43,7 @@ export function Waiting(props: {
       <StateBox
         icon="warn"
         alert
-        title={t('state.failedTitle')}
+        title={props.failed ?? t('state.failedTitle')}
         action={
           <button type="button" className="btn sm" onClick={p.retry}>
             {t('state.retry')}

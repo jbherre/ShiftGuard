@@ -7,6 +7,7 @@ import { portalConfigSchema } from '../src/config.js';
 import { parseCookies, type Request } from '../src/http.js';
 import type { FindingRow, PipelineRow } from '../src/queries.js';
 import { codeUrl, repositoryOf } from '../src/repositories.js';
+import { memoryRequests } from '../src/requests.js';
 
 const ORIGIN = 'https://portal.example.test';
 const config = portalConfigSchema.parse({
@@ -60,6 +61,7 @@ function setup(roles: Role[] = ['Viewer']) {
   const deps: AppDeps = {
     config,
     store: {
+      ...memoryRequests(),
       getSession: (id) => Promise.resolve(sessions.get(id)),
       putSession: (s) => Promise.resolve(void sessions.set(s.id, s)),
       touchSession: (id, lastUsed) => {

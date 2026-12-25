@@ -1,5 +1,5 @@
 // Lambda entry point: function URL events (only CloudFront may call it) -> handleRequest.
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import {
   DeleteCommand,
@@ -8,6 +8,7 @@ import {
   PutCommand,
   QueryCommand,
   ScanCommand,
+  TransactWriteCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { APIGatewayProxyStructuredResultV2, LambdaFunctionURLEvent } from 'aws-lambda';
@@ -17,6 +18,7 @@ import { completeLogin } from './auth/oidc.js';
 import type { Session } from './auth/session.js';
 import { portalConfigSchema } from './config.js';
 import { parseCookies } from './http.js';
+import type { ExceptionRequest, RequestEvent } from '@shiftguard/core/requests';
 import type { FindingRow, PipelineRow, ScanRow } from './queries.js';
 
 function env(name: string): string {
@@ -29,9 +31,13 @@ const SESSIONS = env('SESSIONS_TABLE');
 const PIPELINES = env('PIPELINES_TABLE');
 const SCANS = env('SCANS_TABLE');
 const FINDINGS = env('FINDINGS_TABLE');
+const REQUESTS = env('REQUESTS_TABLE');
+const AUDIT = env('AUDIT_TABLE');
 const CONFIG_PARAMETER = env('CONFIG_PARAMETER');
 
-const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
+  marshallOptions: { removeUndefinedValues: true },
+});
 const ssm = new SSMClient({});
 
 interface Page {
@@ -125,11 +131,150 @@ const store: Store = {
     ),
   async getFinding(pipeline, fingerprint) {
     const out = await db.send(
-      new GetCommand({ TableName: FINDINGS, Key: { pipeline, fingerprint } }),
+      // Approvals depend on its severity, which a scan may have just changed.
+      new GetCommand({
+        TableName: FINDINGS,
+        Key: { pipeline, fingerprint },
+        ConsistentRead: true,
+      }),
     );
     return out.Item as FindingRow | undefined;
   },
+  listRequests: () =>
+    all<ExceptionRequest>((start) =>
+      db.send(
+        new ScanCommand({
+          TableName: REQUESTS,
+          // The same table keeps the counters and the last request over each finding.
+          FilterExpression: '#kind = :k',
+          ExpressionAttributeNames: { '#kind': 'kind' },
+          ExpressionAttributeValues: { ':k': 'exception' },
+          ConsistentRead: true,
+          ...(start === undefined ? {} : { ExclusiveStartKey: start }),
+        }),
+      ),
+    ),
+  getRequest: (id) => getRequestItem(id),
+  async lastRequest(repository, fingerprint) {
+    const out = await db.send(
+      new GetCommand({
+        TableName: REQUESTS,
+        Key: { id: lastKey(repository, fingerprint) },
+        ConsistentRead: true,
+      }),
+    );
+    const id: unknown = out.Item?.['request'];
+    return typeof id === 'string' ? getRequestItem(id) : undefined;
+  },
+  async nextNumber(year) {
+    const out = await db.send(
+      new UpdateCommand({
+        TableName: REQUESTS,
+        Key: { id: `counter#${String(year)}` },
+        UpdateExpression: 'ADD lastNumber :one',
+        ExpressionAttributeValues: { ':one': 1 },
+        ReturnValues: 'UPDATED_NEW',
+      }),
+    );
+    return Number(out.Attributes?.['lastNumber']);
+  },
+  async saveChange({ request, event }, previous) {
+    const isNew = request.version === 1;
+    const { repository, fingerprint } = request.target;
+    try {
+      await db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: REQUESTS,
+                Item: request,
+                ...(isNew
+                  ? { ConditionExpression: 'attribute_not_exists(id)' }
+                  : {
+                      ConditionExpression: '#version = :before',
+                      ExpressionAttributeNames: { '#version': 'version' },
+                      ExpressionAttributeValues: { ':before': request.version - 1 },
+                    }),
+              },
+            },
+            {
+              Put: {
+                TableName: AUDIT,
+                Item: event,
+                ConditionExpression: 'attribute_not_exists(requestId)',
+              },
+            },
+            ...(isNew
+              ? [
+                  {
+                    Put: {
+                      TableName: REQUESTS,
+                      Item: { id: lastKey(repository, fingerprint), request: request.id },
+                      ...(previous === undefined
+                        ? { ConditionExpression: 'attribute_not_exists(id)' }
+                        : {
+                            ConditionExpression: '#request = :previous',
+                            ExpressionAttributeNames: { '#request': 'request' },
+                            ExpressionAttributeValues: { ':previous': previous },
+                          }),
+                    },
+                  },
+                ]
+              : []),
+          ],
+        }),
+      );
+      return true;
+    } catch (error) {
+      // Conflict: another transaction on the same request at the same moment.
+      if (
+        error instanceof TransactionCanceledException &&
+        error.CancellationReasons?.some(
+          (r) => r.Code === 'ConditionalCheckFailed' || r.Code === 'TransactionConflict',
+        ) === true
+      ) {
+        return false;
+      }
+      throw error;
+    }
+  },
+  listEvents: (id) =>
+    all<RequestEvent>((start) =>
+      db.send(
+        new QueryCommand({
+          TableName: AUDIT,
+          KeyConditionExpression: 'requestId = :r',
+          ExpressionAttributeValues: { ':r': id },
+          ConsistentRead: true,
+          ...(start === undefined ? {} : { ExclusiveStartKey: start }),
+        }),
+      ),
+    ),
+  async latestEvents(limit) {
+    const out = await db.send(
+      new QueryCommand({
+        TableName: AUDIT,
+        IndexName: 'by-date',
+        KeyConditionExpression: '#kind = :k',
+        ExpressionAttributeNames: { '#kind': 'kind' },
+        ExpressionAttributeValues: { ':k': 'exception' },
+        ScanIndexForward: false,
+        Limit: limit,
+      }),
+    );
+    return (out.Items ?? []) as RequestEvent[];
+  },
 };
+
+const lastKey = (repository: string, fingerprint: string) => `last#${repository}#${fingerprint}`;
+
+async function getRequestItem(id: string): Promise<ExceptionRequest | undefined> {
+  const out = await db.send(
+    new GetCommand({ TableName: REQUESTS, Key: { id }, ConsistentRead: true }),
+  );
+  return out.Item as ExceptionRequest | undefined;
+}
 
 async function connect(): Promise<AppDeps> {
   const out = await ssm.send(new GetParameterCommand({ Name: CONFIG_PARAMETER }));
@@ -162,6 +307,13 @@ export async function handler(
     query: new URLSearchParams(event.rawQueryString),
     headers: event.headers,
     cookies: parseCookies(event.cookies ?? []),
+    ...(event.body === undefined
+      ? {}
+      : {
+          body: event.isBase64Encoded
+            ? Buffer.from(event.body, 'base64').toString('utf8')
+            : event.body,
+        }),
   });
   return {
     statusCode: response.status,

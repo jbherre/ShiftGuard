@@ -7,6 +7,7 @@ import {
   queryOptions,
 } from '@tanstack/react-query';
 import type {
+  AuditList,
   ConnectedPipeline,
   FindingDetail,
   FindingsPage,
@@ -15,9 +16,20 @@ import type {
   PipelineRow,
   RepositoryDetail,
   RepositorySummary,
+  RequestDetail,
+  RequestList,
+  RequestOptions,
 } from '@shiftguard/api/types';
 import type { Role } from '@shiftguard/core/roles';
-import type { Filters } from '@shiftguard/design';
+import {
+  requestProblem,
+  type Decision,
+  type Filters,
+  type RequestDraft,
+  type RequestProblem,
+} from '@shiftguard/design';
+
+export type { RequestDetail };
 
 /** Administrators can look at invented repositories instead of the real ones. */
 export type DataSource = 'real' | 'sample';
@@ -31,7 +43,11 @@ export interface Me {
 }
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** The rule that was broken, for the page to explain it. */
+    readonly code?: string,
+  ) {
     super(`The API answered ${String(status)}`);
   }
 }
@@ -39,14 +55,30 @@ export class ApiError extends Error {
 /** Replaced when building: the portal does not carry the demo, nor the demo a way to the API. */
 export const DEMO = import.meta.env.MODE === 'demo';
 
-async function request<T>(
-  path: string,
-  { headers, ...init }: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {},
-): Promise<T> {
+interface Send {
+  method?: 'POST';
+  headers?: Record<string, string>;
+  body?: string;
+  signal?: AbortSignal;
+}
+
+/** Which rule a write broke, to say it in plain words. */
+export const problemOf = (error: unknown): RequestProblem =>
+  requestProblem(error instanceof ApiError ? error.code : undefined);
+
+/** The sample of an administrator lives for one request: nothing is stored. The demo keeps it. */
+export const isReadOnly = (me: Me): boolean => me.data === 'sample' && !DEMO;
+
+/** Only in the demo: who the visitor is now. */
+export async function become(role: Role): Promise<void> {
+  if (DEMO) (await import('./demo.js')).become(role);
+}
+
+async function request<T>(path: string, { headers, ...init }: Send = {}): Promise<T> {
   if (DEMO) {
     const { answer } = await import('./demo.js');
-    const { status, body } = await answer(path);
-    if (status !== 200) throw new ApiError(status);
+    const { status, body } = await answer(path, init);
+    if (status !== 200) throw new ApiError(status, errorCode(body));
     return body as T;
   }
   const response = await fetch(path, {
@@ -56,11 +88,16 @@ async function request<T>(
     redirect: 'error',
   });
   if (!response.ok) {
-    // Not read, it would keep its connection open.
-    await response.body?.cancel();
-    throw new ApiError(response.status);
+    // Read either way: left open, it would keep its connection. It may be a page of CloudFront.
+    const body: unknown = await response.json().catch(() => undefined);
+    throw new ApiError(response.status, errorCode(body));
   }
   return (await response.json()) as T;
+}
+
+function errorCode(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null || !('error' in body)) return undefined;
+  return typeof body.error === 'string' ? body.error : undefined;
 }
 
 const get = <T>(path: string, query: Record<string, string>, signal: AbortSignal) => {
@@ -177,6 +214,89 @@ export const searchQuery = (text: string) =>
     placeholderData: keepPreviousData,
   });
 
+const PEOPLE_WAIT = { refetchOnWindowFocus: true, staleTime: 15_000 } as const;
+
+export const requestsQuery = queryOptions({
+  queryKey: ['requests'],
+  queryFn: ({ signal }) => get<RequestList>('/api/requests', {}, signal),
+  select: (data) => data.items,
+  ...PEOPLE_WAIT,
+});
+
+export const requestQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['request', id],
+    queryFn: ({ signal }) => get<RequestDetail>('/api/request', { id }, signal),
+    ...PEOPLE_WAIT,
+  });
+
+export const requestOptionsQuery = (pipeline: string, fingerprint: string) =>
+  queryOptions({
+    queryKey: ['request-options', pipeline, fingerprint],
+    queryFn: ({ signal }) =>
+      get<RequestOptions>('/api/request/options', { pipeline, fingerprint }, signal),
+  });
+
+export const auditQuery = queryOptions({
+  queryKey: ['audit'],
+  queryFn: ({ signal }) => get<AuditList>('/api/audit', {}, signal),
+  ...PEOPLE_WAIT,
+});
+
+/** Everything that a change of a request makes old. */
+export const refreshRequests = (client: QueryClient) =>
+  Promise.all(
+    ['requests', 'request', 'request-options', 'audit'].map((key) =>
+      client.invalidateQueries({ queryKey: [key] }),
+    ),
+  );
+
+/**
+ * CloudFront signs each request to the Lambda function URL (origin access control), and Lambda
+ * takes no unsigned body: without its SHA-256 in this header, the POST is rejected with a 403
+ * before reaching the API. It must be the hash of the exact bytes that are sent.
+ */
+async function sha256(text: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function write<T>(me: Me, path: string, value: unknown): Promise<T> {
+  const body = JSON.stringify(value);
+  if (DEMO) return request<T>(path, { method: 'POST', body });
+  return request<T>(path, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-csrf-token': me.csrf,
+      'x-amz-content-sha256': await sha256(body),
+    },
+    body,
+  });
+}
+
+/** What a change leaves: the state may already be another one when the page asks again. */
+export interface Saved {
+  id: string;
+  version: number;
+  state: RequestDetail['events'][number]['to'];
+}
+
+export const createRequest = (
+  me: Me,
+  request: { pipeline: string; fingerprint: string; draft: RequestDraft },
+) => write<Saved>(me, '/api/requests', request);
+
+export const resubmitRequest = (
+  me: Me,
+  request: { id: string; version: number; draft: RequestDraft },
+) => write<Saved>(me, '/api/request/resubmit', request);
+
+export const decideRequest = (
+  me: Me,
+  decision: { id: string; version: number; action: Decision; comment?: string | undefined },
+) => write<Saved>(me, '/api/request/decision', decision);
+
 export async function signOut(me: Me): Promise<string> {
   const { location } = await request<{ location: string }>('/api/auth/logout', {
     method: 'POST',
@@ -205,12 +325,16 @@ export function createQueryClient(): QueryClient {
     },
   });
   // The session can end while the page is open: any answer of 401 says so once, for the page.
-  client.getQueryCache().subscribe((event) => {
-    if (event.type !== 'updated' || event.action.type !== 'error') return;
-    const error: unknown = event.action.error;
+  const check = (error: unknown) => {
     if (error instanceof ApiError && error.status === 401) {
       client.setQueryData(meQuery.queryKey, null);
     }
+  };
+  client.getQueryCache().subscribe((event) => {
+    if (event.type === 'updated' && event.action.type === 'error') check(event.action.error);
+  });
+  client.getMutationCache().subscribe((event) => {
+    if (event.type === 'updated' && event.action.type === 'error') check(event.action.error);
   });
   return client;
 }

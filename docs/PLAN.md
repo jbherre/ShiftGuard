@@ -119,14 +119,14 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 2. Instalador de binarios con versión fija y verificación SHA-256, caché con `azure-pipelines-tool-lib`.
 3. Runners de Trivy (dependencias) y Checkov (Terraform + Dockerfile).
 4. Tarea `ShiftGuard@1`: inputs, `shiftguard.yml`, gate, resumen markdown en el build, SARIF como adjunto y artifact `CodeAnalysisLogs`.
-5. `vss-extension.json` (permiso `vso.build`), empaquetado con `tfx-cli`, publicación privada para `camilobarrientosh`.
+5. `vss-extension.json` (permiso `vso.build`), empaquetado con `tfx-cli`, publicación privada para `contoso`.
 6. Visual de hallazgos en el pipeline ([ARCHITECTURE §4.1](ARCHITECTURE.md#41-cómo-se-ven-los-hallazgos-en-el-pipeline)): log con secciones, resumen en la página del run y pestaña "ShiftGuard" con banner del gate, tarjetas por severidad, gráficos, filtros, nuevos vs. existentes, suprimidos visibles y panel de detalle.
 7. `demo/` con su `azure-pipelines.yml`.
 8. CI de la extensión en Azure DevOps: lint, pruebas, build, `.vsix`, auto-escaneo con ShiftGuard.
 
 **Aceptación:**
 
-- En `dev.azure.com/camilobarrientosh/DevSecOps`, el pipeline del demo falla con `failOnSeverity: high` y pasa con `none`.
+- En `dev.azure.com/contoso/Store`, el pipeline del demo falla con `failOnSeverity: high` y pasa con `none`.
 - La pestaña muestra los mismos totales que el log de la tarea.
 - Una excepción vencida vuelve a bloquear el build.
 - Cobertura de `packages/core` ≥ 90 %.
@@ -254,7 +254,7 @@ El modelo completo, con diagramas de flujo de datos y fronteras de confianza, se
 - Security Hub con el estándar AWS FSBP activado: la propia infraestructura de ShiftGuard se audita.
 - `/infra` se escanea con ShiftGuard (Checkov) en el CI: _dogfooding_.
 - Etiquetas de costo y alarma de presupuesto (p. ej. 10 USD).
-- Todo destruible con `terraform destroy`.
+- Todo destruible con `terraform destroy`, salvo la auditoría, que se protege a propósito ([AWS.md](AWS.md#eliminar)).
 
 ### 4.5 Cadena de suministro del propio proyecto
 
@@ -354,13 +354,13 @@ Cómo mantenerlo bajo:
 
 ## 9. Riesgos
 
-| Riesgo                                                                                                     | Mitigación                                                              |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Checkov OSS no trae severidad sin API key                                                                  | Mapa propio de severidad por regla + valor por defecto configurable     |
-| `azure-devops-ui` atado a React antiguo                                                                    | Resuelto: ya no se usa ([ADR 0011](adr/0011-shared-interface.md))       |
-| Las llamadas del navegador a la REST de Azure DevOps pueden no permitir CORS                               | El BFF hace esas llamadas desde el servidor (ya es el diseño)           |
-| La organización `camilobarrientosh` puede estar respaldada por cuenta Microsoft personal y no por Entra ID | Verificar; si hace falta, conectar la org a un tenant de Entra gratuito |
-| Costo de Security Hub/Inspector                                                                            | Activar solo en demos y destruir después; documentado                   |
+| Riesgo                                                                                           | Mitigación                                                              |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Checkov OSS no trae severidad sin API key                                                        | Mapa propio de severidad por regla + valor por defecto configurable     |
+| `azure-devops-ui` atado a React antiguo                                                          | Resuelto: ya no se usa ([ADR 0011](adr/0011-shared-interface.md))       |
+| Las llamadas del navegador a la REST de Azure DevOps pueden no permitir CORS                     | El BFF hace esas llamadas desde el servidor (ya es el diseño)           |
+| La organización `contoso` puede estar respaldada por cuenta Microsoft personal y no por Entra ID | Verificar; si hace falta, conectar la org a un tenant de Entra gratuito |
+| Costo de Security Hub/Inspector                                                                  | Activar solo en demos y destruir después; documentado                   |
 
 ## 10. Decisiones tomadas
 
@@ -373,6 +373,6 @@ Cómo mantenerlo bajo:
 | 5   | Runtime de la tarea       | Handler `Node24` con `Node20_1` de respaldo para agentes antiguos ([ADR 0003](adr/0003-node-runtime.md)) |
 | 6   | Agentes                   | Solo Linux en el MVP                                                                                     |
 | 7   | Publisher del Marketplace | `jcbherre`                                                                                               |
-| 8   | Organización de pruebas   | `https://dev.azure.com/camilobarrientosh/DevSecOps`                                                      |
+| 8   | Organización de pruebas   | `https://dev.azure.com/contoso/Store`                                                                    |
 
 Pendiente para la Fase 4: confirmar si la organización de ADO está conectada a un tenant de Entra ID.

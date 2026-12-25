@@ -1,7 +1,11 @@
 // Which finding is open, and the list it was opened from, for the "next" and "previous" buttons.
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { createContext, use, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import type { FindingView, OpenFinding } from '@shiftguard/design';
+import { useTranslation } from 'react-i18next';
+import type { FindingView, OpenFinding, OpenRequest, RequestTarget } from '@shiftguard/design';
+import { findingId, repositoryNames } from './adapt.js';
+import { repositoriesQuery } from './api.js';
 
 interface OpenState {
   order: readonly string[];
@@ -47,6 +51,42 @@ export function useFindingLinks(findings: readonly FindingView[]): OpenFinding {
       }}
     >
       {title}
+    </Link>
+  );
+}
+
+export const requestLink: OpenRequest = (id, title) => (
+  <Link className="row" to="/request" search={{ id }}>
+    {title}
+  </Link>
+);
+
+/** Opens the finding of a request in the side panel, over the page of the request. */
+export function SeeFinding(props: { target: RequestTarget }): ReactElement {
+  const { t } = useTranslation();
+  const { pipeline, fingerprint } = props.target;
+  const { setOrder } = use(OpenContext);
+  return (
+    <Link
+      to="."
+      search={(now) => ({ ...now, finding: findingId(pipeline, fingerprint) })}
+      resetScroll={false}
+      onClick={() => {
+        setOrder([]);
+      }}
+    >
+      {t('req.openFinding')}
+    </Link>
+  );
+}
+
+/** The name of a repository, with its page while it reports. */
+export function RepositoryName(props: { id: string }): ReactElement {
+  const name = repositoryNames(useQuery(repositoriesQuery).data ?? []).get(props.id);
+  if (name === undefined) return <span>{props.id}</span>;
+  return (
+    <Link to="/repository" search={{ id: props.id }}>
+      {name}
     </Link>
   );
 }

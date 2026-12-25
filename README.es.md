@@ -24,7 +24,9 @@
 | Pestaña del build y hub del proyecto         | Funciona. La interfaz nueva de estas imágenes sale con la próxima versión |
 | AWS: reportes, historial y Security Hub      | Funciona, opcional                                                        |
 | Portal web: resumen, pipelines y hallazgos   | Desplegado en una cuenta de prueba, opcional                              |
-| Excepciones y auditoría en el portal         | Siguiente entrega                                                         |
+| Excepciones y auditoría en el portal         | Construido. El pipeline aún no las comprueba contra el portal             |
+
+**[Prueba la demo](https://jbherre.github.io/ShiftGuard/)**: datos inventados, sin cuenta.
 
 [Recorrido rápido](#recorrido-rápido) · [Cómo funciona](#cómo-funciona) · [Instalación](#instalación) · [Desarrollo](#desarrollo) · [Documentación](docs/README.md)
 
@@ -43,6 +45,14 @@ política, un solo reporte y un solo proceso de excepciones delante de todos.
 los que desbloquean builds. Cada hallazgo muestra la actualización más pequeña que lo corrige.
 
 ![Un hallazgo en el portal: cómo arreglarlo, dónde está y cuándo vence](docs/images/portal-finding.png)
+
+### Aceptar un riesgo, con dueño y fecha
+
+Una excepción cubre un hallazgo hasta una fecha. Quien la pide no la aprueba, los hallazgos altos y
+críticos necesitan dos personas, y cada decisión queda en la auditoría. En la demo puedes pedirla
+como desarrollador y aprobarla como los demás.
+
+![Una excepción en el portal: la solicitud, las aprobaciones y la decisión](docs/images/portal-request.png)
 
 ### En cada ejecución del pipeline
 
@@ -319,7 +329,7 @@ corto. Si todo sale bien, crea un commit local y la etiqueta `vX.Y.Z`; el push l
 | 1    | Tarea con Trivy y Checkov, SARIF, gate, excepciones, pestaña del run y demo ✅             |
 | 2    | Gitleaks y Opengrep, integración con pull requests, hub de proyecto con tendencias ✅      |
 | 3    | AWS: Security Hub (ASFF), S3 para SARIF, Inspector para ECR y OIDC sin llaves guardadas ✅ |
-| 4    | Portal web: hallazgos y arreglos ✅, excepciones, auditoría y avisos                       |
+| 4    | Portal web: hallazgos y arreglos ✅, excepciones y auditoría ✅, avisos                    |
 | 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints     |
 
 Toda la documentación, por tema: [docs/README.md](docs/README.md).

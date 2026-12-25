@@ -20,5 +20,5 @@ exceptions:
       path: terraform/main.tf
     reason: 'Demo bastion host: SSH reachable only through the corporate VPN (compensating control)'
     approvedBy: [security.lead, risk.owner]
-    ticket: https://dev.azure.com/camilobarrientosh/DevSecOps/_workitems/edit/1
+    ticket: https://dev.azure.com/contoso/Store/_workitems/edit/1
     expires: 2027-02-28

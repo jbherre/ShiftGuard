@@ -35,9 +35,10 @@ data "aws_iam_policy_document" "kms" {
 }
 
 resource "aws_kms_key" "shiftguard" {
-  description             = "ShiftGuard reports, findings, logs and queue"
-  enable_key_rotation     = true
-  deletion_window_in_days = 7
+  description         = "ShiftGuard reports, findings, logs and queue"
+  enable_key_rotation = true
+  # Without this key the locked audit records cannot be read: the longest time to change one's mind.
+  deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.kms.json
 }
 
@@ -211,6 +212,76 @@ resource "aws_dynamodb_table" "sessions" {
   }
 }
 
+# Exception requests and their current state.
+resource "aws_dynamodb_table" "requests" {
+  name         = "shiftguard-requests"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
+  attribute {
+    name = "id"
+    type = "S"
+  }
+  # Records of decisions: neither the console nor terraform destroy may drop them by accident.
+  deletion_protection_enabled = true
+  point_in_time_recovery {
+    enabled = true
+  }
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = aws_kms_key.shiftguard.arn
+  }
+}
+
+# One item per action on a request, only ever added. modules/audit copies its stream to a
+# bucket with Object Lock, because PutItem alone can replace an item (ADR 0010).
+resource "aws_dynamodb_table" "audit" {
+  name             = "shiftguard-audit"
+  billing_mode     = "PAY_PER_REQUEST"
+  hash_key         = "requestId"
+  range_key        = "seq"
+  stream_enabled   = true
+  stream_view_type = "NEW_AND_OLD_IMAGES"
+  attribute {
+    name = "requestId"
+    type = "S"
+  }
+  attribute {
+    name = "seq"
+    type = "N"
+  }
+  attribute {
+    name = "kind"
+    type = "S"
+  }
+  attribute {
+    name = "at"
+    type = "S"
+  }
+  # The audit page: the latest events of every request, without the copy each one keeps of it.
+  global_secondary_index {
+    name = "by-date"
+    key_schema {
+      attribute_name = "kind"
+      key_type       = "HASH"
+    }
+    key_schema {
+      attribute_name = "at"
+      key_type       = "RANGE"
+    }
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["actor", "action", "from", "to", "comment"]
+  }
+  # Records of decisions: neither the console nor terraform destroy may drop them by accident.
+  deletion_protection_enabled = true
+  point_in_time_recovery {
+    enabled = true
+  }
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = aws_kms_key.shiftguard.arn
+  }
+}
+
 output "kms_key_arn" { value = aws_kms_key.shiftguard.arn }
 output "reports_bucket_name" { value = aws_s3_bucket.reports.id }
 output "reports_bucket_arn" { value = aws_s3_bucket.reports.arn }
@@ -222,3 +293,8 @@ output "pipelines_table_name" { value = aws_dynamodb_table.pipelines.name }
 output "pipelines_table_arn" { value = aws_dynamodb_table.pipelines.arn }
 output "sessions_table_name" { value = aws_dynamodb_table.sessions.name }
 output "sessions_table_arn" { value = aws_dynamodb_table.sessions.arn }
+output "requests_table_name" { value = aws_dynamodb_table.requests.name }
+output "requests_table_arn" { value = aws_dynamodb_table.requests.arn }
+output "audit_table_name" { value = aws_dynamodb_table.audit.name }
+output "audit_table_arn" { value = aws_dynamodb_table.audit.arn }
+output "audit_table_stream_arn" { value = aws_dynamodb_table.audit.stream_arn }

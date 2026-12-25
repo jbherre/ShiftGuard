@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { can } from '@shiftguard/core/roles';
 import { Icon, shortTitle, type IconName } from '@shiftguard/design';
 import { findingId, pipelineName, repositoryName, type Names } from './adapt.js';
-import { pipelinesQuery, repositoriesQuery, searchQuery } from './api.js';
+import { meQuery, pipelinesQuery, repositoriesQuery, requestsQuery, searchQuery } from './api.js';
 import { useOpenFinding } from './open.js';
 
 interface Hit {
@@ -27,6 +28,8 @@ export function CommandPalette(props: { names: Names; onClose: () => void }): Re
   const needle = text.trim().toLowerCase();
   const repositories = useQuery(repositoriesQuery);
   const pipelines = useQuery(pipelinesQuery);
+  const requests = useQuery(requestsQuery);
+  const { data: me } = useQuery(meQuery);
   const [asked, setAsked] = useState('');
   const findings = useQuery(searchQuery(asked));
   // Until the answer to this text arrives, the list shows the one before: Enter must not pick it.
@@ -48,6 +51,10 @@ export function CommandPalette(props: { names: Names; onClose: () => void }): Re
     { title: t('nav.overview'), to: '/' },
     { title: t('repo.title'), to: '/repositories' },
     { title: t('find.title'), to: '/findings' },
+    { title: t('req.title'), to: '/requests' },
+    ...(me != null && can(me.roles, 'audit:read')
+      ? [{ title: t('audit.title'), to: '/audit' } as const]
+      : []),
   ] as const;
   const has = (value: string) => value.toLowerCase().includes(needle);
   const hits: Hit[] = [
@@ -70,6 +77,16 @@ export function CommandPalette(props: { names: Names; onClose: () => void }): Re
         title: pipelineName(p),
         detail: t('pipe.name'),
         go: () => void navigate({ to: '/pipeline', search: { id: p.pipeline } }),
+      })),
+    ...(needle.length < 2 ? [] : (requests.data ?? []))
+      .filter((r) => has(r.id))
+      .slice(0, 6)
+      .map((r): Hit => ({
+        key: r.id,
+        icon: 'doc',
+        title: r.id,
+        detail: t(`req.phase.${r.phase}`),
+        go: () => void navigate({ to: '/request', search: { id: r.id } }),
       })),
     ...pages
       .filter((p) => has(p.title))

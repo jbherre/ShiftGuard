@@ -88,7 +88,8 @@
 .f textarea:hover {
   border-color: var(--ink);
 }
-.f [aria-invalid='true'] {
+.f [aria-invalid='true'],
+.f [aria-invalid='true']:hover {
   border: 2px solid var(--bad);
 }
 .err {

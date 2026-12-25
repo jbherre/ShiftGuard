@@ -14,22 +14,25 @@ flowchart LR
 
 ## Servicios que usa
 
-| Servicio            | Para qué sirve aquí                                                              | Estado         |
-| ------------------- | -------------------------------------------------------------------------------- | -------------- |
-| IAM y STS           | El pipeline recibe credenciales temporales que solo permiten subir reportes      | Ingesta        |
-| S3                  | Guarda los reportes 90 días y el estado de Terraform                             | Ingesta        |
-| Lambda `ingest`     | Valida cada reporte y actualiza qué hallazgos siguen, se corrigieron o volvieron | Ingesta        |
-| DynamoDB            | Escaneos y hallazgos; con el portal, también pipelines y sesiones                | Ingesta/portal |
-| Security Hub        | Muestra los hallazgos junto a los demás de la cuenta                             | Ingesta        |
-| SQS                 | Conserva 14 días los reportes que fallaron                                       | Ingesta        |
-| KMS                 | Cifra reportes y tablas con una clave propia que rota                            | Ingesta        |
-| CloudWatch Logs     | Registros de las Lambdas, 30 días                                                | Ingesta        |
-| CloudFront          | Única entrada del portal: HTTPS, cabeceras de seguridad y caché                  | Portal         |
-| S3 (páginas)        | Archivos del portal; solo CloudFront puede leerlos                               | Portal         |
-| Lambda `api`        | Sesión, permisos y consultas                                                     | Portal         |
-| Cognito             | Usuarios, contraseña, MFA obligatorio y un grupo por rol                         | Portal         |
-| SSM Parameter Store | Configuración de la API, sin secretos                                            | Portal         |
-| Inspector           | Revisa imágenes de contenedor en ECR                                             | Apagado        |
+| Servicio            | Para qué sirve aquí                                                                       | Estado         |
+| ------------------- | ----------------------------------------------------------------------------------------- | -------------- |
+| IAM y STS           | El pipeline recibe credenciales temporales que solo permiten subir reportes               | Ingesta        |
+| S3                  | Guarda los reportes 90 días y el estado de Terraform                                      | Ingesta        |
+| Lambda `ingest`     | Valida cada reporte y actualiza qué hallazgos siguen, se corrigieron o volvieron          | Ingesta        |
+| DynamoDB            | Escaneos y hallazgos; con el portal, también pipelines, sesiones, solicitudes y auditoría | Ingesta/portal |
+| Security Hub        | Muestra los hallazgos junto a los demás de la cuenta                                      | Ingesta        |
+| SQS                 | Conserva 14 días los reportes que fallaron                                                | Ingesta        |
+| KMS                 | Cifra reportes y tablas con una clave propia que rota                                     | Ingesta        |
+| CloudWatch Logs     | Registros de las Lambdas, 30 días                                                         | Ingesta        |
+| CloudFront          | Única entrada del portal: HTTPS, cabeceras de seguridad y caché                           | Portal         |
+| S3 (páginas)        | Archivos del portal; solo CloudFront puede leerlos                                        | Portal         |
+| Lambda `api`        | Sesión, permisos y consultas                                                              | Portal         |
+| Cognito             | Usuarios, contraseña, MFA obligatorio y un grupo por rol                                  | Portal         |
+| SSM Parameter Store | Configuración de la API, sin secretos                                                     | Portal         |
+| Lambda `audit`      | Copia cada cambio de la auditoría al bucket protegido                                     | Portal         |
+| S3 (auditoría)      | Copia con Object Lock: no se puede cambiar ni borrar durante un año                       | Portal         |
+| CloudWatch Alarms   | Avisan si un registro no se copió o si alguien lo cambió                                  | Portal         |
+| Inspector           | Revisa imágenes de contenedor en ECR                                                      | Apagado        |
 
 `terraform apply` crea las dos partes. El portal necesita además el [paso 5](#5-publicar-el-portal).
 
@@ -75,6 +78,7 @@ export AWS_PROFILE=<perfil>
 npm ci
 npm run build -w @shiftguard/ingest
 npm run build -w @shiftguard/api
+npm run build -w @shiftguard/audit
 
 # Una sola vez: bucket del estado de Terraform
 cd infra/bootstrap
@@ -169,10 +173,27 @@ La dirección está en la salida `portal_url`. El portal se llena con el primer 
 
 Entre 1 y 2 USD al mes en una cuenta de demostración: 1 USD de la clave KMS y céntimos del resto. Security Hub no cobra las primeras 10 000 importaciones de hallazgos al mes, pero **cada build vuelve a importar todos los hallazgos**: 130 hallazgos por 77 builds ya son 10 000. Inspector se cobra por imagen y viene apagado.
 
+## Auditoría protegida
+
+Cada solicitud y cada decisión se guardan en la tabla `shiftguard-audit`. Una Lambda aparte copia cada cambio al bucket de la salida `audit_bucket`, al que la API no tiene acceso. Object Lock lo retiene 365 días (`audit_retention_days`) en modo _governance_: solo un administrador con un permiso especial puede quitarlo antes.
+
+Dos alarmas de CloudWatch deben estar siempre en verde. Todavía no envían correo, así que hay que mirarlas:
+
+| Alarma                        | Qué significa                      | Qué hacer                                                                                                                           |
+| ----------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `shiftguard-audit-not-copied` | Un registro no llegó al bucket     | Corregir la causa el mismo día: el cambio se olvida a las 24 horas y la Lambda lo intenta durante 12. El original sigue en la tabla |
+| `shiftguard-audit-changed`    | Alguien cambió o borró un registro | Comparar la tabla con el bucket, que conserva el original y el cambio                                                               |
+
 ## Eliminar
+
+El registro de solicitudes y su auditoría están protegidos: `destroy` falla antes de borrarlos por error. Si de verdad quieres perderlos:
+
+1. Quita la protección contra borrado de las tablas `shiftguard-requests` y `shiftguard-audit`.
+2. Vacía el bucket de auditoría (salida `audit_bucket`), con todas sus versiones. Durante el plazo de Object Lock, un año por defecto, solo puede hacerlo un administrador con el permiso `s3:BypassGovernanceRetention`.
+3. Ejecuta:
 
 ```bash
 terraform -chdir=infra destroy
 ```
 
-Borra también los reportes. Quedan dos restos temporales: la clave KMS, programada para borrarse a los 7 días (sin costo mientras tanto), y el bucket del estado, que se conserva a propósito. Para quitarlo, vacía todas sus versiones y ejecuta `destroy` en `infra/bootstrap`.
+Borra también los reportes. Quedan dos restos temporales: la clave KMS, programada para borrarse a los 30 días (sin costo mientras tanto), y el bucket del estado, que se conserva a propósito. Para quitarlo, vacía todas sus versiones y ejecuta `destroy` en `infra/bootstrap`.

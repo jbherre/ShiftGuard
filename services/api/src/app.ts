@@ -23,12 +23,22 @@ import {
 } from './auth/session.js';
 import type { PortalConfig } from './config.js';
 import { HttpError } from './errors.js';
-import { json, redirect, sameText, setCookie, type Request, type Response } from './http.js';
+import {
+  json,
+  readJson,
+  redirect,
+  sameText,
+  setCookie,
+  type Request,
+  type Response,
+} from './http.js';
 import { connectedPipelines } from './queries.js';
 import { READS, type DataStore } from './reads.js';
-import { sampleStore } from './sample.js';
+import { REQUEST_ROUTES } from './request-routes.js';
+import type { RequestStore } from './requests.js';
+import { sampleRequests, sampleStore } from './sample.js';
 
-export interface Store extends DataStore {
+export interface Store extends DataStore, RequestStore {
   getSession: (id: string) => Promise<Session | undefined>;
   putSession: (session: Session) => Promise<void>;
   /** Must not recreate a session deleted meanwhile (logout in another tab). */
@@ -69,9 +79,34 @@ const ROUTES: Record<string, Route> = {
       },
     ]),
   ),
+  ...Object.fromEntries(
+    Object.entries(REQUEST_ROUTES).map(([name, { permission, run }]): [string, Route] => [
+      name,
+      { permission, handle: (deps, request, session) => answer(run, deps, request, session) },
+    ]),
+  ),
   'GET /api/admin': { permission: 'portal:manage', real: true, handle: getAdmin },
   'POST /api/admin/data': { permission: 'portal:manage', real: true, handle: setData },
 };
+
+async function answer(
+  run: (typeof REQUEST_ROUTES)[string]['run'],
+  deps: AppDeps,
+  request: Request,
+  session: Session,
+): Promise<Response> {
+  const write = request.method !== 'GET';
+  // The sample lives for one request: saying yes would lose what the person wrote.
+  if (write && dataSourceOf(session) === 'sample') {
+    throw new HttpError(409, 'sample-data');
+  }
+  const body = write ? readJson(request) : undefined;
+  const { subject, email, roles } = session;
+  const actor = { subject, email, roles };
+  const result = await run(deps, { query: request.query, body, actor });
+  if (write) deps.log('request changed', { subject, path: request.path, result });
+  return json(200, result);
+}
 
 export async function handleRequest(deps: AppDeps, request: Request): Promise<Response> {
   try {
@@ -112,7 +147,8 @@ async function route(deps: AppDeps, request: Request): Promise<Response> {
   if (match.real === true || dataSourceOf(session) === 'real') {
     return match.handle(deps, request, session);
   }
-  const store = { ...deps.store, ...sampleStore(deps.now()) };
+  const now = deps.now();
+  const store = { ...deps.store, ...sampleStore(now), ...sampleRequests(now) };
   return match.handle({ ...deps, store }, request, session);
 }
 

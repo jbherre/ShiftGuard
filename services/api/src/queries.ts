@@ -37,6 +37,9 @@ export interface FindingRow extends MetricFinding {
   cwe?: string[];
   score?: number;
   suppressionNote?: string;
+  /** Missing in what was stored before it was recorded. */
+  exceptionId?: string;
+  severitySource?: string;
   /** Only sample data carries it; for real findings it comes from their repository. */
   codeUrl?: string;
   [detail: string]: unknown;
@@ -372,3 +375,11 @@ export const connectedPipelines = (pipelines: readonly PipelineRow[]) =>
     .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
 export type ConnectedPipeline = ReturnType<typeof connectedPipelines>[number];
 export type { RepositoryInfo };
+export type {
+  AuditList,
+  RequestDetail,
+  RequestEventView,
+  RequestList,
+  RequestOptions,
+  RequestSummary,
+} from './requests.js';

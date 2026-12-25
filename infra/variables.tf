@@ -56,6 +56,16 @@ variable "report_retention_days" {
   default     = 90
 }
 
+variable "audit_retention_days" {
+  description = "Days that S3 Object Lock protects each audit record. A change only applies to new records."
+  type        = number
+  default     = 365
+  validation {
+    condition     = var.audit_retention_days >= 1 && floor(var.audit_retention_days) == var.audit_retention_days
+    error_message = "audit_retention_days must be a whole number of days, at least 1."
+  }
+}
+
 variable "manage_security_hub" {
   description = "Enable Security Hub CSPM (without default standards). Set to false if the account already has it: destroy would disable it."
   type        = bool

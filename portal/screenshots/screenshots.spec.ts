@@ -58,6 +58,28 @@ test('admin', async ({ page }) => {
   await shot(page, 'portal-admin');
 });
 
+test('requests', async ({ page }) => {
+  await open(page, signedIn('/requests?view=all').replace('as=ana', 'as=marco'), 'light');
+  await shot(page, 'portal-requests');
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Waiting for security' })
+    .getByRole('link')
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { name: 'Your decision' })).toBeVisible();
+  await shot(page, 'portal-request');
+});
+
+test('request form', async ({ page }) => {
+  const finding = signedIn('/findings?group=none&severity=high&q=RDS');
+  await open(page, finding.replace('as=ana', 'as=laura'), 'light');
+  await page.getByRole('link', { name: /RDS is not publicly accessible/ }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Request an exception' }).click();
+  await page.getByRole('radio', { name: 'Fix pending' }).check();
+  await shot(page, 'portal-request-form');
+});
+
 test('pipeline', async ({ page }) => {
   await open(page, signedIn('/pipeline?id=contoso/Store/1'), 'light');
   await shot(page, 'portal-pipeline');

@@ -75,6 +75,50 @@ Aquí cada carril es un arreglo. A la derecha está el estado de la compuerta y 
 - Los filtros y el hallazgo abierto quedan en la dirección: copia el enlace y otra persona con acceso verá lo mismo.
 - El panel propone la actualización más pequeña que corrige el hallazgo y, aparte, la que cierra más hallazgos del mismo paquete.
 
+## Excepciones
+
+![Lista de excepciones](images/portal-requests.png)
+
+Una excepción acepta el riesgo de **un** hallazgo hasta una fecha. No lo oculta: sigue visible y, al vencer, la política vuelve a aplicarse.
+
+### Pedir una
+
+![Formulario para pedir una excepción](images/portal-request-form.png)
+
+1. Abre el hallazgo y pulsa **Solicitar una excepción**. Pueden hacerlo `Developer` y `SecurityApprover`.
+2. Elige el motivo. Cada uno dice cuánto puede durar y quién decide.
+3. Completa los campos y envía. Si la página se cierra antes, el texto se conserva en esa pestaña.
+
+| Motivo               | Cuándo                               | Qué pide además                             |
+| -------------------- | ------------------------------------ | ------------------------------------------- |
+| Corrección pendiente | Es real y se va a corregir           | Responsable y ticket                        |
+| Riesgo aceptado      | Es real y el negocio decide asumirlo | Lo anterior, más el impacto y los controles |
+| Falso positivo       | El escáner se equivoca               | La evidencia                                |
+
+Un secreto expuesto solo admite falso positivo: si es real, se cambia.
+
+### Decidir
+
+![Una excepción con sus aprobaciones](images/portal-request.png)
+
+| Hallazgo                                                                                                 | Quién aprueba                          |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Bajo o medio                                                                                             | `SecurityApprover`                     |
+| Alto, crítico, riesgo aceptado, con severidad cambiada por el repositorio, o desde la tercera renovación | `SecurityApprover` y luego `RiskOwner` |
+
+- Nadie decide sobre lo que pidió, y las dos aprobaciones son de personas distintas. `Admin` no aprueba.
+- Cada decisión lleva un comentario.
+- Si la severidad cambió después de pedirla, no se puede aprobar: se piden cambios.
+- Una excepción aprobada se puede revocar en cualquier momento.
+
+### Aplicarla
+
+La página de una excepción aprobada muestra el texto para `shiftguard.yml`. Llévalo al repositorio con un pull request: **hasta que se fusione, el build se sigue deteniendo**. El pipeline todavía no comprueba el número contra el portal, así que ese archivo debe tener un revisor obligatorio.
+
+## Auditoría
+
+La ven `SecurityApprover`, `RiskOwner` y `Admin`. Muestra los últimos 200 cambios: quién, con qué rol, cuándo y por qué. En AWS queda además una copia que el portal no puede modificar ([AWS.md](AWS.md)).
+
 ## Administración
 
 ![Panel de administración](images/portal-admin.png)
@@ -83,7 +127,7 @@ Solo la ve el rol `Admin`. Permite elegir entre los datos reales y unos de ejemp
 
 ## Demo pública
 
-`npm run build:demo -w @shiftguard/portal` crea un sitio estático con datos inventados, sin login ni servidor. El flujo [demo.yml](../.github/workflows/demo.yml) lo publica en GitHub Pages al fusionar en `main`, si Pages está activado en el repositorio con origen _GitHub Actions_.
+`npm run build:demo -w @shiftguard/portal` crea un sitio estático con datos inventados, sin login ni servidor: <https://jbherre.github.io/ShiftGuard/>. Permite verlo como desarrollador, aprobador o dueño del riesgo, y seguir una excepción completa. Lo que se hace se pierde al recargar. El flujo [demo.yml](../.github/workflows/demo.yml) lo publica en GitHub Pages al fusionar en `main`, si Pages está activado en el repositorio con origen _GitHub Actions_.
 
 ## Teclado
 
