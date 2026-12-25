@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HostFrame, Loading, PageBody, StateBox } from '@shiftguard/design';
 import { loadHubData } from '../../../ui/src/hub/load.js';
-import { asError, loaded, startView } from '../../../ui/src/shared/host.js';
+import { asError, loaded, startHub } from '../../../ui/src/shared/host.js';
 import type { Backend } from '../ports.js';
 import { restBackend } from '../rest.js';
 import { App } from '../ui/App.js';
@@ -55,4 +55,4 @@ function Hub(): ReactElement {
   );
 }
 
-void startView(() => <Hub />);
+void startHub(() => <Hub />);

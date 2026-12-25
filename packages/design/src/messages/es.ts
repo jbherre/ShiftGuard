@@ -651,6 +651,8 @@ export const es: Messages = {
     passTitle: 'Este build pasa la compuerta',
     warnTitle: 'Este build pasa con avisos',
     findings: 'Hallazgos de este build',
+    fullOn: 'Pantalla completa',
+    fullOff: 'Salir de pantalla completa',
     runTitle: 'Seguridad de esta ejecución',
     hubTitle: 'Seguridad del proyecto',
     hubHelp:

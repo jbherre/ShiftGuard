@@ -20,6 +20,8 @@ const PATHS = {
   chev: 'M9 5l7 7-7 7',
   up: 'M5 15l7-7 7 7',
   down: 'M5 9l7 7 7-7',
+  grow: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   out: 'M10 5H5v14h5M14 8l4 4-4 4M9 12h9',
 } as const;
 export type IconName = keyof typeof PATHS;

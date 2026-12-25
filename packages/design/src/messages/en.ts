@@ -645,6 +645,8 @@ export const en = {
     passTitle: 'This build passes the gate',
     warnTitle: 'This build passes with warnings',
     findings: 'Findings of this build',
+    fullOn: 'Full screen',
+    fullOff: 'Exit full screen',
     runTitle: 'Security of this run',
     hubTitle: 'Security of the project',
     hubHelp: 'Latest run of each pipeline of this project, pull request validations excluded.',

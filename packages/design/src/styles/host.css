@@ -35,6 +35,11 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+.host .full {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .host .menu > * {
   flex: none;
 }
@@ -45,6 +50,18 @@
     height: auto;
     gap: 0 12px;
     padding-top: 8px;
+  }
+  .host .top:has(.menu) .brand {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: clamp(14px, 4vw, 18px);
+  }
+  .host .full span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .host .menu {
     order: 1;

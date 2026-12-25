@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { startI18n } from '@shiftguard/design';
 import { BuildView } from '../build-tab/BuildView.js';
 import { HubView } from '../hub/HubView.js';
+import { FullScreen, sampleLayout } from '../shared/fullscreen.js';
 import { groupByPipeline, type PipelineRun } from '../shared/hub.js';
 import { parseReport, type Report } from '../shared/report.js';
 
@@ -24,17 +25,19 @@ async function main(): Promise<void> {
   createRoot(root).render(
     <StrictMode>
       {query.get('view') === 'hub' ? (
-        <HubView
-          pipelines={groupByPipeline(sampleRuns(report))}
-          errors={[]}
-          pinned={{ trivy: '0.77.0', checkov: '3.4.5', gitleaks: '8.30.1', opengrep: '2.2.0' }}
-          onQueue={() =>
-            new Promise((resolve) => {
-              setTimeout(resolve, 600, LINK);
-            })
-          }
-          onRefresh={() => undefined}
-        />
+        <FullScreen layout={sampleLayout()}>
+          <HubView
+            pipelines={groupByPipeline(sampleRuns(report))}
+            errors={[]}
+            pinned={{ trivy: '0.77.0', checkov: '3.4.5', gitleaks: '8.30.1', opengrep: '2.2.0' }}
+            onQueue={() =>
+              new Promise((resolve) => {
+                setTimeout(resolve, 600, LINK);
+              })
+            }
+            onRefresh={() => undefined}
+          />
+        </FullScreen>
       ) : (
         <BuildView report={report} />
       )}

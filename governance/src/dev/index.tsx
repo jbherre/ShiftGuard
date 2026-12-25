@@ -6,6 +6,7 @@ import '../../../ui/src/host.css';
 import '../ui/style.css';
 import { createRoot } from 'react-dom/client';
 import { startI18n } from '@shiftguard/design';
+import { FullScreen, sampleLayout } from '../../../ui/src/shared/fullscreen.js';
 import { parseReport } from '../../../ui/src/shared/report.js';
 import { memoryBackend } from '../memory.js';
 import { PEOPLE, TEAMS, sampleBackend } from '../sample.js';
@@ -23,4 +24,9 @@ const backend = query.has('empty')
   : await sampleBackend(report, new Date());
 backend.become(me);
 const root = document.getElementById('root');
-if (root !== null) createRoot(root).render(<App backend={backend} />);
+if (root !== null)
+  createRoot(root).render(
+    <FullScreen layout={sampleLayout()}>
+      <App backend={backend} />
+    </FullScreen>,
+  );

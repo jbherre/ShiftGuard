@@ -5,7 +5,7 @@ import * as SDK from 'azure-devops-extension-sdk';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HostFrame, Loading, PageBody, StateBox } from '@shiftguard/design';
-import { asError, loaded, startView } from '../shared/host.js';
+import { asError, loaded, startHub } from '../shared/host.js';
 import { groupByPipeline, type PipelineSummary } from '../shared/hub.js';
 import { HubView } from './HubView.js';
 import { loadHubData, queuePipeline } from './load.js';
@@ -77,4 +77,4 @@ function Hub(props: { project: string }): ReactElement {
   );
 }
 
-void startView(() => <Hub project={SDK.getWebContext().project.id} />);
+void startHub(() => <Hub project={SDK.getWebContext().project.id} />);
