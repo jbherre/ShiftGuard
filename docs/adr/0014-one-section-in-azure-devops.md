@@ -9,7 +9,7 @@ ShiftGuard estaba repartido: el hub del proyecto en _Pipelines_, Governance en _
 ## Decisión
 
 1. **Una sección "ShiftGuard" en el menú del proyecto** (`ms.vss-web.hub-group`), con Overview, Exceptions, Findings, Audit y Setup. La crea la extensión ShiftGuard.
-2. **Siguen siendo dos extensiones.** Governance pide `vso.code_write`; quien solo quiere ver resultados no debe concederlo. Sus entradas apuntan a la sección de la otra, y su manifiesto exige que ShiftGuard esté instalada.
+2. **Siguen siendo dos extensiones.** Governance pide `vso.code_write`; quien solo quiere ver resultados no debe concederlo. Sus entradas apuntan a la sección de la otra, así que necesita que ShiftGuard esté instalada. El Marketplace no permite exigirlo en el manifiesto (_Unsupported requirement_): lo dice su página.
 3. **El mismo menú dentro de cada vista,** porque la pantalla completa oculta el de Azure DevOps. Enlaza por dirección, así que no depende de cómo se armó el menú lateral.
 4. **Pantalla completa por defecto,** con un botón para salir. El navegador recuerda a quien sale. La pestaña del build no la usa: comparte la página con las demás pestañas de la ejecución.
 
