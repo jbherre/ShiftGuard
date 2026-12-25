@@ -1,4 +1,4 @@
-import type { ShiftGuardConfig, ExceptionEntry } from '../config/schema.js';
+import type { ShiftGuardConfig } from '../config/schema.js';
 import { TOOLS, type ToolName } from '../model/finding.js';
 import { isFailThreshold, type FailThreshold, type Severity } from '../severity/severity.js';
 
@@ -21,7 +21,6 @@ export interface EffectivePolicy {
   failOnSeverity: FailThreshold;
   exclude: string[];
   severityOverrides: Record<string, Severity>;
-  exceptions: ExceptionEntry[];
   /** Repository rule files or folders for Opengrep (in addition to the built-in pack). */
   opengrepRules: string[];
   sources: { tools: SettingSource; failOnSeverity: SettingSource };
@@ -98,7 +97,6 @@ export function resolvePolicy(inputs: PolicyInputs, config?: ShiftGuardConfig): 
       failOnSeverity,
       exclude: config?.exclude ?? [],
       severityOverrides: config?.severityOverrides ?? {},
-      exceptions: config?.exceptions ?? [],
       opengrepRules: config?.opengrep?.rules ?? [],
       sources: { tools: toolsSource, failOnSeverity: failSource },
     },

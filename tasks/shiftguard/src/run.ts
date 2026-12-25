@@ -14,6 +14,7 @@ import {
   toSarif,
   type Baseline,
   type Comparison,
+  type ExceptionEntry,
   type FailThreshold,
   type Finding,
   type GateScope,
@@ -45,7 +46,7 @@ export interface RunInputs {
   /** all (default) or new: on pull requests, block only findings the PR introduces. */
   gateOn?: string;
   source?: ReportSource;
-  /** Where the exceptions are: file (default), azure-devops or aws. */
+  /** The registry of approved exceptions: none (default), azure-devops or aws. */
   governance?: string;
   organization?: string;
   project?: string;
@@ -102,18 +103,27 @@ export class ConfigurationError extends Error {
 export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<RunOutcome> {
   const loaded = await loadConfig(inputs.configFile, deps);
   const { configFile } = loaded;
-  const wanted = (inputs.governance ?? '').trim() || 'file';
-  const governance = GOVERNANCE_MODES.find((g) => g === wanted);
-  if (governance === undefined) {
-    throw new ConfigurationError([`governance must be one of: ${GOVERNANCE_MODES.join(', ')}`]);
-  }
-  const registry = governance === 'file' ? undefined : await openRegistry(governance, deps);
   const errors: string[] = [];
   const warnings: string[] = [];
-  const config =
-    registry === undefined
-      ? loaded.config
-      : onlyStricter(loaded.config, registry.config, configFile ?? DEFAULT_CONFIG_FILE, warnings);
+  const wanted = (inputs.governance ?? '').trim() || 'none';
+  const governance = GOVERNANCE_MODES.find((g) => g === wanted);
+  if (governance === undefined && wanted !== 'none' && wanted !== 'file') {
+    throw new ConfigurationError([
+      `governance must be one of: none, ${GOVERNANCE_MODES.join(', ')}`,
+    ]);
+  }
+  if (wanted === 'file') {
+    warnings.push(
+      'governance: file no longer exists, because the people of a repository could approve their own exceptions. Use azure-devops or aws',
+    );
+  }
+  const registry = governance === undefined ? undefined : await openRegistry(governance, deps);
+  const config = onlyStricter(
+    loaded.config,
+    registry?.config,
+    configFile ?? DEFAULT_CONFIG_FILE,
+    warnings,
+  );
 
   const resolved = resolvePolicy(
     { tools: inputs.tools, failOnSeverity: inputs.failOnSeverity },
@@ -181,7 +191,6 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
         const own: Finding[] = [];
         for (const command of buildCommands(tool, deps.paths, {
           opengrepRules,
-          ownSettingsOnly: registry !== undefined,
         })) {
           const exitCode = await deps.exec(
             installed.path,
@@ -198,7 +207,6 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
           }
           const normalized = normalizeSarif(JSON.parse(text) as unknown, {
             severityOverrides: policy.severityOverrides,
-            raiseOnly: registry !== undefined,
             root: command.isolated?.root,
           });
           own.push(...normalized.findings);
@@ -230,7 +238,7 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
   }
 
   const { kept, excluded } = filterExcluded(findings, policy.exclude);
-  let exceptions = policy.exceptions;
+  let exceptions: ExceptionEntry[] = [];
   if (registry !== undefined) {
     const approved = await approvedExceptions(registry, kept, inputs, deps);
     exceptions = approved.entries;
@@ -282,7 +290,7 @@ export async function runShiftGuard(inputs: RunInputs, deps: RunDeps): Promise<R
       exclude: policy.exclude,
       sources: policy.sources,
       configFile,
-      governance,
+      ...(governance === undefined ? {} : { governance }),
     },
     summary: { ...gate.summary, excluded },
     tools: toolRuns,
@@ -373,8 +381,8 @@ const STRICTNESS: Record<FailThreshold, number> = { none: 0, critical: 1, high: 
 const isLaxer = (a: FailThreshold, b: FailThreshold) => STRICTNESS[a] < STRICTNESS[b];
 
 /**
- * With a registry, the file of the repository can only make the gate stricter: whatever silences a
- * finding there would be an exception that nobody approved.
+ * The file of the repository can only make the gate stricter: whatever silences a finding there
+ * would be an exception that nobody else approved.
  */
 function onlyStricter(
   config: ShiftGuardConfig | undefined,
@@ -395,7 +403,7 @@ function onlyStricter(
   ];
   if (ignored.length > 0) {
     warnings.push(
-      `${file}: ${ignored.join(', ')} not applied. With a registry of exceptions, this file can only make the gate stricter`,
+      `${file}: ${ignored.join(', ')} not applied. This file can only make the gate stricter: exceptions are approved in a central registry`,
     );
   }
   return {

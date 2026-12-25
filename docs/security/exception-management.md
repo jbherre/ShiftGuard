@@ -32,7 +32,7 @@
 10. **Limited renewals.** At most 2 renewals; the third escalates to the next approval level.
 11. **Transparency.** The suppressed finding **does not disappear**: it stays in the SARIF with `suppressions[]` and is visible in the tab, the portal and Security Hub (`Workflow.Status = SUPPRESSED`).
 12. **Immutable audit.** Every state change is recorded in an insert-only table, with actor, date, before/after and request ID.
-13. **Integrity in the pipeline.** In Connected mode, the task **verifies** that each exception in `shiftguard.yml` exists, approved and in force, in the central registry. An exception written by hand in the YAML, without going through the process, suppresses nothing.
+13. **Integrity in the pipeline.** The task applies only the exceptions of the central registry and **verifies** who approved each one. An exception written by hand in the `shiftguard.yml` of a repository suppresses nothing.
 14. **Periodic review.** Every quarter, the `RiskOwner`s receive the list of active exceptions to reconfirm them (_attestation_).
 15. **Measure the debt.** The number of exceptions and their age are visible KPIs, not a secret.
 
@@ -75,7 +75,7 @@ stateDiagram-v2
   AwaitingSecondApproval --> Rejected: RiskOwner rejects
   UnderReview --> Approved: approves (low/medium)
   AwaitingSecondApproval --> Approved: RiskOwner approves
-  Approved --> Active: PR to shiftguard.yml merged
+  Approved --> Active: the next scan applies it
   Active --> ExpiringSoon: ≤ 14 days left
   ExpiringSoon --> Submitted: request renewal
   ExpiringSoon --> Expired: expires
@@ -122,13 +122,10 @@ sequenceDiagram
   API-->>Risk: notification
   Risk->>Por: approves level 2
   API->>Reg: Approved
-  API->>ADO: opens PR "Exception EXC-2026-0042" on shiftguard.yml (approver's OBO token)
-  Note over ADO: Branch policy: required reviewer<br/>from the ShiftGuard Security group
-  ADO-->>API: PR merged (service hook)
-  API->>Reg: Active
+  Reg->>Reg: publishes it for the pipelines
   Dev->>ADO: re-runs the pipeline
-  Task->>Reg: GET /pipeline/exceptions (SigV4)
-  Reg-->>Task: EXC-2026-0042 active, fingerprint X
+  Task->>Reg: reads the approved exceptions of this repository
+  Reg-->>Task: EXC-2026-0042, fingerprint X, and who approved it
   Task->>Task: suppresses finding X (suppressions[] with justification)
   Task-->>Dev: green build, finding visible as "suppressed"
   loop daily
@@ -137,23 +134,18 @@ sequenceDiagram
   end
 ```
 
-## 7. How it looks in `shiftguard.yml`
+## 7. Where they are kept
 
-```yaml
-exceptions:
-  - id: EXC-2026-0042 # ID in the central registry (Connected mode)
-    type: remediation-pending
-    scope:
-      fingerprint: 'a3f9c1…' # preferred
-      # or: rule: CKV_AWS_20, path: terraform/s3.tf
-    reason: 'No patched version of libxyz; WAF blocks the vector'
-    approvedBy: [ana.security, luis.riskowner]
-    ticket: https://dev.azure.com/contoso/Store/_workitems/edit/123
-    expires: 2027-01-20
-```
+Never in the repository that they are about: whoever writes the code could approve their own. There are two central registries ([GOVERNANCE-MODES.md](../GOVERNANCE-MODES.md)):
 
-- In **Standalone** mode, `id` is optional and trust rests on the PR review (recommended: branch policy with a required reviewer from the security group and CODEOWNERS on `shiftguard.yml`).
-- In **Connected** mode, `id` is mandatory and the task verifies it against the registry; the other fields are informational (the truth is in the registry).
+| Registry                       | Who proves the approval                                          | How it reaches the pipeline                                             |
+| ------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `shiftguard-config` repository | The votes of the pull request, which only Azure DevOps can write | The task reads the repository on every scan                             |
+| AWS                            | The audit table, which only the API writes                       | A Lambda publishes the approved ones and an earlier step downloads them |
+
+- The task checks on every scan how many approvals the severity **of the scan** needs, not the one that the request declares.
+- The `exceptions` of `shiftguard.yml` are ignored, and the log says so.
+- Without a registry, no exception applies.
 
 ## 8. Notifications
 
@@ -185,5 +177,5 @@ Messages do not include sensitive details of the finding: only the ID and a link
 | Integrity verification in the pipeline                  | `tasks/shiftguard/src/connected/exceptions-client.ts`                    |
 | Audit immutability                                      | IAM: `api-bff` only `PutItem` on `audit`; PITR enabled                   |
 | KEV/EPSS revalidation and expiries                      | `services/scheduler` (daily EventBridge)                                 |
-| Reviewed changes to `shiftguard.yml`                    | ADO branch policy + CODEOWNERS on GitHub                                 |
+| Exceptions out of the reach of the repository           | Central registry, and the check of the task on every scan                |
 | External traceability                                   | Security Hub `Workflow.Status = SUPPRESSED` + note with the exception ID |

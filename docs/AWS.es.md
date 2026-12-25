@@ -167,7 +167,7 @@ Con la extensión 1.6 o posterior. Un paso previo descarga las excepciones aprob
     exceptionsDirectory: $(Agent.TempDirectory)/shiftguard-exceptions
 ```
 
-- Las excepciones de `shiftguard.yml` dejan de aplicarse. Antes de activarlo, pide en el portal las que sigan vigentes. Ese archivo solo puede hacer el gate **más estricto**: `exclude`, `tools`, un umbral más permisivo o una severidad más baja tampoco se aplican.
+- Las excepciones de `shiftguard.yml` nunca se aplican (desde la versión 1.8). Pide en el portal las que sigan haciendo falta. Ese archivo solo puede hacer el gate **más estricto**: `exclude`, `tools`, un umbral más permisivo o una severidad más baja tampoco se aplican.
 - **Umbral mínimo:** con AWS no hay uno central. Fija `failOnSeverity` y `tools` en la tarea y exige esa plantilla en los pipelines.
 - `ORGANIZATION` debe estar escrita igual que en el paso de subida: S3 distingue mayúsculas. Si no coincide, el paso falla por permisos.
 - La tarea solo aplica las excepciones si el código escaneado es del repositorio que nombra `Build.Repository.Name`. Cuando otro repositorio dispara el pipeline, esa variable cambia: el log lo dice y no se suprime nada.

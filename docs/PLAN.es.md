@@ -92,7 +92,7 @@ Recomendación: **A**, manteniendo además el hub ligero dentro de Azure DevOps 
 
 ### Decisión clave: excepciones como aceptación formal de riesgo
 
-Las excepciones se **solicitan, aprueban y auditan en el portal** y se reflejan en `shiftguard.yml` mediante un PR. Resumen (detalle en [exception-management.es.md](security/exception-management.es.md)):
+Las excepciones se **solicitan, aprueban y auditan en el portal** y el pipeline las aplica desde el registro central. Resumen (detalle en [exception-management.es.md](security/exception-management.es.md)):
 
 - Tipos: `false-positive`, `remediation-pending`, `risk-acceptance`.
 - Alcance mínimo (fingerprint), sin comodines; siempre con vencimiento según severidad.
@@ -160,7 +160,7 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 - Login con Amazon Cognito y MFA; Entra ID se puede federar después.
 - Dashboard: postura por proyecto/repo, tendencia, top de reglas, tiempo medio de corrección.
 - Explorador de hallazgos con filtros y detalle.
-- Excepciones con el proceso completo de [exception-management.es.md](security/exception-management.es.md): solicitud tipificada, matriz de aprobación de dos niveles, PR a `shiftguard.yml`, verificación de integridad en el pipeline, revalidación KEV/EPSS, avisos de vencimiento, KPIs de riesgo aceptado.
+- Excepciones con el proceso completo de [exception-management.es.md](security/exception-management.es.md): solicitud tipificada, matriz de aprobación de dos niveles, aplicación desde el registro central con comprobación de las aprobaciones en el pipeline, revalidación KEV/EPSS, avisos de vencimiento, KPIs de riesgo aceptado.
 - Políticas por proyecto (severidad de bloqueo, herramientas) también como PR.
 - Enlace a "Escanear ahora" del hub, donde el usuario ya tiene su identidad de Azure DevOps.
 - Auditoría: quién hizo qué y cuándo.
@@ -216,20 +216,20 @@ Marcos de referencia: **NIST SSDF (SP 800-218)** para el ciclo de desarrollo, **
 
 ### 4.1 Modelo de amenazas (STRIDE resumido)
 
-| Activo / flujo                    | Amenaza                                             | Control                                                                                                                                                                 |
-| --------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Binarios de escáneres descargados | Tampering (binario malicioso)                       | Versión fija + SHA-256 en `tools.lock.json`; falla si no coincide; descarga solo por HTTPS desde releases oficiales                                                     |
-| Ejecución de escáneres            | Inyección de comandos vía inputs o `shiftguard.yml` | `ToolRunner` con argumentos en arreglo, nunca shell; validación estricta con zod; lista blanca de herramientas                                                          |
-| SARIF generado                    | Contenido no confiable (mensajes, rutas, URIs)      | La UI nunca usa `dangerouslySetInnerHTML`; texto plano; enlaces solo `https` hacia el repo; límites de tamaño; rechazo de rutas con `..`                                |
-| `shiftguard.yml`                  | Elevación (alguien se auto-aprueba una excepción)   | Cambios por PR con revisores obligatorios y CODEOWNERS; en modo Connected la tarea verifica cada excepción contra el registro central; vencimiento máximo por severidad |
-| Pestaña / hub en ADO              | Exceso de permisos                                  | Solo `vso.build` (y `vso.build_execute` en Fase 2); token de corta duración del SDK; sin PAT                                                                            |
-| Pipeline → AWS                    | Robo de llaves                                      | OIDC con rol IAM restringido por `sub` (org/proyecto/service connection); permisos solo `s3:PutObject` en un prefijo                                                    |
-| Portal: sesión                    | Robo de tokens (XSS)                                | Patrón **BFF**: tokens solo en el servidor; navegador recibe cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-`; CSP estricta                                    |
-| Portal: API                       | Acceso indebido (IDOR, BOLA)                        | Autorización por recurso en cada endpoint; roles de Entra (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); pruebas de autorización automatizadas      |
-| Portal: CSRF                      | Acciones no deseadas                                | `SameSite=Strict` + token anti-CSRF en mutaciones + verificación de `Origin`                                                                                            |
-| Excepciones                       | Repudio                                             | Tabla de auditoría de solo inserción; IAM sin `DeleteItem/UpdateItem` sobre ella; logs en CloudWatch con retención                                                      |
-| API pública                       | Denegación de servicio / abuso de costo             | Throttling de API Gateway, límites de tamaño, concurrencia reservada en Lambda, alarma de presupuesto AWS                                                               |
-| Datos en reposo                   | Divulgación                                         | S3 y DynamoDB cifrados con KMS; bloqueo de acceso público; CloudFront con OAC (el bucket nunca es público)                                                              |
+| Activo / flujo                    | Amenaza                                             | Control                                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Binarios de escáneres descargados | Tampering (binario malicioso)                       | Versión fija + SHA-256 en `tools.lock.json`; falla si no coincide; descarga solo por HTTPS desde releases oficiales                                                |
+| Ejecución de escáneres            | Inyección de comandos vía inputs o `shiftguard.yml` | `ToolRunner` con argumentos en arreglo, nunca shell; validación estricta con zod; lista blanca de herramientas                                                     |
+| SARIF generado                    | Contenido no confiable (mensajes, rutas, URIs)      | La UI nunca usa `dangerouslySetInnerHTML`; texto plano; enlaces solo `https` hacia el repo; límites de tamaño; rechazo de rutas con `..`                           |
+| `shiftguard.yml`                  | Elevación (alguien se auto-aprueba una excepción)   | El archivo solo puede endurecer el gate; la tarea aplica solo excepciones del registro central y verifica quién las aprobó; vencimiento máximo por severidad       |
+| Pestaña / hub en ADO              | Exceso de permisos                                  | Solo `vso.build` (y `vso.build_execute` en Fase 2); token de corta duración del SDK; sin PAT                                                                       |
+| Pipeline → AWS                    | Robo de llaves                                      | OIDC con rol IAM restringido por `sub` (org/proyecto/service connection); permisos solo `s3:PutObject` en un prefijo                                               |
+| Portal: sesión                    | Robo de tokens (XSS)                                | Patrón **BFF**: tokens solo en el servidor; navegador recibe cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-`; CSP estricta                               |
+| Portal: API                       | Acceso indebido (IDOR, BOLA)                        | Autorización por recurso en cada endpoint; roles de Entra (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); pruebas de autorización automatizadas |
+| Portal: CSRF                      | Acciones no deseadas                                | `SameSite=Strict` + token anti-CSRF en mutaciones + verificación de `Origin`                                                                                       |
+| Excepciones                       | Repudio                                             | Tabla de auditoría de solo inserción; IAM sin `DeleteItem/UpdateItem` sobre ella; logs en CloudWatch con retención                                                 |
+| API pública                       | Denegación de servicio / abuso de costo             | Throttling de API Gateway, límites de tamaño, concurrencia reservada en Lambda, alarma de presupuesto AWS                                                          |
+| Datos en reposo                   | Divulgación                                         | S3 y DynamoDB cifrados con KMS; bloqueo de acceso público; CloudFront con OAC (el bucket nunca es público)                                                         |
 
 El modelo completo, con diagramas de flujo de datos y fronteras de confianza, se escribe en la Fase 0 y se revisa al cierre de cada fase.
 
@@ -303,7 +303,7 @@ ShiftGuard/
 │  ├─ security/             # threat-model.md, controls.md
 │  └─ images/
 ├─ azure-pipelines.yml      # CI/CD de ShiftGuard
-├─ shiftguard.yml           # política del auto-escaneo (excluye demo/**)
+├─ shiftguard.yml           # política del auto-escaneo
 ├─ vss-extension.json
 ├─ overview.md
 ├─ SECURITY.md, CONTRIBUTING.md, LICENSE, README.md, README.es.md

@@ -58,8 +58,8 @@ export interface ScanReport {
     exclude: string[];
     sources: EffectivePolicy['sources'];
     configFile: string | null;
-    /** Where the exceptions came from. Missing in reports older than 1.6: means "file". */
-    governance?: GovernanceMode;
+    /** Where the exceptions came from. Missing without a registry; `file` is of reports older than 1.8. */
+    governance?: GovernanceMode | 'file';
   };
   summary: Summary & { excluded: number };
   tools: ToolRun[];

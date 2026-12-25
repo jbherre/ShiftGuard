@@ -18,7 +18,8 @@ import {
 } from '../requests/exception-request.js';
 import { SEVERITIES } from '../severity/severity.js';
 
-export const GOVERNANCE_MODES = ['file', 'azure-devops', 'aws'] as const;
+/** Where approved exceptions are kept. None is inside the repository that they are about. */
+export const GOVERNANCE_MODES = ['azure-devops', 'aws'] as const;
 export type GovernanceMode = (typeof GOVERNANCE_MODES)[number];
 
 export const CONFIG_REPOSITORY = 'shiftguard-config';

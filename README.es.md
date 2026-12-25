@@ -64,7 +64,7 @@ excepción.
 
 ### Para todo el proyecto
 
-El hub compara los pipelines y simula otra política antes de cambiar `shiftguard.yml`.
+El hub compara los pipelines y simula otra política antes de cambiar la tuya.
 
 ![Hub del proyecto con el simulador de política, tema oscuro](docs/images/hub-dark.png)
 
@@ -84,7 +84,7 @@ flowchart LR
     subgraph ado[Azure DevOps]
         task[Tarea ShiftGuard@1] --> scan[Trivy, Checkov,<br/>Gitleaks, Opengrep]
         scan -- SARIF --> norm[Normaliza]
-        norm --> policy[Política y excepciones<br/>shiftguard.yml]
+        norm --> policy[Política y<br/>excepciones aprobadas]
         policy --> gate{Gate de severidad}
         gate --> views[Pestaña, hub<br/>y comentario en el PR]
     end
@@ -107,8 +107,8 @@ flowchart LR
 3. **Normalización.** Los resultados pasan a un solo modelo, con una sola escala de severidad.
    Los fingerprints sobreviven a cambios de línea, así que las excepciones no se rompen cuando
    el código se mueve.
-4. **Política.** Se aplican las exclusiones, los ajustes de severidad y las excepciones de
-   `shiftguard.yml`, o de un registro donde [otra persona las aprobó](#excepciones-con-aprobación-opcional).
+4. **Política.** `shiftguard.yml` puede hacerla más estricta. Las excepciones salen solo de un
+   registro central, donde [otra persona las aprobó](#excepciones-con-aprobación-opcional).
 5. **Gate.** El build falla si hay hallazgos con severidad igual o mayor al umbral. Si un
    escáner no puede correr, el gate **falla cerrado** (_fail-closed_).
 6. **Publicación.** Se publican:
@@ -140,7 +140,7 @@ steps:
 | `tools`                | de `shiftguard.yml`, si no `auto` | `auto` (cada escáner corre solo si el repo tiene archivos para él) o lista separada por comas: `trivy`, `checkov`, `gitleaks`, `opengrep` |
 | `failOnSeverity`       | de `shiftguard.yml`, si no `high` | `critical`, `high`, `medium` o `none` (solo reporta)                                                                                      |
 | `configFile`           | `shiftguard.yml` si existe        | Archivo de política, relativo a la raíz del repositorio                                                                                   |
-| `governance`           | `file`                            | De dónde salen las excepciones aprobadas: `file`, `azure-devops` o `aws` (ver abajo)                                                      |
+| `governance`           | `none`                            | Registro de excepciones aprobadas: `none`, `azure-devops` o `aws` (ver abajo)                                                             |
 | `exceptionsDirectory`  | vacío                             | Con `aws`: carpeta donde un paso anterior dejó las excepciones aprobadas                                                                  |
 | `pullRequest`          | `comment-and-status`              | En builds de PR de Azure Repos: `comment-and-status`, `status` u `off` (ver abajo)                                                        |
 | `language`             | `en`                              | Idioma del resumen del run y del comentario y el estado del pull request: `en` o `es`. El log queda en inglés                             |
@@ -167,15 +167,15 @@ Un solo lugar para los pipelines de todos los proyectos, con inicio de sesión, 
 
 ### Excepciones con aprobación (opcional)
 
-Por defecto, las excepciones viven en el `shiftguard.yml` de cada repositorio. Con la entrada `governance` salen de un registro, y la tarea comprueba en cada escaneo quién aprobó cada una:
+Las excepciones nunca viven en el repositorio al que se refieren, porque quien escribe el código podría aprobar las suyas. Se guardan en un registro central, y la tarea comprueba en cada escaneo quién aprobó cada una:
 
-| `governance`   | Dónde se piden y se aprueban                               | Requiere                                     |
-| -------------- | ---------------------------------------------------------- | -------------------------------------------- |
-| `file`         | En `shiftguard.yml`, con los pull requests del repositorio | Nada (por defecto)                           |
-| `azure-devops` | En Azure DevOps, con la extensión ShiftGuard Governance    | Un repositorio `shiftguard-config`, sin nube |
-| `aws`          | En el portal web                                           | El despliegue en AWS                         |
+| `governance`   | Dónde se piden y se aprueban                            | Requiere                                     |
+| -------------- | ------------------------------------------------------- | -------------------------------------------- |
+| `none`         | En ninguna parte: no se aplica ninguna excepción        | Nada (por defecto)                           |
+| `azure-devops` | En Azure DevOps, con la extensión ShiftGuard Governance | Un repositorio `shiftguard-config`, sin nube |
+| `aws`          | En el portal web                                        | El despliegue en AWS                         |
 
-Con un registro, `shiftguard.yml` solo puede hacer el gate más estricto. Guía: [docs/GOVERNANCE-MODES.es.md](docs/GOVERNANCE-MODES.es.md).
+Sin permiso sobre ese registro, nadie puede silenciar un hallazgo. Guía: [docs/GOVERNANCE-MODES.es.md](docs/GOVERNANCE-MODES.es.md).
 
 ### Hub del proyecto
 
@@ -218,31 +218,21 @@ repositorios de GitHub se omiten, porque requerirían una credencial de GitHub.
 ```yaml
 version: 1
 
-tools: auto # o una lista: [trivy, checkov, gitleaks, opengrep]
+failOnSeverity: medium # más estricto que el valor por defecto, high
 opengrep:
   rules: [security/opengrep] # opcional: reglas propias, sumadas al paquete incluido
-failOnSeverity: high
 
-# Globs relativos al repositorio. Los hallazgos en estos archivos se descartan y cuentan como "excluded".
-exclude:
-  - 'tests/fixtures/**'
-
-# Hace una regla más estricta o más laxa en este repositorio.
+# Hace una regla más severa en este repositorio.
 severityOverrides:
   CKV_DOCKER_7: high
-
-# Cada excepción es una decisión formal y con vencimiento.
-exceptions:
-  - id: EXC-2026-0001
-    type: risk-acceptance # false-positive | remediation-pending | risk-acceptance
-    scope: # exactamente uno: fingerprint | rule + path | rule + package
-      rule: CKV_AWS_24
-      path: terraform/main.tf
-    reason: 'Bastion accesible solo por la VPN corporativa (control compensatorio)'
-    approvedBy: [security.lead, risk.owner]
-    ticket: https://dev.azure.com/org/project/_workitems/edit/123
-    expires: 2027-02-28
 ```
+
+Este archivo es del repositorio, así que quien escribe el código puede cambiarlo. Por eso solo puede
+hacer el gate **más estricto**. La tarea ignora, y lo dice en el log, cualquier `exceptions`, `exclude`,
+lista de `tools`, severidad más baja o umbral más permisivo que el valor por defecto.
+
+Las carpetas que no cuentan en todo un proyecto, y su umbral mínimo, van en el repositorio central
+([docs/GOVERNANCE-MODES.es.md](docs/GOVERNANCE-MODES.es.md#2-repositorio-de-configuración)).
 
 ### Reglas de las excepciones
 
@@ -257,9 +247,7 @@ Duración máxima de una excepción, según su tipo y la severidad del hallazgo:
 - El alcance no admite comodines. Los secretos solo se pueden exceptuar como `false-positive`.
 - Las excepciones **vencen**: después de `expires`, el hallazgo vuelve a bloquear. La pestaña y
   el resumen avisan 14 días antes.
-- Las excepciones viven en el repositorio, así que **se aprueban en un pull request**. Para eso,
-  usa políticas de rama y `CODEOWNERS` sobre `shiftguard.yml`.
-- La pestaña ofrece una entrada lista para pegar, limitada al fingerprint del hallazgo.
+- Quien pide una excepción no la aprueba y, una vez aprobada, el **siguiente escaneo la aplica solo**.
 - Los hallazgos suprimidos siguen visibles, con el ID de la excepción, quién la aprobó y cuándo vence.
 
 Proceso completo: [docs/security/exception-management.es.md](docs/security/exception-management.es.md).

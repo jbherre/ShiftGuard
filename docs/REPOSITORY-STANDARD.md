@@ -91,11 +91,11 @@ All requests share one engine: draft → sent → in review → approved → app
 
 ### GitOps for what is created, with the portal as the entry point
 
-| What                                              | Where the truth lives                                 | Why                                                                                |
-| ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Repositories, branches, pipelines and permissions | Git: `ado-platform` repository, with Terraform        | It is reviewed before applying, it can be reverted and manual changes are detected |
-| Requests and approvals                            | Portal database                                       | They are a process with states, queues and expiry; Git does not serve for that     |
-| Exceptions                                        | Database, and copied to `shiftguard.yml` through a PR | The pipeline reads them from the repository and checks them against the record     |
+| What                                              | Where the truth lives                          | Why                                                                                |
+| ------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Repositories, branches, pipelines and permissions | Git: `ado-platform` repository, with Terraform | It is reviewed before applying, it can be reverted and manual changes are detected |
+| Requests and approvals                            | Portal database                                | They are a process with states, queues and expiry; Git does not serve for that     |
+| Exceptions                                        | Central registry: `shiftguard-config` or AWS   | The pipeline reads them from the registry and checks who approved them             |
 
 The person asking fills in a form; they do not need to know Git, YAML or Terraform.
 

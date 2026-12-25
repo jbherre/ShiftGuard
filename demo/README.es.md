@@ -4,7 +4,7 @@
 
 ⚠️ **Todo lo que hay en esta carpeta es inseguro a propósito.** Existe para mostrar cómo ShiftGuard detecta,
 reporta y bloquea hallazgos reales. Nunca lo despliegues. Está excluido del escaneo del propio ShiftGuard
-(`/shiftguard.yml`) y no contiene secretos reales.
+(`scripts/scan-self.mjs`) y no contiene secretos reales.
 
 | Archivo | Qué está mal |
 |---|---|

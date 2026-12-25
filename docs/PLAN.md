@@ -92,7 +92,7 @@ Recommendation: **A**, while also keeping the light hub inside Azure DevOps (tre
 
 ### Key decision: exceptions as formal risk acceptance
 
-Exceptions are **requested, approved and audited in the portal** and reflected in `shiftguard.yml` through a PR. Summary (detail in [exception-management.md](security/exception-management.md)):
+Exceptions are **requested, approved and audited in the portal** and applied by the pipeline from the central registry. Summary (detail in [exception-management.md](security/exception-management.md)):
 
 - Types: `false-positive`, `remediation-pending`, `risk-acceptance`.
 - Minimum scope (fingerprint), no wildcards; always with an expiry based on severity.
@@ -160,7 +160,7 @@ Each phase ends with a working demo and a `vX.Y.0` tag.
 - Login with Amazon Cognito and MFA; Entra ID can be federated later.
 - Dashboard: posture by project/repo, trend, top rules, mean time to fix.
 - Findings explorer with filters and detail.
-- Exceptions with the full process of [exception-management.md](security/exception-management.md): typed request, two-level approval matrix, PR to `shiftguard.yml`, integrity check in the pipeline, KEV/EPSS revalidation, expiry warnings, accepted risk KPIs.
+- Exceptions with the full process of [exception-management.md](security/exception-management.md): typed request, two-level approval matrix, application from the central registry with a check of the approvals in the pipeline, KEV/EPSS revalidation, expiry warnings, accepted risk KPIs.
 - Policies per project (blocking severity, tools), also as a PR.
 - Link to "Scan now" in the hub, where the user already has their Azure DevOps identity.
 - Audit: who did what and when.
@@ -216,20 +216,20 @@ Reference frameworks: **NIST SSDF (SP 800-218)** for the development lifecycle, 
 
 ### 4.1 Threat model (STRIDE summary)
 
-| Asset / flow                | Threat                                               | Control                                                                                                                                                                  |
-| --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Downloaded scanner binaries | Tampering (malicious binary)                         | Pinned version + SHA-256 in `tools.lock.json`; fails on mismatch; download only over HTTPS from official releases                                                        |
-| Scanner execution           | Command injection through inputs or `shiftguard.yml` | `ToolRunner` with arguments as an array, never a shell; strict validation with zod; allow list of tools                                                                  |
-| Generated SARIF             | Untrusted content (messages, paths, URIs)            | The UI never uses `dangerouslySetInnerHTML`; plain text; only `https` links to the repo; size limits; paths with `..` rejected                                           |
-| `shiftguard.yml`            | Elevation (someone self-approves an exception)       | Changes through PRs with mandatory reviewers and CODEOWNERS; in Connected mode the task verifies each exception against the central registry; maximum expiry by severity |
-| Tab / hub in ADO            | Excess permissions                                   | Only `vso.build` (and `vso.build_execute` in Phase 2); short-lived SDK token; no PAT                                                                                     |
-| Pipeline → AWS              | Key theft                                            | OIDC with an IAM role restricted by `sub` (org/project/service connection); only `s3:PutObject` permission on one prefix                                                 |
-| Portal: session             | Token theft (XSS)                                    | **BFF** pattern: tokens only on the server; the browser gets an `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-` cookie; strict CSP                                    |
-| Portal: API                 | Improper access (IDOR, BOLA)                         | Per-resource authorization on every endpoint; Entra roles (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); automated authorization tests               |
-| Portal: CSRF                | Unwanted actions                                     | `SameSite=Strict` + anti-CSRF token on mutations + `Origin` check                                                                                                        |
-| Exceptions                  | Repudiation                                          | Insert-only audit table; IAM with no `DeleteItem/UpdateItem` on it; logs in CloudWatch with retention                                                                    |
-| Public API                  | Denial of service / cost abuse                       | API Gateway throttling, size limits, reserved concurrency in Lambda, AWS budget alarm                                                                                    |
-| Data at rest                | Disclosure                                           | S3 and DynamoDB encrypted with KMS; public access block; CloudFront with OAC (the bucket is never public)                                                                |
+| Asset / flow                | Threat                                               | Control                                                                                                                                                       |
+| --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Downloaded scanner binaries | Tampering (malicious binary)                         | Pinned version + SHA-256 in `tools.lock.json`; fails on mismatch; download only over HTTPS from official releases                                             |
+| Scanner execution           | Command injection through inputs or `shiftguard.yml` | `ToolRunner` with arguments as an array, never a shell; strict validation with zod; allow list of tools                                                       |
+| Generated SARIF             | Untrusted content (messages, paths, URIs)            | The UI never uses `dangerouslySetInnerHTML`; plain text; only `https` links to the repo; size limits; paths with `..` rejected                                |
+| `shiftguard.yml`            | Elevation (someone self-approves an exception)       | The file can only make the gate stricter; the task applies only exceptions of the central registry and verifies who approved them; maximum expiry by severity |
+| Tab / hub in ADO            | Excess permissions                                   | Only `vso.build` (and `vso.build_execute` in Phase 2); short-lived SDK token; no PAT                                                                          |
+| Pipeline → AWS              | Key theft                                            | OIDC with an IAM role restricted by `sub` (org/project/service connection); only `s3:PutObject` permission on one prefix                                      |
+| Portal: session             | Token theft (XSS)                                    | **BFF** pattern: tokens only on the server; the browser gets an `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-` cookie; strict CSP                         |
+| Portal: API                 | Improper access (IDOR, BOLA)                         | Per-resource authorization on every endpoint; Entra roles (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); automated authorization tests    |
+| Portal: CSRF                | Unwanted actions                                     | `SameSite=Strict` + anti-CSRF token on mutations + `Origin` check                                                                                             |
+| Exceptions                  | Repudiation                                          | Insert-only audit table; IAM with no `DeleteItem/UpdateItem` on it; logs in CloudWatch with retention                                                         |
+| Public API                  | Denial of service / cost abuse                       | API Gateway throttling, size limits, reserved concurrency in Lambda, AWS budget alarm                                                                         |
+| Data at rest                | Disclosure                                           | S3 and DynamoDB encrypted with KMS; public access block; CloudFront with OAC (the bucket is never public)                                                     |
 
 The full model, with data flow diagrams and trust boundaries, is written in Phase 0 and reviewed at the end of each phase.
 
@@ -303,7 +303,7 @@ ShiftGuard/
 │  ├─ security/             # threat-model.md, controls.md
 │  └─ images/
 ├─ azure-pipelines.yml      # ShiftGuard CI/CD
-├─ shiftguard.yml           # self-scan policy (excludes demo/**)
+├─ shiftguard.yml           # self-scan policy
 ├─ vss-extension.json
 ├─ overview.md
 ├─ SECURITY.md, CONTRIBUTING.md, LICENSE, README.md, README.es.md

@@ -3,7 +3,7 @@
 **English** · [Español](#en-español)
 
 **Shift-left security for Azure Pipelines.** One task runs the scanners, merges their results
-into a single SARIF, applies your policy and exceptions from `shiftguard.yml`, and gates the
+into a single SARIF, applies your policy and the exceptions approved in a central registry, and gates the
 build by severity. Every run gets a **ShiftGuard** tab to explore the findings.
 
 > Preview. Linux agents: `ubuntu-latest` (24.04) or any x64 image with glibc 2.38+. Trivy also runs on ARM64.
@@ -19,14 +19,13 @@ build by severity. Every run gets a **ShiftGuard** tab to explore the findings.
 - **A severity gate:** fail on `critical`, `high` or `medium`, or `none` to only report.
   If a scanner cannot run, the gate fails closed.
 - **Exceptions with control:** each exception has a type, a reason, approvers, a ticket and an
-  expiry date. It is approved in a pull request, and it expires automatically. Suppressed
+  expiry date. Other people approve it in a central registry, and it expires automatically. Suppressed
   findings stay visible.
 - **A project hub (ShiftGuard → Overview):** the latest gate of every pipeline, trends by
   severity, a policy simulator, scanner freshness, the most frequent weaknesses (CWE) with
   training links, and "Scan now" to queue a pipeline.
 - **A findings tab on every run:** what stopped the build, file by file, and which fixes open
-  the gate. Search and filters, the smallest upgrade that fixes each vulnerability, and an
-  exception request ready to paste. In English and Spanish.
+  the gate. Search, filters and the smallest upgrade that fixes each vulnerability. In English and Spanish.
 
 ## Quick start
 
@@ -37,24 +36,18 @@ steps:
       failOnSeverity: high # critical | high | medium | none
 ```
 
-Optional `shiftguard.yml` at the repository root:
+Optional `shiftguard.yml` at the repository root. It can only make the gate stricter:
 
 ```yaml
 version: 1
-tools: [trivy, checkov]
-failOnSeverity: high
-exclude: ['tests/fixtures/**']
+failOnSeverity: medium
 severityOverrides:
   CKV_DOCKER_7: high
-exceptions:
-  - id: EXC-2026-0001
-    type: risk-acceptance # false-positive | remediation-pending | risk-acceptance
-    scope: { rule: CKV_AWS_24, path: terraform/main.tf }
-    reason: 'Bastion reachable only through the corporate VPN'
-    approvedBy: [security.lead]
-    ticket: https://dev.azure.com/org/project/_workitems/edit/123
-    expires: 2027-02-28
 ```
+
+To accept a risk, use the **ShiftGuard Governance** extension: exceptions are requested and approved
+by other people in a central repository, and the next scan applies them. No repository can approve
+its own.
 
 ## Security and privacy
 
@@ -87,7 +80,7 @@ en un SARIF, aplica tu política y bloquea el build según la severidad. Cada ru
   aunque cambien las líneas. Se publica como el artefacto `CodeAnalysisLogs`.
 - **Un gate por severidad:** bloquea en `critical`, `high` o `medium`, o usa `none` para solo
   informar. Si un escáner no puede ejecutarse, el gate no aprueba.
-- **Excepciones con control:** cada una tiene tipo, motivo, aprobadores, ticket y fecha de
+- **Excepciones con control:** se aprueban en un registro central, nunca en el propio repositorio. Cada una tiene tipo, motivo, aprobadores, ticket y fecha de
   vencimiento. Vence sola, y los hallazgos suprimidos siguen visibles.
 - **Una sección en el proyecto (ShiftGuard → Overview):** el último gate de cada pipeline, la
   tendencia, un simulador de políticas, las debilidades más frecuentes (CWE) y "Escanear ahora".

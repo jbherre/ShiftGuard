@@ -1,9 +1,6 @@
 # ShiftGuard policy for this repository (the CI scans ShiftGuard with ShiftGuard).
+# What is left out of that scan is in scripts/scan-self.mjs: this file can only be stricter.
 version: 1
 
 tools: auto
 failOnSeverity: high
-
-exclude:
-  - 'demo/**' # intentionally vulnerable sample, scanned by its own pipeline
-  - '**/test/fixtures/**' # scanner output used as test data

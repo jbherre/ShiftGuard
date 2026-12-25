@@ -42,7 +42,7 @@ steps:
 
   # Runs the task exactly as the agent would (inputs as INPUT_* variables). Its logging
   # commands publish the summary, the ShiftGuard tab data and the SARIF artifact.
-  - script: node "$(Build.ArtifactStagingDirectory)/extension/tasks/shiftguard/dist/index.js"
+  - script: node scripts/scan-self.mjs "$(Build.ArtifactStagingDirectory)/extension/tasks/shiftguard"
     displayName: ShiftGuard scan (this repository, task from this build)
     env:
       INPUT_TOOLS: ''

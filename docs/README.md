@@ -38,3 +38,4 @@ New here? Start with the [README](../README.md) ([Español](../README.es.md)).
 | [0012](adr/0012-request-engine.md)                | Request engine, exceptions and audit           |
 | [0013](adr/0013-governance-modes.md)              | Governance with AWS or only with Azure DevOps  |
 | [0014](adr/0014-one-section-in-azure-devops.md)   | One single section in Azure DevOps             |
+| [0015](adr/0015-central-exceptions.md)            | Exceptions only in a central registry          |

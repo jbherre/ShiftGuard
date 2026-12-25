@@ -41,7 +41,7 @@ async function main(): Promise<void> {
           />
         </FullScreen>
       ) : (
-        <BuildView report={report} links={SAMPLE_LINKS} />
+        <BuildView report={report} links={SAMPLE_LINKS} governance />
       )}
     </StrictMode>,
   );

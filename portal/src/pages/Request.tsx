@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { can } from '@shiftguard/core/roles';
 import {
   ApprovalSteps,
-  CopyBlock,
   DecisionPanel,
   Done,
   DraftFacts,
@@ -33,6 +32,9 @@ import { RepositoryName, SeeFinding } from '../open.js';
 import { LeadRow, Page, Waiting } from '../Page.js';
 import { NotFound } from './Pipeline.js';
 
+const GUIDES = 'https://github.com/jbherre/ShiftGuard/blob/main/docs/AWS';
+const APPLY_GUIDE = { en: `${GUIDES}.md`, es: `${GUIDES}.es.md` };
+
 export function RequestPage(): ReactElement | null {
   const { id } = useSearch({ from: '/request' });
   const { data: me } = useQuery(meQuery);
@@ -51,7 +53,7 @@ export function RequestPage(): ReactElement | null {
 function OneRequest(props: { me: Me; request: RequestDetail }): ReactElement {
   const { me, request } = props;
   const { id, target, phase, finding } = request;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const { sent } = useLocation().state;
   // What this person has read: the page asks again on its own, and the text may be another.
@@ -82,6 +84,7 @@ function OneRequest(props: { me: Me; request: RequestDetail }): ReactElement {
   const same = pending && !yours && !request.mine && steps.some((s) => s.by === me.email);
   const asked = request.events.findLast((e) => e.action === 'request-changes');
   const applied = finding?.applied === true;
+  const valid = phase === 'approved' || phase === 'expiring-soon';
   const canRenew =
     finding !== undefined &&
     finding.status !== 'fixed' &&
@@ -108,18 +111,23 @@ function OneRequest(props: { me: Me; request: RequestDetail }): ReactElement {
         </LeadRow>
       }
     >
-      {request.yaml !== undefined && (
+      {valid ? (
         <Section title={t('req.apply')}>
           <div className="apply">
-            {applied ? <p>{t('req.applyDone')}</p> : <Note>{t('req.applyWarn')}</Note>}
-            <p>{t('req.applyHelp')}</p>
-            <div>
-              <CopyBlock text={request.yaml} label="shiftguard.yml" />
-            </div>
+            <p>{t(applied ? 'req.applyDone' : 'req.applyNext')}</p>
+            {!applied && (
+              <p>
+                {t('req.applyNeeds')}{' '}
+                <a href={APPLY_GUIDE[i18n.language === 'es' ? 'es' : 'en']} rel="noreferrer">
+                  {t('req.applyGuide')}
+                </a>
+              </p>
+            )}
           </div>
         </Section>
+      ) : (
+        applied && <Note>{t('req.applyEnds')}</Note>
       )}
-      {request.yaml === undefined && applied && <Note>{t('req.removeYaml')}</Note>}
       <div className="two">
         <div className="parts">
           <Section title={t('req.request')}>

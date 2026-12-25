@@ -38,3 +38,4 @@
 | [0012](adr/0012-request-engine.es.md)                | Motor de solicitudes, excepciones y auditoría   |
 | [0013](adr/0013-governance-modes.es.md)              | Gobierno con AWS o solo con Azure DevOps        |
 | [0014](adr/0014-one-section-in-azure-devops.es.md)   | Una sola sección en Azure DevOps                |
+| [0015](adr/0015-central-exceptions.es.md)            | Excepciones solo en un registro central         |

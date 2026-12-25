@@ -381,23 +381,3 @@ function change(
     },
   };
 }
-
-/**
- * The entry for shiftguard.yml. It names roles, not people: the file may be public, and the id
- * leads to who approved it. A JSON string is also a YAML one, whatever it contains.
- */
-export function toYaml({ id, draft, target, approvals }: ExceptionRequest): string {
-  const roles = approvals.map((a) => (a.stage === 'security' ? 'SecurityApprover' : 'RiskOwner'));
-  return [
-    'exceptions:',
-    `  - id: ${id}`,
-    `    type: ${draft.type}`,
-    '    scope:',
-    `      fingerprint: ${JSON.stringify(target.fingerprint)}`,
-    `    reason: ${JSON.stringify(draft.reason)}`,
-    `    approvedBy: [${roles.join(', ')}]`,
-    ...('ticket' in draft ? [`    ticket: ${JSON.stringify(draft.ticket)}`] : []),
-    `    expires: ${JSON.stringify(draft.expires)}`,
-    '',
-  ].join('\n');
-}

@@ -210,7 +210,6 @@ describe('life of a request', () => {
     expect((await t.detail('risk', ONE)).actions).toEqual([]);
 
     expect(await t.decision('sec', ONE, 1, 'approve')).toEqual(saved(2, 'pending-risk'));
-    expect((await t.detail('risk', ONE)).yaml).toBeUndefined();
     expect(await t.decision('sec2', ONE, 2, 'approve')).toEqual(refused(403, 'forbidden'));
     expect(await t.decision('risk', ONE, 2, 'approve')).toEqual(saved(3, 'approved'));
 
@@ -224,9 +223,7 @@ describe('life of a request', () => {
         { action: 'approve', from: 'pending-risk', to: 'approved' },
       ],
     });
-    expect(end.yaml).toContain(`id: ${ONE}`);
     expect(await t.decision('risk', ONE, 3, 'revoke')).toEqual(saved(4, 'revoked'));
-    expect((await t.detail('dev', ONE)).yaml).toBeUndefined();
   });
 
   it('refuses the own request and a second approval by the same person', async () => {

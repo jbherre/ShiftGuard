@@ -90,9 +90,11 @@ describe('severity resolution', () => {
     );
   });
 
-  it('prefers shiftguard.yml overrides over everything', () => {
-    const { findings } = normalizeSarif(log, { severityOverrides: { R1: 'low' } });
-    expect(findings[0]).toMatchObject({ severity: 'low', severitySource: 'override' });
+  it('lets shiftguard.yml make a finding more severe, and never less', () => {
+    const { findings } = normalizeSarif(log, { severityOverrides: { R1: 'critical' } });
+    expect(findings[0]).toMatchObject({ severity: 'critical', severitySource: 'override' });
+    const lower = normalizeSarif(log, { severityOverrides: { R1: 'low' } }).findings;
+    expect(lower).toEqual(normalizeSarif(log).findings);
   });
 
   it('prefers the tool label over the numeric score', () => {
