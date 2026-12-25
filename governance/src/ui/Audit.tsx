@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuditTable, Loading, StateBox } from '@shiftguard/design';
 import { audit } from '../events.js';
-import { Title, useErrorText, useHub, useOpenRequest } from './parts.js';
+import { Page, useErrorText, useHub, useOpenRequest } from './parts.js';
 
 export function AuditPage(): ReactElement {
   const { t } = useTranslation();
@@ -23,14 +23,10 @@ export function AuditPage(): ReactElement {
     };
   }, [backend, snapshot]);
   return (
-    <>
-      <div className="stackup">
-        <Title>{t('audit.title')}</Title>
-        <p className="g-lead">{t('gov.auditHelp')}</p>
-        {state !== undefined && 'all' in state && state.requests < state.all && (
-          <p className="muted">{t('gov.auditSome', { n: state.requests, total: state.all })}</p>
-        )}
-      </div>
+    <Page title={t('audit.title')} help={<p>{t('gov.auditHelp')}</p>}>
+      {state !== undefined && 'all' in state && state.requests < state.all && (
+        <p className="muted">{t('gov.auditSome', { n: state.requests, total: state.all })}</p>
+      )}
       {state === undefined ? (
         <Loading />
       ) : 'error' in state ? (
@@ -42,6 +38,6 @@ export function AuditPage(): ReactElement {
       ) : (
         <AuditTable events={state.events} open={open} />
       )}
-    </>
+    </Page>
   );
 }

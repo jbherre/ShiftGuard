@@ -1,19 +1,14 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loading, StateBox } from '@shiftguard/design';
+import { Loading, PageBody, StateBox } from '@shiftguard/design';
 
 /** The dark band with the main message, and the content under it. */
 export function Page(props: { title: string; lead: ReactNode; children: ReactNode }): ReactElement {
   useEffect(() => {
     document.title = `${props.title} | ShiftGuard`;
   }, [props.title]);
-  return (
-    <main id="main" tabIndex={-1}>
-      <div className="band lead">{props.lead}</div>
-      <div className="body">{props.children}</div>
-    </main>
-  );
+  return <PageBody lead={props.lead}>{props.children}</PageBody>;
 }
 
 export function LeadRow(props: { title: ReactNode; children?: ReactNode }): ReactElement {

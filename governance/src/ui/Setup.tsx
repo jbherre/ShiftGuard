@@ -5,6 +5,7 @@ import {
   Badge,
   CopyBlock,
   Done,
+  Icon,
   Loading,
   Note,
   Section,
@@ -14,7 +15,7 @@ import {
 } from '@shiftguard/design';
 import type { Team } from '../ports.js';
 import { CHECKS, createMissing, health, initialize, type Health } from '../setup.js';
-import { Title, useErrorText, useHub } from './parts.js';
+import { Page, useErrorText, useHub } from './parts.js';
 import { Transfer } from './Transfer.js';
 
 const YAML = `resources:
@@ -37,13 +38,19 @@ export function SetupPage(): ReactElement {
   const { backend, snapshot, reload } = useHub();
   const [created, setCreated] = useState(false);
   const { setup, config } = snapshot;
+  const connected = snapshot.pipelines.some((p) => p.governed);
+  const step =
+    setup === 'no-repository'
+      ? 0
+      : setup === 'not-configured'
+        ? 1
+        : setup === 'ready' && !connected
+          ? 2
+          : undefined;
   return (
-    <>
-      <div className="stackup">
-        <Title>{t('gov.nav.setup')}</Title>
-        <p className="g-lead">{t('gov.setupHelp')}</p>
-        {created && <Done>{t('gov.created')}</Done>}
-      </div>
+    <Page title={t('host.nav.setup')} help={<p>{t('gov.setupHelp')}</p>}>
+      {setup !== 'bad-config' && step !== undefined && <Steps current={step} />}
+      {created && <Done>{t('gov.created')}</Done>}
       {setup === 'no-repository' && (
         <StateBox
           icon="doc"
@@ -64,7 +71,7 @@ export function SetupPage(): ReactElement {
             </span>
           }
         >
-          {t('gov.noRepo', { name: CONFIG_REPOSITORY })}
+          {t('gov.noRepo')} <code translate="no">{CONFIG_REPOSITORY}</code>. {t('gov.noRepoWhy')}
         </StateBox>
       )}
       {setup === 'bad-config' && (
@@ -85,7 +92,32 @@ export function SetupPage(): ReactElement {
           <Transfer />
         </>
       )}
-    </>
+    </Page>
+  );
+}
+
+const STEPS = ['repository', 'teams', 'pipelines'] as const;
+
+/** Where the person is and what is left, until the first pipeline uses the exceptions. */
+function Steps(props: { current: number }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <ol className="g-steps" aria-label={t('gov.steps.label')}>
+      {STEPS.map((step, i) => (
+        <li
+          key={step}
+          className={i < props.current ? 'done' : undefined}
+          aria-current={i === props.current ? 'step' : undefined}
+        >
+          <span className="n">{i < props.current ? <Icon name="check" /> : i + 1}</span>
+          <span>
+            <b>{t(`gov.steps.${step}`)}</b>
+            <small>{t(`gov.steps.${step}Help`)}</small>
+            {i < props.current && <span className="vh">{t('gov.steps.done')}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

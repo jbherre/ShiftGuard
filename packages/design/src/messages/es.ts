@@ -651,6 +651,16 @@ export const es: Messages = {
     passTitle: 'Este build pasa la compuerta',
     warnTitle: 'Este build pasa con avisos',
     findings: 'Hallazgos de este build',
+    menu: 'Secciones de ShiftGuard',
+    nav: { overview: 'Resumen', requests: 'Excepciones',
+      findings: 'Hallazgos',
+      audit: 'Auditoría',
+      setup: 'Configuración' },
+    wholeProject: 'Ver todo el proyecto',
+    fullOn: 'Pantalla completa',
+    fullOff: 'Salir de pantalla completa',
+    runTitle: 'Seguridad de esta ejecución',
+    hubTitle: 'Seguridad del proyecto',
     hubHelp:
       'Última ejecución de cada pipeline de este proyecto, sin las validaciones de pull requests.',
     refresh: 'Actualizar',
@@ -698,14 +708,6 @@ export const es: Messages = {
     guide: 'Guía de OWASP',
   },
   gov: {
-    title: 'ShiftGuard Governance',
-    nav: {
-      requests: 'Excepciones',
-      findings: 'Hallazgos',
-      audit: 'Auditoría',
-      setup: 'Configuración',
-    },
-    menu: 'Secciones',
     refresh: 'Actualizar',
     back: 'Volver a las excepciones',
     newButton: 'Solicitar una excepción',
@@ -793,8 +795,19 @@ export const es: Messages = {
     setupHelp:
       'Las excepciones se guardan en un repositorio de este proyecto. No se crea nada en ninguna nube.',
     noRepoTitle: 'Primero, crea el repositorio',
-    noRepo:
-      'Crea un repositorio vacío llamado {{name}} en este proyecto. Esta extensión no pide el permiso de crear repositorios.',
+    noRepo: 'En Repos, abre la lista de repositorios, elige New repository y ponle el nombre',
+    noRepoWhy:
+      'Deja sin marcar "Add a README". Esta extensión no pide el permiso para crear repositorios.',
+    steps: {
+      label: 'Pasos para empezar',
+      done: 'Listo',
+      repository: 'Crea el repositorio',
+      repositoryHelp: 'Guarda las excepciones y su historial.',
+      teams: 'Elige quién aprueba',
+      teamsHelp: 'Dos equipos que ya tengas. Las protecciones se crean solas.',
+      pipelines: 'Conecta un pipeline',
+      pipelinesHelp: 'Copia unas líneas en tu YAML.',
+    },
     noRepoOpen: 'Abrir Repos',
     noRepoDone: 'Ya lo creé',
     badConfig:

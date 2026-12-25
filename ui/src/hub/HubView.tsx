@@ -1,9 +1,18 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
+  HostFrame,
   LaneName,
   Lanes,
+  PageBody,
   PipelineTable,
   Roll,
   Section,
@@ -32,6 +41,7 @@ export interface HubProps {
   /** Queues the pipeline; resolves to the new run's link. */
   onQueue: (definitionId: number) => Promise<string | undefined>;
   onRefresh: () => void;
+  menu?: ReactNode;
 }
 
 const DAYS = 60;
@@ -62,10 +72,17 @@ export function HubView(props: HubProps): ReactElement {
     };
   });
   return (
-    <div className="host">
-      <main>
-        <section>
-          <div className="sec-h">
+    <HostFrame
+      menu={props.menu}
+      end={
+        <button type="button" className="btn sec sm" onClick={props.onRefresh}>
+          {t('host.refresh')}
+        </button>
+      }
+    >
+      <PageBody
+        lead={
+          <div className="lead-row">
             <h1>
               {stopped === 0 ? (
                 t('state.allPassTitle')
@@ -77,11 +94,11 @@ export function HubView(props: HubProps): ReactElement {
                 </>
               )}
             </h1>
-            <button type="button" className="btn sec sm" onClick={props.onRefresh}>
-              {t('host.refresh')}
-            </button>
+            <p>{t('host.hubHelp')}</p>
           </div>
-          <p className="muted">{t('host.hubHelp')}</p>
+        }
+      >
+        <section>
           {errors.length > 0 && (
             <p className="alert" role="status">
               {t('host.unread', { list: errors.slice(0, 3).join('; ') })}{' '}
@@ -102,9 +119,9 @@ export function HubView(props: HubProps): ReactElement {
           <Freshness pipelines={pipelines} pinned={props.pinned} />
           <Learning pipelines={pipelines} />
         </div>
-      </main>
+      </PageBody>
       <TipLayer />
-    </div>
+    </HostFrame>
   );
 }
 

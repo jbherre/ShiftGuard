@@ -178,7 +178,7 @@ Con un registro, `shiftguard.yml` solo puede hacer el gate más estricto. Guía:
 
 ### Hub del proyecto
 
-**Pipelines → ShiftGuard** muestra el último resultado de cada pipeline del proyecto que usa ShiftGuard (sin validaciones de PR), leído de los reportes de los builds recientes:
+**ShiftGuard**, en el menú del proyecto, lo reúne todo: Overview y, con la extensión ShiftGuard Governance, Exceptions, Findings, Audit y Setup ([ADR 0014](docs/adr/0014-one-section-in-azure-devops.md)). Abre en pantalla completa, con un botón para salir. **Overview** muestra el último resultado de cada pipeline del proyecto que usa ShiftGuard (sin validaciones de PR), leído de los reportes de los builds recientes:
 
 - **Overview:** gate, hallazgos bloqueantes y conteos por severidad de cada pipeline, con **Scan now** para encolar un build en la rama por defecto (tras confirmar).
 - **Trends:** hallazgos activos por severidad y día, de un pipeline o de todo el proyecto.

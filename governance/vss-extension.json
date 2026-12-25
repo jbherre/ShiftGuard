@@ -21,6 +21,7 @@
     "repository": { "uri": "https://github.com/jbherre/ShiftGuard" }
   },
   "repository": { "type": "git", "uri": "https://github.com/jbherre/ShiftGuard" },
+  "demands": ["extension/jcbherre.shiftguard"],
   "scopes": ["vso.build", "vso.code_write", "vso.project"],
   "files": [
     { "path": "hub", "addressable": true },
@@ -30,12 +31,49 @@
     {
       "id": "governance-hub",
       "type": "ms.vss-web.hub",
-      "description": "Security exceptions of the project: requests, approvals, audit and setup",
-      "targets": ["ms.vss-code-web.code-hub-group"],
+      "description": "Security exceptions of the project: requests and approvals",
+      "targets": ["jcbherre.shiftguard.shiftguard-section"],
       "properties": {
-        "name": "ShiftGuard Governance",
+        "name": "Exceptions",
+        "order": 2,
         "uri": "hub/index.html",
-        "icon": { "light": "images/icon.png", "dark": "images/icon.png" }
+        "iconName": "EntitlementPolicy"
+      }
+    },
+    {
+      "id": "governance-findings",
+      "type": "ms.vss-web.hub",
+      "description": "Findings of the latest scans, to request an exception",
+      "targets": ["jcbherre.shiftguard.shiftguard-section"],
+      "properties": {
+        "name": "Findings",
+        "order": 3,
+        "uri": "hub/index.html",
+        "iconName": "Bug"
+      }
+    },
+    {
+      "id": "governance-audit",
+      "type": "ms.vss-web.hub",
+      "description": "Who requested, approved or revoked each exception, and when",
+      "targets": ["jcbherre.shiftguard.shiftguard-section"],
+      "properties": {
+        "name": "Audit",
+        "order": 4,
+        "uri": "hub/index.html",
+        "iconName": "History"
+      }
+    },
+    {
+      "id": "governance-setup",
+      "type": "ms.vss-web.hub",
+      "description": "Guided setup of the exceptions",
+      "targets": ["jcbherre.shiftguard.shiftguard-section"],
+      "properties": {
+        "name": "Setup",
+        "order": 5,
+        "uri": "hub/index.html",
+        "iconName": "Settings"
       }
     }
   ]

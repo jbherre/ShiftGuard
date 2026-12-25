@@ -1,58 +1,72 @@
-/* Inside Azure DevOps its typeface and blue win; the rest of the system does not change. */
-/* Dentro de Azure DevOps mandan su tipografía y su azul; el resto del sistema no cambia. */
+/* Inside Azure DevOps: the same look as the portal, with less room around it, because Azure DevOps
+   already puts its own header and menu. The theme, light or dark, is the one chosen there. */
 .host {
-  --sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --act: #0067b8;
-  --act-hover: #004e8c;
-  --sel: #e3eff9;
-  --ink: #1b1a19;
-  --ink2: #5a5856;
-  --line: #dfdedc;
-  --line2: #94918e;
-  --soft: #f6f5f4;
-  font-family: var(--sans);
-}
-:root[data-theme='dark'] .host {
-  --page: #1b1a19;
-  --soft: #252423;
-  --raise: #252423;
-  --act: #6cb8f6;
-  --act-hover: #9bd0fa;
-  --on-act: #0b2338;
-  --sel: #22394d;
-  --ink: #f3f2f1;
-  --ink2: #bebbb8;
-  --line: #3b3a39;
-  --line2: #797775;
-}
-.host h1,
-.host h2 {
-  font-stretch: 100%;
-  letter-spacing: 0;
-}
-.host h1 {
-  font-size: clamp(22px, 2.4vw, 28px);
-  max-width: none;
-}
-.host {
+  --gut: clamp(16px, 2.5vw, 40px);
+  min-height: 100vh;
   background: var(--page);
   color: var(--ink);
-  font-size: 14px;
-  min-height: 100vh;
 }
-.host main {
-  padding: 24px 24px 72px;
-  gap: 36px;
+.host h1 {
+  max-width: 32ch;
+  font-size: clamp(24px, 2.6vw, 36px);
+}
+.host .top {
+  height: 56px;
+  gap: clamp(12px, 2vw, 32px);
+}
+.host .lead {
+  padding-block: clamp(20px, 2.4vw, 32px) clamp(24px, 2.6vw, 36px);
+}
+.host .lead-row p {
+  max-width: 60ch;
+}
+.host .body {
   max-width: 1500px;
+  padding-block: clamp(24px, 2.4vw, 36px) 72px;
+  gap: clamp(32px, 3.4vw, 48px);
 }
-.host .f input,
-.host .f select {
-  min-height: 36px;
-  font-size: 14px;
+.host .end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
-.host .tog span {
-  min-height: 36px;
+.host .menu {
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.host td {
-  padding-block: 10px;
+.host .full {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.host .menu > * {
+  flex: none;
+}
+/* The menu goes to its own row: a second bar at the bottom would cover the page of Azure DevOps. */
+@media (max-width: 900px) {
+  .host .top:has(.menu) {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 0 12px;
+    padding-top: 8px;
+  }
+  .host .top:has(.menu) .brand {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: clamp(14px, 4vw, 18px);
+  }
+  .host .full span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .host .menu {
+    order: 1;
+    flex: 1 0 100%;
+    height: 44px;
+    margin-inline: -12px;
+  }
 }

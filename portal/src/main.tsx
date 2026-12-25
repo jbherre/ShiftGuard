@@ -1,6 +1,5 @@
 import './no-eval.js';
-import '@fontsource-variable/archivo/wdth.css';
-import '@fontsource-variable/jetbrains-mono/wght.css';
+import '@shiftguard/design/fonts.css';
 import '@shiftguard/design/styles.css';
 import './portal.css';
 import { QueryClientProvider } from '@tanstack/react-query';

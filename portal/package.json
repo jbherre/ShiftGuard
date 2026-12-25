@@ -16,8 +16,6 @@
     "screenshots": "playwright test -c playwright.screenshots.config.ts"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "5.3.1",
-    "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@shiftguard/core": "0.1.0",
     "@shiftguard/design": "0.1.0",
     "@tanstack/react-query": "5.108.9",

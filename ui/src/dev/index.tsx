@@ -1,5 +1,6 @@
 // Local harness: renders the tab (or the hub with ?view=hub) from a sample report, outside
 // Azure DevOps (no SDK, no auth). ?lang=es and ?theme=dark choose how.
+import '@shiftguard/design/fonts.css';
 import '@shiftguard/design/styles.css';
 import '../host.css';
 import { StrictMode } from 'react';
@@ -7,8 +8,10 @@ import { createRoot } from 'react-dom/client';
 import { startI18n } from '@shiftguard/design';
 import { BuildView } from '../build-tab/BuildView.js';
 import { HubView } from '../hub/HubView.js';
+import { FullScreen, sampleLayout } from '../shared/fullscreen.js';
 import { groupByPipeline, type PipelineRun } from '../shared/hub.js';
 import { parseReport, type Report } from '../shared/report.js';
+import { SAMPLE_LINKS, SectionMenu } from '../shared/section.js';
 
 const LINK = 'https://dev.azure.com/example/_build/results?buildId=1';
 
@@ -23,19 +26,22 @@ async function main(): Promise<void> {
   createRoot(root).render(
     <StrictMode>
       {query.get('view') === 'hub' ? (
-        <HubView
-          pipelines={groupByPipeline(sampleRuns(report))}
-          errors={[]}
-          pinned={{ trivy: '0.77.0', checkov: '3.4.5', gitleaks: '8.30.1', opengrep: '2.2.0' }}
-          onQueue={() =>
-            new Promise((resolve) => {
-              setTimeout(resolve, 600, LINK);
-            })
-          }
-          onRefresh={() => undefined}
-        />
+        <FullScreen layout={sampleLayout()}>
+          <HubView
+            pipelines={groupByPipeline(sampleRuns(report))}
+            errors={[]}
+            pinned={{ trivy: '0.77.0', checkov: '3.4.5', gitleaks: '8.30.1', opengrep: '2.2.0' }}
+            onQueue={() =>
+              new Promise((resolve) => {
+                setTimeout(resolve, 600, LINK);
+              })
+            }
+            onRefresh={() => undefined}
+            menu={<SectionMenu links={SAMPLE_LINKS} current="overview" />}
+          />
+        </FullScreen>
       ) : (
-        <BuildView report={report} />
+        <BuildView report={report} links={SAMPLE_LINKS} />
       )}
     </StrictMode>,
   );

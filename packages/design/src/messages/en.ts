@@ -645,6 +645,13 @@ export const en = {
     passTitle: 'This build passes the gate',
     warnTitle: 'This build passes with warnings',
     findings: 'Findings of this build',
+    menu: 'ShiftGuard sections',
+    nav: { overview: 'Overview', requests: 'Exceptions', findings: 'Findings', audit: 'Audit', setup: 'Setup' },
+    wholeProject: 'See the whole project',
+    fullOn: 'Full screen',
+    fullOff: 'Exit full screen',
+    runTitle: 'Security of this run',
+    hubTitle: 'Security of the project',
     hubHelp: 'Latest run of each pipeline of this project, pull request validations excluded.',
     refresh: 'Refresh',
     unread: 'Some runs could not be read: {{list}}',
@@ -690,9 +697,6 @@ export const en = {
     guide: 'OWASP guide',
   },
   gov: {
-    title: 'ShiftGuard Governance',
-    nav: { requests: 'Exceptions', findings: 'Findings', audit: 'Audit', setup: 'Setup' },
-    menu: 'Sections',
     refresh: 'Refresh',
     back: 'Back to exceptions',
     newButton: 'Request an exception',
@@ -779,8 +783,19 @@ export const en = {
     setupHelp:
       'Exceptions are kept in a repository of this project. Nothing is created in any cloud.',
     noRepoTitle: 'First, create the repository',
-    noRepo:
-      'Create an empty repository named {{name}} in this project. This extension does not ask for the permission to create repositories.',
+    noRepo: 'In Repos, open the list of repositories, choose New repository and name it',
+    noRepoWhy:
+      'Leave "Add a README" unchecked. This extension does not ask for the permission to create repositories.',
+    steps: {
+      label: 'Steps to start',
+      done: 'Done',
+      repository: 'Create the repository',
+      repositoryHelp: 'It keeps the exceptions and their history.',
+      teams: 'Choose who approves',
+      teamsHelp: 'Two teams you already have. The protections are created for you.',
+      pipelines: 'Connect a pipeline',
+      pipelinesHelp: 'Copy a few lines to your YAML.',
+    },
     noRepoOpen: 'Open Repos',
     noRepoDone: 'I created it',
     badConfig:

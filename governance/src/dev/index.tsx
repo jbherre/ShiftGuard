@@ -1,11 +1,14 @@
 // The hub outside Azure DevOps, over the fake in memory: nothing leaves the page.
 // ?lang=es, ?theme=dark, ?as=marco|ines and ?empty choose what to see.
+import '@shiftguard/design/fonts.css';
 import '@shiftguard/design/styles.css';
 import '../../../ui/src/host.css';
 import '../ui/style.css';
 import { createRoot } from 'react-dom/client';
 import { startI18n } from '@shiftguard/design';
+import { FullScreen, sampleLayout } from '../../../ui/src/shared/fullscreen.js';
 import { parseReport } from '../../../ui/src/shared/report.js';
+import { SAMPLE_LINKS } from '../../../ui/src/shared/section.js';
 import { memoryBackend } from '../memory.js';
 import { PEOPLE, TEAMS, sampleBackend } from '../sample.js';
 import { App } from '../ui/App.js';
@@ -22,4 +25,9 @@ const backend = query.has('empty')
   : await sampleBackend(report, new Date());
 backend.become(me);
 const root = document.getElementById('root');
-if (root !== null) createRoot(root).render(<App backend={backend} />);
+if (root !== null)
+  createRoot(root).render(
+    <FullScreen layout={sampleLayout()}>
+      <App backend={backend} section={{ links: SAMPLE_LINKS, opened: 'requests' }} />
+    </FullScreen>,
+  );

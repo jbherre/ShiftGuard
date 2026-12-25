@@ -3,6 +3,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import i18n from 'i18next';
+import { FullScreenContext } from '@shiftguard/design';
+import { linksOf } from '../../ui/src/shared/section.js';
 import { setupDom } from '../../packages/design/test/dom.js';
 import { memoryBackend, type Memory } from '../src/memory.js';
 import { AdoError, type Person } from '../src/ports.js';
@@ -25,12 +27,18 @@ const show = (backend: Memory, as: Person) => {
 const date = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 describe('setting it up', () => {
+  const step = () =>
+    within(screen.getByRole('list', { name: 'Steps to start' }))
+      .getAllByRole('listitem')
+      .find((x) => x.getAttribute('aria-current') === 'step')?.textContent;
+
   it('goes from an empty repository to the four policies', async () => {
     const b = memoryBackend({ me: laura, teams: TEAMS });
     const { onReady } = show(b, laura);
     await click('Open setup');
     expect(onReady).toHaveBeenCalled();
     const security = await screen.findByLabelText('Team that approves for security');
+    expect(step()).toContain('Choose who approves');
     const risk = screen.getByLabelText('Team that accepts the risk');
     await user.selectOptions(security, 'Security');
     await user.selectOptions(risk, 'Security');
@@ -44,6 +52,7 @@ describe('setting it up', () => {
     await screen.findByText('Ready. Exceptions can be requested now.');
     expect(await screen.findAllByText('In place')).toHaveLength(4);
     screen.getByText('High or above');
+    expect(step()).toContain('Connect a pipeline');
     expect(b.policiesNow).toHaveLength(4);
   });
 
@@ -78,6 +87,7 @@ describe('setting it up', () => {
     b.me = me;
     await click('Try again');
     await click('Open setup');
+    expect(step()).toContain('Create the repository');
     expect(screen.getByRole('link', { name: 'Open Repos' }).getAttribute('href')).toEqual(
       'https://dev.azure.com/contoso/Store/_git',
     );
@@ -377,5 +387,39 @@ describe('what can go wrong', () => {
     // What was read before stays on the page.
     expect((await screen.findByRole('alert')).textContent).toContain('HTTP 500');
     screen.getByText(id);
+  });
+});
+
+describe('inside the section of Azure DevOps', () => {
+  const inSection = async (on: boolean) => {
+    const w = await World.start();
+    const open = vi.fn();
+    const links = linksOf('https://dev.azure.com/contoso', 'Store', 'jcbherre', open);
+    w.backend.become(laura);
+    render(
+      <FullScreenContext value={{ on, toggle: vi.fn() }}>
+        <App backend={w.backend} now={NOW} section={{ links, opened: 'findings' }} />
+      </FullScreenContext>,
+    );
+    await screen.findByRole('searchbox');
+    return { open, links };
+  };
+  const follow = (name: string) => user.click(screen.getByRole('link', { name }));
+
+  it('changes in place in full screen, except to the overview', async () => {
+    const { open, links } = await inSection(true);
+    await follow('Setup');
+    await screen.findByRole('heading', { level: 1, name: 'Setup' });
+    expect(open).not.toHaveBeenCalled();
+    await follow('Overview');
+    expect(open).toHaveBeenCalledExactlyOnceWith(links.hrefs.overview);
+  });
+
+  it('opens the page of each entry while the menu of Azure DevOps can be seen', async () => {
+    const { open, links } = await inSection(false);
+    await follow('Audit');
+    expect(open).toHaveBeenCalledExactlyOnceWith(links.hrefs.audit);
+    await follow('Findings');
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });

@@ -35,3 +35,4 @@
 | [0011](adr/0011-shared-interface.md)              | Una sola interfaz para el portal y la extensión |
 | [0012](adr/0012-request-engine.md)                | Motor de solicitudes, excepciones y auditoría   |
 | [0013](adr/0013-governance-modes.md)              | Gobierno con AWS o solo con Azure DevOps        |
+| [0014](adr/0014-one-section-in-azure-devops.md)   | Una sola sección en Azure DevOps                |
