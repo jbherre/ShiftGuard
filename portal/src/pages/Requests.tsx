@@ -121,6 +121,10 @@ export function RequestsPage(): ReactElement {
           )}
         </div>
       )}
+      {/* Also without any: they may come from another installation. */}
+      <p>
+        <Link to="/transfer">{t('transfer.link')}</Link>
+      </p>
     </Page>
   );
 }

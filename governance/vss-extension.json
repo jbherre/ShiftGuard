@@ -1,0 +1,42 @@
+{
+  "manifestVersion": 1,
+  "id": "shiftguard-governance",
+  "publisher": "jcbherre",
+  "version": "1.0.0",
+  "name": "ShiftGuard Governance",
+  "description": "Request, approve and audit security exceptions inside Azure DevOps, with pull requests and branch policies. No cloud account needed.",
+  "public": false,
+  "galleryFlags": ["Preview"],
+  "categories": ["Azure Repos"],
+  "tags": ["security", "devsecops", "governance", "exceptions", "audit"],
+  "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
+  "icons": { "default": "images/icon.png" },
+  "content": {
+    "details": { "path": "overview.md" },
+    "license": { "path": "LICENSE" }
+  },
+  "links": {
+    "getstarted": { "uri": "https://github.com/jbherre/ShiftGuard#readme" },
+    "support": { "uri": "https://github.com/jbherre/ShiftGuard/issues" },
+    "repository": { "uri": "https://github.com/jbherre/ShiftGuard" }
+  },
+  "repository": { "type": "git", "uri": "https://github.com/jbherre/ShiftGuard" },
+  "scopes": ["vso.build", "vso.code_write", "vso.project"],
+  "files": [
+    { "path": "hub", "addressable": true },
+    { "path": "images", "addressable": true }
+  ],
+  "contributions": [
+    {
+      "id": "governance-hub",
+      "type": "ms.vss-web.hub",
+      "description": "Security exceptions of the project: requests, approvals, audit and setup",
+      "targets": ["ms.vss-code-web.code-hub-group"],
+      "properties": {
+        "name": "ShiftGuard Governance",
+        "uri": "hub/index.html",
+        "icon": { "light": "images/icon.png", "dark": "images/icon.png" }
+      }
+    }
+  ]
+}

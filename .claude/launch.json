@@ -18,6 +18,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "-w", "@shiftguard/portal"],
       "port": 5174
+    },
+    {
+      "name": "governance",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "@shiftguard/governance"],
+      "port": 5190
     }
   ]
 }

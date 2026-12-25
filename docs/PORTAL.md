@@ -113,7 +113,9 @@ Un secreto expuesto solo admite falso positivo: si es real, se cambia.
 
 ### Aplicarla
 
-La página de una excepción aprobada muestra el texto para `shiftguard.yml`. Llévalo al repositorio con un pull request: **hasta que se fusione, el build se sigue deteniendo**. El pipeline todavía no comprueba el número contra el portal, así que ese archivo debe tener un revisor obligatorio.
+La página de una excepción aprobada muestra el texto para `shiftguard.yml`. Llévalo al repositorio con un pull request: **hasta que se fusione, el build se sigue deteniendo**. Ese archivo debe tener un revisor obligatorio, porque con `governance: file` el pipeline no comprueba quién aprobó.
+
+Con [`governance: aws`](AWS.md#aplicar-las-excepciones-aprobadas-en-el-portal) no hace falta copiar nada: el pipeline lee las excepciones aprobadas en el portal y comprueba sus aprobaciones.
 
 ## Auditoría
 

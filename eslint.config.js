@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/dist-demo/**',
+      '**/dist-tools/**',
       '**/coverage/**',
       '**/test-results/**',
       '.out/**',
@@ -58,7 +59,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['ui/**/*.{ts,tsx}', 'portal/**/*.{ts,tsx}', 'packages/design/**/*.{ts,tsx}'],
+    files: [
+      'ui/**/*.{ts,tsx}',
+      'portal/**/*.{ts,tsx}',
+      'packages/design/**/*.{ts,tsx}',
+      'governance/**/*.{ts,tsx}',
+    ],
     plugins: { 'react-hooks': reactHooks },
     languageOptions: { globals: { ...globals.browser } },
     rules: {

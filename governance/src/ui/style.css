@@ -1,0 +1,111 @@
+/* Only what the governance hub adds to the shared design. */
+.g-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+.g-nav button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.g-nav button:hover {
+  color: var(--ink);
+}
+.g-nav button[aria-current] {
+  border-color: var(--act);
+  color: var(--ink);
+  font-weight: 600;
+}
+.g-nav .btn.sm {
+  min-height: 36px;
+  margin-left: auto;
+  border: 1px solid var(--act);
+  color: var(--act);
+}
+.host .stackup {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.host .g-lead {
+  max-width: 72ch;
+  color: var(--ink2);
+}
+.host h1:focus {
+  outline: none;
+}
+.g-form {
+  display: grid;
+  gap: 20px;
+  max-width: 560px;
+}
+.g-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.g-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 190px) minmax(0, 1fr);
+  gap: 4px 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.g-plain {
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+.host .act .decide {
+  margin-top: 16px;
+}
+.host .f input[type='file'] {
+  height: auto;
+  padding: 6px;
+}
+.host .parts {
+  display: grid;
+  align-content: start;
+  gap: 28px;
+}
+.host .act {
+  display: grid;
+  gap: 16px;
+}
+.host .row {
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .g-nav {
+    padding: 4px 12px 0;
+  }
+  .g-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .host main {
+    padding-inline: 16px;
+  }
+}
+.g-form.wide {
+  gap: 28px;
+  max-width: 760px;
+}
+.host h3 {
+  margin: 0;
+  font-size: 15px;
+}

@@ -65,6 +65,31 @@ describe('severity resolution', () => {
     results: [{ ruleId: 'R1', ruleIndex: 0, level: 'error', message: { text: 'x' } }],
   });
 
+  it('takes away the folder through which the scanner saw the repository', () => {
+    const at = (uri: string) => ({
+      version: '2.1.0',
+      runs: [
+        {
+          tool: { driver: { name: 'checkov' } },
+          results: [
+            {
+              ruleId: 'R1',
+              message: { text: 'm' },
+              locations: [{ physicalLocation: { artifactLocation: { uri } } }],
+            },
+          ],
+        },
+      ],
+    });
+    // The same finding as when it ran in the repository, so that its exceptions still apply.
+    expect(normalizeSarif(at('link/a/main.tf'), { root: 'link' }).findings).toEqual(
+      normalizeSarif(at('a/main.tf')).findings,
+    );
+    expect(normalizeSarif(at('linked/main.tf'), { root: 'link' }).findings[0]?.file).toBe(
+      'linked/main.tf',
+    );
+  });
+
   it('prefers shiftguard.yml overrides over everything', () => {
     const { findings } = normalizeSarif(log, { severityOverrides: { R1: 'low' } });
     expect(findings[0]).toMatchObject({ severity: 'low', severitySource: 'override' });

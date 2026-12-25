@@ -9,6 +9,7 @@ import { RepositoryPage } from './pages/Repository.js';
 import { RequestPage } from './pages/Request.js';
 import { RequestNewPage } from './pages/RequestNew.js';
 import { RequestsPage } from './pages/Requests.js';
+import { TransferPage } from './pages/Transfer.js';
 import {
   askSearch,
   filterSearch,
@@ -77,6 +78,11 @@ const requestNew = createRoute({
   component: RequestNewPage,
   validateSearch: askSearch,
 });
+const transfer = createRoute({
+  getParentRoute: () => root,
+  path: '/transfer',
+  component: TransferPage,
+});
 const audit = createRoute({
   getParentRoute: () => root,
   path: '/audit',
@@ -84,7 +90,7 @@ const audit = createRoute({
 });
 const routeTree = root.addChildren([
   ...[overview, repositories, repository, pipeline, findings],
-  ...[requests, request, requestNew, audit, admin],
+  ...[requests, request, requestNew, transfer, audit, admin],
 ]);
 
 export const createPortalRouter = () =>

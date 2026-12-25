@@ -1,33 +1,43 @@
-// Publishes a new version of the extension to the Visual Studio Marketplace.
+// Publishes a new version of an extension to the Visual Studio Marketplace.
 //
-//   npm run release -- <patch|minor|major|keep> [--dry-run] [--yes]
+//   npm run release -- <patch|minor|major|keep> [--governance] [--dry-run] [--yes]
 //
 //   patch|minor|major  bump the extension and the task to the next version (kept in sync)
 //   keep               publish the version already in vss-extension.json (not published yet)
+//   --governance       ShiftGuard Governance, with its own version, instead of ShiftGuard
 //   --dry-run          bump, test and package, then restore the files; publishes nothing
 //   --yes              skip the confirmation prompt
 //
-// The Marketplace PAT is read from AZURE_DEVOPS_EXT_PAT or asked for (hidden input). It is never
-// written to disk or printed. Create it with only the "Marketplace (Publish)" scope and a short
+// The Marketplace PAT is read from AZURE_DEVOPS_EXT_PAT, from the .env file of this folder (see
+// .env.example; git ignores it) or asked for (hidden input). It is never printed, and the checks
+// and the packages they install do not receive it. Create it with only the "Marketplace (Publish)" scope and a short
 // expiry, and revoke it when you are done.
 //
-// On success it commits the version bump and creates the tag vX.Y.Z locally; pushing is up to you.
+// On success it commits the version bump and creates the tag vX.Y.Z (or governance-vX.Y.Z) locally; pushing is up to you.
 import { execFileSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { open, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { parseEnv } from 'node:util';
 
 const root = new URL('..', import.meta.url).pathname;
-const MANIFEST = 'vss-extension.json';
-const TASK = 'tasks/shiftguard/task.json';
-
 const args = process.argv.slice(2);
+const governance = args.includes('--governance');
+const MANIFEST = governance ? 'governance/vss-extension.json' : 'vss-extension.json';
+/** Only ShiftGuard brings a pipeline task. */
+const TASK = governance ? undefined : 'tasks/shiftguard/task.json';
+
+const PAT = 'AZURE_DEVOPS_EXT_PAT';
+const patFromEnv = process.env[PAT];
+// Nothing that runs below needs it, and that includes the scripts of the dependencies.
+delete process.env.AZURE_DEVOPS_EXT_PAT;
+
 const bump = args.find((a) => !a.startsWith('--'));
 const dryRun = args.includes('--dry-run');
 const assumeYes = args.includes('--yes');
 
 if (!['patch', 'minor', 'major', 'keep'].includes(bump ?? '')) {
-  fail('Usage: npm run release -- <patch|minor|major|keep> [--dry-run] [--yes]');
+  fail('Usage: npm run release -- <patch|minor|major|keep> [--governance] [--dry-run] [--yes]');
 }
 if (Number(process.versions.node.split('.')[0]) < 24) {
   fail(`Node 24 or later is required (found ${process.version}); run "nvm use" first.`);
@@ -42,22 +52,26 @@ if (git('status', '--porcelain') !== '') {
 }
 const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
 
+const patFromFile = dryRun ? undefined : await readPat();
+
 // 2. Work out the version.
 const manifestText = await readFile(join(root, MANIFEST), 'utf8');
-const taskText = await readFile(join(root, TASK), 'utf8');
+const taskText = TASK && (await readFile(join(root, TASK), 'utf8'));
 const manifest = JSON.parse(manifestText);
 const current = manifest.version;
-const { Major, Minor, Patch } = JSON.parse(taskText).version;
-if (`${Major}.${Minor}.${Patch}` !== current) {
-  console.warn(
-    `Note: task ${Major}.${Minor}.${Patch} differs from extension ${current}; both will be set.`,
-  );
+if (TASK) {
+  const { Major, Minor, Patch } = JSON.parse(taskText).version;
+  if (`${Major}.${Minor}.${Patch}` !== current) {
+    console.warn(
+      `Note: task ${Major}.${Minor}.${Patch} differs from extension ${current}; both will be set.`,
+    );
+  }
 }
 const next = bump === 'keep' ? current : nextVersion(current, bump);
-const tag = `v${next}`;
+const tag = `${governance ? 'governance-' : ''}v${next}`;
 if (git('tag', '--list', tag) !== '') fail(`Tag ${tag} already exists: that version was released.`);
 
-console.log(`\nShiftGuard release`);
+console.log(`\n${manifest.name} release`);
 console.log(`  version   ${current} -> ${next}${bump === 'keep' ? ' (keep)' : ''}`);
 console.log(
   `  branch    ${branch}${branch === 'main' ? '' : '   (not main: use it only to test)'}`,
@@ -82,18 +96,20 @@ await writeFile(
   join(root, MANIFEST),
   manifestText.replace(/"version":\s*"[^"]+"/, `"version": "${next}"`),
 );
-await writeFile(
-  join(root, TASK),
-  taskText.replace(
-    /"version":\s*\{[^}]*\}/,
-    `"version": { "Major": ${major}, "Minor": ${minor}, "Patch": ${patch} }`,
-  ),
-);
+if (TASK) {
+  await writeFile(
+    join(root, TASK),
+    taskText.replace(
+      /"version":\s*\{[^}]*\}/,
+      `"version": { "Major": ${major}, "Minor": ${minor}, "Patch": ${patch} }`,
+    ),
+  );
+}
 const restore = async () => {
   await writeFile(join(root, MANIFEST), manifestText);
-  await writeFile(join(root, TASK), taskText);
+  if (TASK) await writeFile(join(root, TASK), taskText);
 };
-if (JSON.parse(await readFile(join(root, TASK), 'utf8')).version.Patch !== patch) {
+if (TASK && JSON.parse(await readFile(join(root, TASK), 'utf8')).version.Patch !== patch) {
   await restore();
   fail(`Could not update the version in ${TASK}.`);
 }
@@ -103,7 +119,7 @@ try {
   run('npm', ['ci', '--no-audit', '--no-fund']);
   run('npm', ['run', 'verify']);
   run('npm', ['run', 'test:rules']);
-  run('npm', ['run', 'package']);
+  run('npm', ['run', governance ? 'package:governance' : 'package']);
 } catch {
   await restore();
   fail('Checks or packaging failed; versions restored. Nothing was published.');
@@ -120,7 +136,7 @@ if (dryRun) {
 // --no-wait-validation: once the upload is accepted the version exists. Waiting for the
 // Marketplace validation can time out after a successful upload, and treating that as a
 // failure would undo the bump of a version that was in fact published.
-const token = process.env.AZURE_DEVOPS_EXT_PAT || (await askSecret('Marketplace PAT (hidden): '));
+const token = patFromEnv || patFromFile || (await askSecret('Marketplace PAT (hidden): '));
 if (!token) {
   await restore();
   fail('No PAT given. Nothing was published.');
@@ -149,10 +165,10 @@ try {
 
 // 6. Record what was released.
 if (bump !== 'keep') {
-  git('add', MANIFEST, TASK);
+  git('add', MANIFEST, ...(TASK ? [TASK] : []));
   git('commit', '-m', `chore(release): ${tag}`);
 }
-git('tag', '-a', tag, '-m', `ShiftGuard ${tag}`);
+git('tag', '-a', tag, '-m', `${manifest.name} ${next}`);
 console.log(
   `\nUploaded ${next}. The Marketplace validates it in a few minutes; then organizations`,
 );
@@ -171,6 +187,29 @@ function nextVersion(version, kind) {
   if (kind === 'major') return `${a + 1}.0.0`;
   if (kind === 'minor') return `${a}.${b + 1}.0`;
   return `${a}.${b}.${c + 1}`;
+}
+
+/** The PAT in .env, only if nobody else can read the file and git cannot take it. */
+async function readPat() {
+  // Opened once: what is checked is what is read.
+  const file = await open(join(root, '.env')).catch((error) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (file === undefined) return undefined;
+  try {
+    if (((await file.stat()).mode & 0o077) !== 0) {
+      fail('Other users can read .env. Run: chmod 600 .env');
+    }
+    try {
+      git('check-ignore', '--quiet', '.env');
+    } catch {
+      fail('git does not ignore .env. Add it to .gitignore first.');
+    }
+    return parseEnv(await file.readFile('utf8'))[PAT]?.trim();
+  } finally {
+    await file.close();
+  }
 }
 
 function confirm(question) {

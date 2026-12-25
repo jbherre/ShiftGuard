@@ -346,6 +346,8 @@ export function DecisionPanel(props: {
   pending: boolean;
   /** Nothing can be decided here, and why. */
   blocked?: string | undefined;
+  /** Instead of the usual question before what cannot be undone. */
+  question?: string | undefined;
   onDecide: (action: Decision, comment: string | undefined) => void;
 }): ReactElement {
   const { id, actions, pending, blocked } = props;
@@ -425,7 +427,7 @@ export function DecisionPanel(props: {
         </div>
       ) : (
         <div ref={question} className="sure" role="group" aria-labelledby={`${own}-sure`} tabIndex={-1}>
-          <p id={`${own}-sure`}>{t(`req.confirm.${asking}`, { id })}</p>
+          <p id={`${own}-sure`}>{props.question ?? t(`req.confirm.${asking}`, { id })}</p>
           <div className="d-act">
             <button
               type="button"

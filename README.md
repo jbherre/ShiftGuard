@@ -23,7 +23,8 @@
 | Build tab and project hub                    | Working. The new interface shown here ships with the next extension release |
 | AWS: reports, history and Security Hub       | Working, optional                                                           |
 | Web portal: overview, pipelines and findings | Deployed to a test account, optional                                        |
-| Exceptions and audit in the portal           | Built. The pipeline does not check them against the portal yet              |
+| Exceptions and audit in the portal           | Built, and checked by the pipeline from the next release on                 |
+| Exceptions with approvals and no cloud       | Built as a second extension. Not tested in a real organization yet          |
 
 **[Try the demo](https://jbherre.github.io/ShiftGuard/)**: invented data, no account.
 
@@ -102,7 +103,8 @@ flowchart LR
    variables or secrets, telemetry off, and its output cannot inject `##vso` logging commands.
 3. **Normalize.** Results become one model: one severity scale, and fingerprints that survive
    line moves so exceptions do not break when code shifts.
-4. **Apply policy.** Excludes, severity overrides and exceptions from `shiftguard.yml`.
+4. **Apply policy.** Excludes, severity overrides and exceptions from `shiftguard.yml`, or from a
+   registry where [someone else approved them](#exceptions-with-approvals-optional).
 5. **Gate.** The build fails on findings at or above the threshold. If a scanner cannot run, the
    gate **fails closed**.
 6. **Publish.** A run summary, pipeline issues with file and line, the merged SARIF as the
@@ -131,6 +133,8 @@ steps:
 | `tools`                | from `shiftguard.yml`, else `auto` | `auto` (each scanner runs only if the repo has files for it) or a comma-separated list: `trivy`, `checkov`, `gitleaks`, `opengrep` |
 | `failOnSeverity`       | from `shiftguard.yml`, else `high` | `critical`, `high`, `medium`, or `none` (report only)                                                                              |
 | `configFile`           | `shiftguard.yml` if present        | Policy file, relative to the repository root                                                                                       |
+| `governance`           | `file`                             | Where approved exceptions come from: `file`, `azure-devops` or `aws` (see below)                                                   |
+| `exceptionsDirectory`  | empty                              | With `aws`: folder where an earlier step left the approved exceptions                                                              |
 | `pullRequest`          | `comment-and-status`               | On Azure Repos PR builds: `comment-and-status`, `status` or `off` (see below)                                                      |
 | `publishSarifArtifact` | `true`                             | Publish the merged SARIF as the `CodeAnalysisLogs` artifact                                                                        |
 
@@ -152,6 +156,20 @@ limits, is [docs/AWS.md](docs/AWS.md) (Spanish).
 One place for the pipelines of every project, with sign-in, MFA and roles. You can
 also try it on your computer with sample data (see [Development](#development)). Guide:
 [docs/PORTAL.md](docs/PORTAL.md) (Spanish).
+
+### Exceptions with approvals (optional)
+
+By default, exceptions live in the `shiftguard.yml` of each repository. The `governance` input takes
+them from a registry instead, and the task checks who approved each one on every scan:
+
+| `governance`   | Where they are requested and approved                         | Needs                                      |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------ |
+| `file`         | In `shiftguard.yml`, with the pull requests of the repository | Nothing (default)                          |
+| `azure-devops` | In Azure DevOps, with the ShiftGuard Governance extension     | A `shiftguard-config` repository, no cloud |
+| `aws`          | In the web portal                                             | The AWS deployment                         |
+
+With a registry, `shiftguard.yml` can only make the gate stricter. Guide:
+[docs/GOVERNANCE-MODES.md](docs/GOVERNANCE-MODES.md) (Spanish).
 
 ### Project hub
 
@@ -270,7 +288,8 @@ tasks/shiftguard  The ShiftGuard@1 pipeline task (azure-pipelines-task-lib)
 packages/design   Shared interface: components, themes, motion and texts in two languages (React 19)
 ui                The build tab and the project hub, inside Azure DevOps
 portal            The web portal (React 19 + Vite, static)
-services          AWS Lambdas: report ingestion and the portal API
+governance        Second extension: exception requests and approvals inside Azure DevOps
+services          AWS Lambdas: report ingestion, portal API, audit copy and exception registry
 demo              Intentionally vulnerable sample and its pipeline
 docs              Plan, architecture, ADRs, threat model, exception process
 infra             AWS infrastructure with Terraform
@@ -284,6 +303,8 @@ nvm use                  # Node 24 LTS
 npm ci                   # lockfile only, install scripts disabled
 npm run verify           # format, lint, typecheck, tests with coverage
 npm run package          # builds the task and the UI, creates .out/*.vsix
+npm run package:governance   # the same for ShiftGuard Governance
+npm run dev -w @shiftguard/governance  # governance hub with sample data, http://localhost:5190
 npm run dev -w @shiftguard/ui          # build tab and hub (?view=hub), http://localhost:5173
 npm run dev -w @shiftguard/portal      # portal with sample data, no AWS, http://localhost:5174
 npm run e2e -w @shiftguard/portal      # real browser and accessibility tests (needs Google Chrome)
@@ -295,11 +316,13 @@ npm run screenshots -w @shiftguard/portal   # retakes the images of this page
 ```bash
 npm run release -- patch --dry-run   # bump, verify, package; restores the files, publishes nothing
 npm run release -- patch             # same, then publishes to the Marketplace (minor | major | keep)
+npm run release -- keep --governance  # ShiftGuard Governance, which has its own version
 ```
 
 The script bumps the extension and the task to the same version (agents only download a task
 again when its version changes), runs the same checks as CI, packages, and publishes with
-`tfx`. It asks for the Marketplace PAT without echoing it, or reads `AZURE_DEVOPS_EXT_PAT`.
+`tfx`. It asks for the Marketplace PAT without echoing it, or reads
+`AZURE_DEVOPS_EXT_PAT` from the environment or from `.env` (copy `.env.example`; git ignores it).
 Create the PAT with only the **Marketplace (Publish)** scope and a short expiry. On success it
 creates a local commit and the `vX.Y.Z` tag; pushing them is up to you.
 

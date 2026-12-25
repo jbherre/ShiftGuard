@@ -26,7 +26,7 @@ Excepciones, repositorios nuevos y accesos siguen el mismo camino: alguien pide,
 
 ## Lo que falta
 
-- **La tarea todavía no comprueba el `id` contra el registro.** Hasta que lo haga, quien pueda fusionar cambios en `shiftguard.yml` puede escribir una excepción a mano, así que ese archivo debe tener revisor obligatorio. Esa comprobación necesita una versión nueva de la extensión.
+- La tarea comprueba quién aprobó desde la versión 1.6, si se elige `governance: aws` o `azure-devops` ([ADR 0013](0013-governance-modes.md)). Con `file`, quien pueda fusionar cambios en `shiftguard.yml` puede escribir una excepción a mano, así que ese archivo debe tener revisor obligatorio.
 - Avisos, revisión con CISA KEV y EPSS, y métricas llegan con la entrega 4c.
 
 ## Consecuencias
