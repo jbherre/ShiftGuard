@@ -136,6 +136,7 @@ steps:
 | `governance`           | `file`                             | Where approved exceptions come from: `file`, `azure-devops` or `aws` (see below)                                                   |
 | `exceptionsDirectory`  | empty                              | With `aws`: folder where an earlier step left the approved exceptions                                                              |
 | `pullRequest`          | `comment-and-status`               | On Azure Repos PR builds: `comment-and-status`, `status` or `off` (see below)                                                      |
+| `language`             | `en`                               | Language of the run summary and of the pull request comment and status: `en` or `es`. The log stays in English                     |
 | `publishSarifArtifact` | `true`                             | Publish the merged SARIF as the `CodeAnalysisLogs` artifact                                                                        |
 
 Output variables: `ShiftGuardGateStatus` (`passed`, `passed-with-issues`, `failed`) and
@@ -149,13 +150,13 @@ The log shows where each effective setting came from.
 
 Send each main-branch report to AWS Security Hub with temporary credentials (OIDC, no stored
 keys). Terraform in `infra/` creates everything; the guide, with each AWS service, its cost and its
-limits, is [docs/AWS.md](docs/AWS.md) (Spanish).
+limits, is [docs/AWS.md](docs/AWS.md).
 
 ### Web portal (optional)
 
 One place for the pipelines of every project, with sign-in, MFA and roles. You can
 also try it on your computer with sample data (see [Development](#development)). Guide:
-[docs/PORTAL.md](docs/PORTAL.md) (Spanish).
+[docs/PORTAL.md](docs/PORTAL.md).
 
 ### Exceptions with approvals (optional)
 
@@ -169,7 +170,7 @@ them from a registry instead, and the task checks who approved each one on every
 | `aws`          | In the web portal                                             | The AWS deployment                         |
 
 With a registry, `shiftguard.yml` can only make the gate stricter. Guide:
-[docs/GOVERNANCE-MODES.md](docs/GOVERNANCE-MODES.md) (Spanish).
+[docs/GOVERNANCE-MODES.md](docs/GOVERNANCE-MODES.md).
 
 ### Project hub
 
@@ -296,7 +297,7 @@ services          AWS Lambdas: report ingestion, portal API, audit copy and exce
 demo              Intentionally vulnerable sample and its pipeline
 docs              Plan, architecture, ADRs, threat model, exception process
 infra             AWS infrastructure with Terraform
-design            Approved interface prototype (Spanish)
+design            Approved interface prototype
 ```
 
 ## Development
@@ -343,7 +344,7 @@ All the documentation, by topic: [docs/README.md](docs/README.md).
 
 Details: [docs/PLAN.md](docs/PLAN.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 [docs/POSTURE.md](docs/POSTURE.md) · [docs/PROVISIONING.md](docs/PROVISIONING.md) ·
-[docs/METRICS.md](docs/METRICS.md) (Spanish).
+[docs/METRICS.md](docs/METRICS.md).
 
 ## Contributing and security
 

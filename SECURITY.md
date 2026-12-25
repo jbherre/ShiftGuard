@@ -1,5 +1,7 @@
 # Security Policy
 
+**English** · [Español](SECURITY.es.md)
+
 ShiftGuard is a security tool, so we hold it to a high bar. Thank you for helping keep it and its users safe.
 
 ## Supported versions
@@ -35,7 +37,7 @@ We follow coordinated disclosure and will keep you informed throughout.
 ## Scope
 
 In scope: code in this repository, the published Azure DevOps extension and the reference AWS deployment.
-Out of scope: vulnerabilities found **by** ShiftGuard in your own code, findings in the intentionally vulnerable `demo/` folder, and third-party scanners (report those upstream: Trivy, Checkov, Gitleaks, Semgrep).
+Out of scope: vulnerabilities found **by** ShiftGuard in your own code, findings in the intentionally vulnerable `demo/` folder, and third-party scanners (report those upstream: Trivy, Checkov, Gitleaks, Opengrep).
 
 ## Checking a release
 
@@ -51,5 +53,5 @@ Every file that ShiftGuard reads comes from a repository or a scanner, so it is 
 have property-based tests ([packages/core/test/fuzz.test.ts](packages/core/test/fuzz.test.ts)) that try
 thousands of generated inputs in each run of the CI.
 
-See [docs/PLAN.md](docs/PLAN.md#4-diseño-de-seguridad), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+See [docs/PLAN.md](docs/PLAN.md#4-security-design), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 and [docs/security/threat-model.md](docs/security/threat-model.md).

@@ -1,35 +1,37 @@
-# ADR 0012: Motor de solicitudes y excepciones
+# ADR 0012: Request and exception engine
 
-- Estado: **aceptado** (2026-12-25)
-- Ajusta: [ADR 0010](0010-portal-identity-and-api.md), punto 6
-- Construye: el paso 1 de [REPOSITORY-STANDARD.md](../REPOSITORY-STANDARD.md)
+**English** · [Español](0012-request-engine.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-25)
+- Adjusts: [ADR 0010](0010-portal-identity-and-api.md), point 6
+- Builds: step 1 of [REPOSITORY-STANDARD.md](../REPOSITORY-STANDARD.md)
 
-Excepciones, repositorios nuevos y accesos siguen el mismo camino: alguien pide, otra persona decide y queda registro. La primera solicitud que se construye es la excepción, descrita en [exception-management.md](../security/exception-management.md).
+## Context
 
-## Decisión
+Exceptions, new repositories and access follow the same path: someone asks, another person decides and a record remains. The first request type being built is the exception, described in [exception-management.md](../security/exception-management.md).
 
-1. **Las reglas están en `packages/core/src/requests`, sin base de datos ni red.** Quién aprueba, cuánto dura y qué cambio se permite son funciones puras. El API las aplica y el portal usa las mismas para explicar qué se va a pedir. Así, el almacén se puede cambiar sin reescribir las reglas.
-2. **Los hechos los pone el servidor.** Quien pide envía el hallazgo, el motivo y la fecha. La severidad, el repositorio, el número y el solicitante salen de los reportes y de la sesión.
-3. **Una excepción cubre un solo hallazgo**, por su huella, en un repositorio. El portal no acepta alcances más amplios.
-4. **Se aprueba lo que se leyó.** Cada decisión lleva la versión que mostraba la página; si alguien la cambió antes, se rechaza. Si la severidad del hallazgo cambió después de pedirla, no se puede aprobar: vuelve al solicitante.
-   Si el repositorio cambió la severidad con `severityOverrides`, el portal lo avisa y decide también el dueño del riesgo.
-5. **El cambio y su registro se guardan juntos**, en una transacción. No hay decisión sin evento ni evento sin decisión.
-6. **La auditoría se copia a S3 con Object Lock.** Una Lambda aparte lee cada cambio de la tabla y lo escribe en un bucket que el API no puede tocar. Si alguien altera un evento en la tabla, la alteración también queda copiada, junto al original.
-7. **El pipeline aplica lo que está en `shiftguard.yml`.** Al aprobarse, el portal entrega el texto listo para llevarlo al repositorio con un pull request. Nombra roles y no personas, porque ese archivo puede ser público.
+## Decision
 
-## Simplificaciones
+1. **The rules are in `packages/core/src/requests`, with no database or network.** Who approves, how long it lasts and which change is allowed are pure functions. The API applies them and the portal uses the same ones to explain what will be asked. This way the store can change without rewriting the rules.
+2. **The server provides the facts.** The requester sends the finding, the reason and the date. Severity, repository, number and requester come from the reports and the session.
+3. **An exception covers a single finding**, by its fingerprint, in one repository. The portal accepts no broader scopes.
+4. **You approve what you read.** Each decision carries the version the page was showing; if someone changed it before, it is rejected. If the severity of the finding changed after it was requested, it cannot be approved: it goes back to the requester.
+   If the repository changed the severity with `severityOverrides`, the portal says so and the risk owner also decides.
+5. **The change and its record are saved together**, in one transaction. There is no decision without an event, and no event without a decision.
+6. **The audit trail is copied to S3 with Object Lock.** A separate Lambda reads each change of the table and writes it to a bucket the API cannot touch. If someone alters an event in the table, the alteration is also copied, next to the original.
+7. **The pipeline applies what is in `shiftguard.yml`.** On approval, the portal provides the text ready to take to the repository with a pull request. It names roles and not people, because that file can be public.
 
-- No se guardan borradores en el servidor, y no hay un paso para "tomar" una solicitud: la versión evita que dos personas decidan a la vez.
-- "Por vencer" y "vencida" se calculan con la fecha al consultar. No dependen de una tarea programada.
+## Simplifications
 
-## Lo que falta
+- No drafts are saved on the server, and there is no step to "claim" a request: the version prevents two people from deciding at once.
+- "Expiring soon" and "expired" are computed from the date when queried. They do not depend on a scheduled task.
 
-- La tarea comprueba quién aprobó desde la versión 1.6, si se elige `governance: aws` o `azure-devops` ([ADR 0013](0013-governance-modes.md)). Con `file`, quien pueda fusionar cambios en `shiftguard.yml` puede escribir una excepción a mano, así que ese archivo debe tener revisor obligatorio.
-- Avisos, revisión con CISA KEV y EPSS, y métricas llegan con la entrega 4c.
+## What is missing
 
-## Consecuencias
+- The task checks who approved since version 1.6, if `governance: aws` or `azure-devops` is chosen ([ADR 0013](0013-governance-modes.md)). With `file`, whoever can merge changes to `shiftguard.yml` can write an exception by hand, so that file must have a required reviewer.
+- Notifications, review with CISA KEV and EPSS, and metrics arrive with delivery 4c.
 
-- Hacen falta al menos dos personas para aprobar un hallazgo `high` o `critical`, además de quien lo pide. `Admin` no puede pedir ni aprobar.
-- Object Lock usa el modo _governance_: protege de errores y del API, pero un administrador de la cuenta de AWS con un permiso especial puede quitarlo. El modo _compliance_ no lo permite a nadie, y en una cuenta personal impediría borrar el bucket hasta que venza el plazo.
+## Consequences
+
+- At least two people are needed to approve a `high` or `critical` finding, besides the requester. `Admin` cannot request or approve.
+- Object Lock uses _governance_ mode: it protects against mistakes and against the API, but an AWS account administrator with a special permission can remove it. _Compliance_ mode allows no one to do so, and in a personal account it would prevent deleting the bucket until the retention period ends.

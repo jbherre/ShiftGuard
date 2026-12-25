@@ -405,3 +405,38 @@ describe('pull request context section', () => {
     expect(urls).toHaveLength(2);
   });
 });
+
+describe('in Spanish', () => {
+  it('writes the comment and the status without English around the findings', () => {
+    const failed = report({
+      gate: { status: 'failed', threshold: 'high', blocking: 3, scope: 'new' },
+    });
+    const text = commentFor(
+      failed,
+      ['trivy: x'],
+      'https://dev.azure.com/x',
+      [
+        {
+          kind: 'pipeline',
+          level: 'review',
+          paths: Array.from({ length: 7 }, (_, i) => `p${String(i)}.yml`),
+        },
+        { kind: 'dependencies', level: 'info', paths: ['package.json'] },
+      ],
+      'es',
+    );
+    expect(text).toContain('❌ **No aprobado** · política `high` · bloquean: 3');
+    expect(text).toContain('El escaneo no se completó');
+    expect(text).toContain('Definiciones de pipelines');
+    expect(text).toContain('y 2 más');
+    expect(text).toContain('También cambia: manifiestos de dependencias (1).');
+    expect(text).toContain('[Abrir el reporte completo]');
+    expect(text).not.toMatch(/blocking|Severity|Tools|Exceptions:|Open the/);
+    expect(statusFor(failed, 0, 'https://x', 'es').description).toBe(
+      'Hallazgos nuevos que bloquean (high o más): 3',
+    );
+    expect(statusFor(failed, 1, 'https://x', 'es').description).toBe(
+      'ShiftGuard no pudo completar el escaneo',
+    );
+  });
+});

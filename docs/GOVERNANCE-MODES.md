@@ -1,102 +1,104 @@
-# Dos formas de gobernar: con AWS o solo con Azure DevOps
+# Two ways to govern: with AWS or with Azure DevOps only
 
-> Las decisiones están en el [ADR 0013](adr/0013-governance-modes.md). El código está listo y probado con un Azure DevOps simulado; falta comprobarlo en una organización real ([sección 7](#7-lo-que-hay-que-comprobar-en-una-organización-real)).
+**English** · [Español](GOVERNANCE-MODES.es.md)
 
-## 1. La idea
+> The decisions are in [ADR 0013](adr/0013-governance-modes.md). The code is ready and tested against a simulated Azure DevOps; it still has to be checked in a real organization ([section 7](#7-what-has-to-be-checked-in-a-real-organization)).
 
-Las solicitudes, sus reglas y sus pantallas son las mismas. Cambia dónde se guardan y quién hace cumplir las reglas.
+## 1. The idea
 
-| Pieza                  | Con AWS                           | Solo Azure DevOps                                      |
-| ---------------------- | --------------------------------- | ------------------------------------------------------ |
-| Pantallas              | Portal web                        | Hub dentro de Azure DevOps, con los mismos componentes |
-| Reglas                 | `packages/core`                   | `packages/core`                                        |
-| Solicitudes            | DynamoDB                          | Archivos JSON en el repositorio `shiftguard-config`    |
-| Quién las hace cumplir | El API                            | Las políticas de rama, y la tarea al escanear          |
-| Aprobar                | Botón del portal                  | Aprobar un pull request, desde el hub o desde Repos    |
-| Auditoría              | Tabla y copia protegida en S3     | Historial de Git, votos y comentarios del pull request |
-| Avisos                 | Pendientes (4c)                   | Los correos que Azure DevOps ya envía                  |
-| Costo                  | Pago por uso, unos dólares al mes | Sin nube; ver licencias en la sección 6                |
+The requests, their rules and their screens are the same. What changes is where they are stored and who enforces the rules.
 
-El ADR 0001 descartó un hub sin backend porque sus reglas correrían en el navegador. **Aquí no es así: las reglas las aplica el servidor de Azure DevOps**, porque nada entra en `main` sin cumplir las políticas de rama.
+| Piece                  | With AWS                           | Azure DevOps only                                 |
+| ---------------------- | ---------------------------------- | ------------------------------------------------- |
+| Screens                | Web portal                         | Hub inside Azure DevOps, with the same components |
+| Rules                  | `packages/core`                    | `packages/core`                                   |
+| Requests               | DynamoDB                           | JSON files in the `shiftguard-config` repository  |
+| Who enforces the rules | The API                            | The branch policies, and the task when it scans   |
+| Approving              | Button in the portal               | Approving a pull request, from the hub or Repos   |
+| Audit                  | Table and protected copy in S3     | Git history, pull request votes and comments      |
+| Notifications          | Pending (4c)                       | The emails Azure DevOps already sends             |
+| Cost                   | Pay per use, a few dollars a month | No cloud; see licenses in section 6               |
 
-## 2. Repositorio de configuración
+ADR 0001 rejected a hub without a backend because its rules would run in the browser. **That is not the case here: the Azure DevOps server applies the rules**, because nothing gets into `main` without meeting the branch policies.
+
+## 2. Configuration repository
 
 ```text
 shiftguard-config/
-├─ shiftguard.json                                  # equipos que aprueban y umbral mínimo
+├─ shiftguard.json                                  # approving teams and minimum threshold
 ├─ requests/
-│  ├─ one-approval/EXC-2026-0041.<repositorio>.<huella>.json
-│  └─ two-approvals/EXC-2026-0042.<repositorio>.<huella>.json
+│  ├─ one-approval/EXC-2026-0041.<repository>.<fingerprint>.json
+│  └─ two-approvals/EXC-2026-0042.<repository>.<fingerprint>.json
 └─ revocations/EXC-2026-0041.json
 ```
 
-Un archivo por solicitud evita conflictos entre personas. La carpeta decide a quién se le pide aprobar, y el nombre lleva un código del repositorio y la huella del hallazgo, lo que permite que cada escaneo abra solo los archivos que le interesan. Los archivos solo se agregan: revocar es agregar otro.
+One file per request avoids conflicts between people. The folder decides who is asked to approve, and the name carries a code for the repository and the fingerprint of the finding, so each scan opens only the files it cares about. Files are only added: revoking means adding another one.
 
-En `shiftguard.json` hay dos ajustes opcionales para todo el proyecto: `failOnSeverity`, el umbral mínimo que ningún repositorio puede relajar, y `exclude`, las carpetas que no se cuentan (por ejemplo, `**/vendor/**`).
+`shiftguard.json` has two optional settings for the whole project: `failOnSeverity`, the minimum threshold that no repository can relax, and `exclude`, the folders that are not counted (for example, `**/vendor/**`).
 
-### El pull request es la solicitud
+### The pull request is the request
 
-| Estado en ShiftGuard | En Azure DevOps                                    |
-| -------------------- | -------------------------------------------------- |
-| Enviada              | Pull request abierto, con el JSON nuevo            |
-| Cambios pedidos      | Voto "Waiting for author"                          |
-| Aprobada             | Pull request completado: el archivo está en `main` |
-| Rechazada o retirada | Pull request abandonado, con su comentario         |
-| Revocada             | Otro pull request que agrega `revocations/<id>`    |
-| Por vencer o vencida | Se calcula con la fecha del archivo                |
+| State in ShiftGuard      | In Azure DevOps                                   |
+| ------------------------ | ------------------------------------------------- |
+| Sent                     | Open pull request, with the new JSON              |
+| Changes requested        | "Waiting for author" vote                         |
+| Approved                 | Completed pull request: the file is in `main`     |
+| Rejected or withdrawn    | Abandoned pull request, with its comment          |
+| Revoked                  | Another pull request that adds `revocations/<id>` |
+| Expiring soon or expired | Computed from the date in the file                |
 
-Quien pide sigue viendo un formulario: el hub crea la rama, el archivo y el pull request con la identidad de esa persona. No hay PAT.
+The person asking still sees a form: the hub creates the branch, the file and the pull request with that person's identity. There is no PAT.
 
-### Work items: seguimiento, no aprobación
+### Work items: follow-up, not approval
 
-Son opcionales: el campo Ticket de la solicitud enlaza el que sigue el plan de corrección. **No sirven como prueba de aprobación:** las reglas de proceso no pueden exigir que quien aprueba sea distinto de quien pide, y hay permisos para saltárselas.
+They are optional: the Ticket field of the request links the one that tracks the remediation plan. **They are not proof of approval:** process rules cannot require that the approver differs from the requester, and there are permissions that bypass them.
 
-## 3. Cómo se hace cumplir
+## 3. How it is enforced
 
-| Regla                             | Control                                                                                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Nadie aprueba lo suyo             | Política de rama: el voto de quien crea el pull request, o de quien hizo el último push, no cuenta                  |
-| Aprueba quien tiene autoridad     | Equipo revisor obligatorio por carpeta: seguridad en todas, y dueño del riesgo en `two-approvals/`                  |
-| Dos personas distintas            | La tarea exige dos personas distintas al escanear, y la extensión avisa si alguien está en los dos equipos          |
-| Lo aprobado es lo que se leyó     | Un push nuevo borra los votos. El pull request trae un solo archivo, y su regla y su archivo son los del hallazgo   |
-| La severidad declarada es la real | La tarea la compara con el hallazgo: si es más alta, exige lo que pide esa severidad y, si no se cumple, no suprime |
-| La duración es la permitida       | Se mide desde que se completó el pull request, con el máximo de la severidad del escaneo                            |
-| Nadie escribe directo en `main`   | Pull request obligatorio; nadie recibe permiso para saltarse políticas ni forzar un push                            |
+| Rule                                  | Control                                                                                                                      |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Nobody approves their own request     | Branch policy: the vote of whoever creates the pull request, or whoever made the last push, does not count                   |
+| Someone with authority approves       | Required reviewer team per folder: security in all of them, and risk owner in `two-approvals/`                               |
+| Two different people                  | The task requires two different people when it scans, and the extension warns if someone is in both teams                    |
+| What is approved is what was read     | A new push resets the votes. The pull request brings a single file, and its rule and its file are those of the finding       |
+| The declared severity is the real one | The task compares it with the finding: if it is higher, it requires what that severity asks and, if unmet, does not suppress |
+| The duration is the allowed one       | Measured from when the pull request was completed, with the maximum for the severity in the scan                             |
+| Nobody writes directly to `main`      | Pull request required; nobody gets permission to bypass policies or force push                                               |
 
-**La última palabra la tiene la tarea.** En cada escaneo lee `main`, vuelve a validar formato, alcance, fecha y quién votó en el pull request, y ante cualquier duda **no suprime**. No depende solo de una validación del pull request, porque su autor podría cambiar ese YAML.
+**The task has the last word.** On every scan it reads `main`, validates again the format, scope, date and who voted on the pull request, and when in any doubt it **does not suppress**. It does not rely only on a pull request validation, because its author could change that YAML.
 
-**Solo sirve el merge _squash_,** que deja un único commit por solicitud. Con otro tipo de merge, la tarea no puede relacionar el archivo con sus votos y no lo aplica. El asistente deja solo esa opción.
+**Only the _squash_ merge works,** which leaves a single commit per request. With another merge type, the task cannot relate the file to its votes and does not apply it. The assistant leaves only that option.
 
-El hub incluye un asistente que crea estas políticas y una revisión que avisa si alguien las cambió.
+The hub includes an assistant that creates these policies and a check that warns if someone changed them.
 
-### Puesta en marcha sin nube
+### Setup without cloud
 
-1. Con la extensión ShiftGuard 1.7 o posterior ya instalada, instala **ShiftGuard Governance** (`npm run package:governance` genera el `.vsix`).
-2. Crea en el proyecto un repositorio **vacío** llamado `shiftguard-config`, y dos equipos sin miembros en común: seguridad y dueños del riesgo.
-3. En **ShiftGuard → Setup**, en el menú del proyecto, elige los dos equipos. El asistente crea el archivo y las políticas; quien lo usa necesita el permiso _Edit policies_.
-4. Da permiso de lectura sobre `shiftguard-config` a la identidad de compilación del proyecto y usa la tarea como se muestra a continuación.
+1. With the ShiftGuard extension 1.7 or later already installed, install **ShiftGuard Governance** (`npm run package:governance` builds the `.vsix`).
+2. In the project, create an **empty** repository named `shiftguard-config`, and two teams with no members in common: security and risk owners.
+3. In **ShiftGuard → Setup**, in the menu of the project, pick the two teams. The assistant creates the file and the policies; whoever uses it needs the _Edit policies_ permission.
+4. Give the build identity of the project read permission on `shiftguard-config` and use the task as shown below.
 
-![Una solicitud en la extensión: qué se pide, el hallazgo y qué aprobaciones faltan](images/governance-request.png)
+![A request in the extension: what is asked, the finding and which approvals are missing](images/governance-request.png)
 
-![La configuración: quién aprueba, qué protecciones tiene el repositorio y qué pipelines usan el registro](images/governance-setup.png)
+![The setup: who approves, which protections the repository has and which pipelines use the registry](images/governance-setup.png)
 
-## 4. Cómo se elige
+## 4. How to choose
 
-En la entrada `governance` de la tarea (extensión 1.6 o posterior):
+In the `governance` input of the task (extension 1.6 or later):
 
 ```yaml
 jobs:
   - job: seguridad
     uses:
-      repositories: [shiftguard-config] # da acceso de lectura al token del job
+      repositories: [shiftguard-config] # gives the job token read access
     steps:
       - checkout: self
       - task: ShiftGuard@1
         inputs:
-          governance: azure-devops # file (por defecto) | azure-devops | aws
+          governance: azure-devops # file (default) | azure-devops | aws
 ```
 
-`uses` necesita el repositorio declarado en `resources`:
+`uses` needs the repository declared in `resources`:
 
 ```yaml
 resources:
@@ -106,46 +108,46 @@ resources:
       name: shiftguard-config
 ```
 
-- `file`: excepciones en el `shiftguard.yml` de cada repositorio, como hasta ahora. Quien ya usa ShiftGuard no nota ningún cambio.
-- `azure-devops`: excepciones aprobadas en `shiftguard-config`.
-- `aws`: excepciones aprobadas en el portal. Un paso anterior las descarga ([AWS.md](AWS.md)).
-- **`shiftguard.yml` solo puede endurecer el gate** en los dos modos con registro. `exceptions`, `exclude`, `tools`, un umbral más permisivo o una severidad más baja no se aplican, y el log lo dice: serían excepciones que nadie aprobó.
-- **Un solo repositorio por job:** con registro, la tarea comprueba que la carpeta analizada sea la del repositorio que nombra el build. Con varios `checkout`, o si otro repositorio disparó el pipeline, no aplica ninguna excepción y el log lo dice.
-- **Nunca dos a la vez:** fuera de `file`, las excepciones de `shiftguard.yml` no se aplican y el log lo dice.
+- `file`: exceptions in the `shiftguard.yml` of each repository, as until now. Current ShiftGuard users notice no change.
+- `azure-devops`: exceptions approved in `shiftguard-config`.
+- `aws`: exceptions approved in the portal. An earlier step downloads them ([AWS.md](AWS.md)).
+- **`shiftguard.yml` can only make the gate stricter** in both registry modes. `exceptions`, `exclude`, `tools`, a more permissive threshold or a lower severity are not applied, and the log says so: they would be exceptions that nobody approved.
+- **One repository per job:** with a registry, the task checks that the scanned folder is that of the repository named by the build. With several `checkout` steps, or if another repository triggered the pipeline, it applies no exception and the log says so.
+- **Never two at once:** outside `file`, the exceptions in `shiftguard.yml` are not applied and the log says so.
 
-**Para cambiar de modo:** exporta en uno e importa en el otro. Cada excepción se vuelve a pedir y a aprobar en el destino. El archivo exportado conserva quién la había aprobado y cuándo, como referencia y no como prueba.
+**To change mode:** export in one and import in the other. Each exception is requested and approved again in the destination. The exported file keeps who had approved it and when, as a reference and not as proof.
 
-## 5. Qué se pierde sin nube
+## 5. What is lost without cloud
 
-- **Un administrador del proyecto puede cambiar las políticas.** El registro de auditoría de la organización, que lo mostraría, solo existe si está conectada a Entra ID, viene apagado y guarda 90 días. Con AWS, la copia protegida está fuera del alcance de Azure DevOps.
-- **Una sola organización**, y aprobadores con cuenta en ella.
-- **Sin Security Hub ni imágenes de ECR.**
-- **Tendencias** limitadas por la retención de los builds.
-- **Tareas diarias**, como avisar de vencimientos: con un pipeline programado.
+- **A project administrator can change the policies.** The audit log of the organization, which would show it, only exists if the organization is connected to Entra ID, is off by default and keeps 90 days. With AWS, the protected copy is out of reach of Azure DevOps.
+- **A single organization**, and approvers with an account in it.
+- **No Security Hub and no ECR images.**
+- **Trends** limited by build retention.
+- **Daily tasks**, such as warning about expirations: with a scheduled pipeline.
 
-**Recomendación:** solo Azure DevOps para un equipo o una organización que no puede crear nada en la nube; AWS cuando hay varias organizaciones, auditores externos o se exige evidencia que ni un administrador pueda alterar.
+**Recommendation:** Azure DevOps only for a team or an organization that cannot create anything in the cloud; AWS when there are several organizations, external auditors or a need for evidence that not even an administrator can alter.
 
-## 6. Permisos y licencias
+## 6. Permissions and licenses
 
-- **Extensión aparte, "ShiftGuard Governance".** Crear ramas y pull requests exige el permiso `vso.code_write`, que Azure DevOps marca como de alto privilegio. Si fuera en la extensión actual, se le pediría también a quien solo escanea.
-- **Aprobadores con licencia Basic** en proyectos privados: Stakeholder no accede a Repos. Las 5 primeras Basic son gratis.
-- **Cada pipeline declara el repositorio de configuración** con `uses`, porque las organizaciones nuevas limitan el token del build a los repositorios declarados.
+- **A separate extension, "ShiftGuard Governance".** Creating branches and pull requests requires the `vso.code_write` permission, which Azure DevOps marks as high privilege. If it were in the current extension, people who only scan would be asked for it too.
+- **Approvers with a Basic license** in private projects: Stakeholder cannot access Repos. The first 5 Basic users are free.
+- **Each pipeline declares the configuration repository** with `uses`, because new organizations limit the build token to the declared repositories.
 
-## 7. Lo que hay que comprobar en una organización real
+## 7. What has to be checked in a real organization
 
-La documentación oficial no lo aclara del todo. La última columna dice qué pasa si la respuesta no es la esperada.
+The official documentation does not make it fully clear. The last column says what happens if the answer is not the expected one.
 
-| Pregunta                                                           | Si la respuesta es otra                                                 |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| ¿Un solo voto cumple dos equipos cuando alguien está en ambos?     | Nada: la tarea exige dos personas distintas en cualquier caso           |
-| ¿El token del job lee `shiftguard-config`, con y sin `uses`?       | El paso falla y explica qué permiso falta; no se suprime nada           |
-| ¿Una sola llamada crea la rama y el archivo, y falla si ya existe? | Habría que crear la rama primero; hoy la extensión depende de este caso |
+| Question                                                                          | If the answer is different                                                          |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Does a single vote satisfy two teams when someone is in both?                     | Nothing: the task requires two different people in any case                         |
+| Can the job token read `shiftguard-config`, with and without `uses`?              | The step fails and explains which permission is missing; nothing is suppressed      |
+| Does a single call create the branch and the file, and fail if it already exists? | The branch would have to be created first; today the extension depends on this case |
 
-## Fuentes
+## Sources
 
-- [Políticas de rama](https://learn.microsoft.com/azure/devops/repos/git/branch-policies)
-- [Permisos de una extensión](https://learn.microsoft.com/azure/devops/extend/develop/manifest)
-- [Token de los pipelines](https://learn.microsoft.com/azure/devops/pipelines/process/access-tokens)
-- [Acceso Stakeholder](https://learn.microsoft.com/azure/devops/organizations/security/stakeholder-access)
-- [Reglas de work items](https://learn.microsoft.com/azure/devops/organizations/settings/work/rule-reference)
-- [Auditoría de la organización](https://learn.microsoft.com/azure/devops/organizations/audit/azure-devops-auditing)
+- [Branch policies](https://learn.microsoft.com/azure/devops/repos/git/branch-policies)
+- [Permissions of an extension](https://learn.microsoft.com/azure/devops/extend/develop/manifest)
+- [Pipeline token](https://learn.microsoft.com/azure/devops/pipelines/process/access-tokens)
+- [Stakeholder access](https://learn.microsoft.com/azure/devops/organizations/security/stakeholder-access)
+- [Work item rules](https://learn.microsoft.com/azure/devops/organizations/settings/work/rule-reference)
+- [Organization auditing](https://learn.microsoft.com/azure/devops/organizations/audit/azure-devops-auditing)

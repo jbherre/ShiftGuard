@@ -1,20 +1,22 @@
-# ADR 0003 — Versión de Node.js
+# ADR 0003 — Node.js version
 
-- Estado: **aceptado** (2026-12-21)
+**English** · [Español](0003-node-runtime.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
 
-El requisito inicial decía "Node 20", pero Node 20 llegó a fin de vida en abril de 2026: ya no recibe parches de seguridad. Usar un runtime sin soporte en una herramienta de seguridad sería contradictorio.
+## Context
 
-Azure Pipelines (`azure-pipelines-task-lib` 5.x) admite los handlers `Node16`, `Node20_1` y `Node24`. El agente elige el handler más nuevo que soporte de los que declara la tarea.
+The initial requirement said "Node 20", but Node 20 reached end of life in April 2026: it no longer gets security patches. Using an unsupported runtime in a security tool would be contradictory.
 
-## Decisión
+Azure Pipelines (`azure-pipelines-task-lib` 5.x) supports the `Node16`, `Node20_1` and `Node24` handlers. The agent picks the newest handler it supports among those the task declares.
 
-- **Tarea:** `task.json` declara `Node24` como handler principal y `Node20_1` como respaldo, para agentes self-hosted que todavía no tengan Node 24. El código se compila a ES2022, que funciona en ambos.
-- **Desarrollo y CI:** Node 24 LTS (`.nvmrc`). Se acepta Node ≥ 22.12 para trabajar en local, que es el mínimo de Vitest y ESLint actuales.
-- **Lambdas (Fase 3):** runtime `nodejs24.x`.
+## Decision
 
-## Consecuencias
+- **Task:** `task.json` declares `Node24` as the main handler and `Node20_1` as a fallback, for self-hosted agents that do not have Node 24 yet. The code compiles to ES2022, which works on both.
+- **Development and CI:** Node 24 LTS (`.nvmrc`). Node ≥ 22.12 is accepted for local work, which is the minimum of current Vitest and ESLint.
+- **Lambdas (Phase 3):** `nodejs24.x` runtime.
 
-- Las pruebas en CI corren en Node 24; una prueba de humo valida además el bundle en Node 20 mientras el respaldo exista.
-- Cuando Azure Pipelines retire `Node20_1`, se elimina el respaldo sin cambiar código.
+## Consequences
+
+- CI tests run on Node 24; a smoke test also validates the bundle on Node 20 while the fallback exists.
+- When Azure Pipelines retires `Node20_1`, the fallback is removed without changing code.

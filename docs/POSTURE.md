@@ -1,64 +1,66 @@
-# ShiftGuard Posture — Seguridad de la plataforma Azure DevOps
+# ShiftGuard Posture — Security of the Azure DevOps platform
 
-> Ampliación de alcance aprobada en [ADR 0004](adr/0004-ado-posture-management.md).
-> Objetivo: que ShiftGuard no solo escanee el **código** que pasa por los pipelines, sino que verifique
-> y gobierne la **configuración de Azure DevOps** en sí: organización, proyectos, repos, pipelines,
-> conexiones, permisos y extensiones. Es la mitad de DevSecOps que casi nadie revisa.
+**English** · [Español](POSTURE.es.md)
 
-## 1. Por qué
+> Scope extension approved in [ADR 0004](adr/0004-ado-posture-management.md).
+> Goal: ShiftGuard should not only scan the **code** that goes through the pipelines, but also verify
+> and govern the **configuration of Azure DevOps** itself: organization, projects, repos, pipelines,
+> connections, permissions and extensions. It is the half of DevSecOps that almost nobody reviews.
 
-Un repositorio sin vulnerabilidades no sirve de mucho si:
+## 1. Why
 
-- Cualquiera puede hacer _push_ directo a `main` sin revisión.
-- Un pipeline puede usar la conexión de producción sin aprobación.
-- Una service connection guarda un secreto que no se rota desde hace dos años.
-- Hay 15 administradores de colección y la mitad son cuentas inactivas.
-- El pipeline de seguridad se puede borrar del YAML y nadie se entera.
+A repository without vulnerabilities is of little use if:
 
-Esto es **seguridad de la cadena de suministro de software** (CIS Software Supply Chain Security Guide, OWASP Top 10 CI/CD Security Risks, SLSA) aplicada a Azure DevOps.
+- Anyone can _push_ directly to `main` without review.
+- A pipeline can use the production connection without approval.
+- A service connection holds a secret that has not been rotated for two years.
+- There are 15 collection administrators and half of them are inactive accounts.
+- The security pipeline can be removed from the YAML and nobody finds out.
 
-## 2. Cómo funciona
+This is **software supply chain security** (CIS Software Supply Chain Security Guide, OWASP Top 10 CI/CD Security Risks, SLSA) applied to Azure DevOps.
+
+## 2. How it works
 
 ```mermaid
 flowchart LR
-  subgraph Policy["Políticas como código"]
-    PACK["Policy packs YAML<br/>reglas, parámetros, alcance, modo"]
+  subgraph Policy["Policy as code"]
+    PACK["YAML policy packs<br/>rules, parameters, scope, mode"]
   end
-  subgraph AWS["Backend ShiftGuard"]
-    COL["λ posture-collector<br/>inventario de ADO (solo lectura)"]
-    EVAL["Motor de evaluación<br/>packages/core/posture"]
-    REM["λ posture-remediator<br/>(opcional, con aprobación)"]
-    DB[("DynamoDB<br/>inventario, hallazgos,<br/>excepciones, auditoría")]
+  subgraph AWS["ShiftGuard backend"]
+    COL["λ posture-collector<br/>ADO inventory (read-only)"]
+    EVAL["Evaluation engine<br/>packages/core/posture"]
+    REM["λ posture-remediator<br/>(optional, with approval)"]
+    DB[("DynamoDB<br/>inventory, findings,<br/>exceptions, audit")]
   end
-  ADO["Azure DevOps REST<br/>org · proyectos · repos · pipelines<br/>conexiones · permisos · extensiones"]
-  AUD["Auditoría de ADO<br/>(streaming de eventos)"]
-  PORTAL["Portal<br/>cumplimiento, excepciones,<br/>editor de políticas"]
+  ADO["Azure DevOps REST<br/>org · projects · repos · pipelines<br/>connections · permissions · extensions"]
+  AUD["ADO auditing<br/>(event streaming)"]
+  PORTAL["Portal<br/>compliance, exceptions,<br/>policy editor"]
 
   PACK --> EVAL
-  COL -->|identidad de auditor, sin secretos| ADO
+  COL -->|auditor identity, no secrets| ADO
   COL --> EVAL --> DB
-  AUD -->|cambio detectado| COL
+  AUD -->|change detected| COL
   PORTAL --> DB
-  PORTAL -->|"PR al repo de políticas"| PACK
+  PORTAL -->|"PR to the policy repo"| PACK
   DB --> REM
-  REM -->|"plan → aprobación → aplicar"| ADO
+  REM -->|"plan → approval → apply"| ADO
 ```
 
-1. **Recolector (solo lectura):** cada noche, y cuando la auditoría de ADO avisa de un cambio, toma un inventario normalizado de la organización.
-2. **Motor de evaluación:** funciones puras en `packages/core/posture` que aplican las reglas al inventario. Es el mismo patrón del escaneo de código, así que reutiliza hallazgos, severidad, excepciones y gate.
-3. **Hallazgos de postura:** entran al mismo flujo que los de código. Aparecen en el portal, pasan por el proceso de excepciones con aprobación y van a Security Hub.
-4. **Remediación (opcional y explícita):** para reglas que lo permiten, la plataforma genera un **plan** del cambio (como `terraform plan`), un aprobador lo autoriza y otra identidad separada lo aplica. Todo queda en la auditoría.
+1. **Collector (read-only):** every night, and when ADO auditing reports a change, it takes a normalized inventory of the organization.
+2. **Evaluation engine:** pure functions in `packages/core/posture` that apply the rules to the inventory. It is the same pattern as code scanning, so it reuses findings, severity, exceptions and gate.
+3. **Posture findings:** they enter the same flow as code findings. They appear in the portal, go through the exception process with approval and go to Security Hub.
+4. **Remediation (optional and explicit):** for rules that allow it, the platform generates a **plan** of the change (like `terraform plan`), an approver authorizes it and another, separate identity applies it. Everything is recorded in the audit.
 
-## 3. Definir y gestionar las reglas
+## 3. Defining and managing the rules
 
-Las reglas viven como código en un repositorio de políticas (GitOps). El portal es un **editor** que abre PRs sobre ese repositorio; nunca cambia reglas "en caliente".
+The rules live as code in a policy repository (GitOps). The portal is an **editor** that opens PRs on that repository; it never changes rules "on the fly".
 
 ```yaml
 # policies/org-baseline.yml
 version: 1
 pack: org-baseline
 rules:
-  - id: SG-REPO-001 # política de rama en la rama por defecto
+  - id: SG-REPO-001 # branch policy on the default branch
     enabled: true
     severity: high
     mode: enforce # audit | enforce
@@ -72,90 +74,90 @@ rules:
       creatorVoteCounts: false
       requireBuildValidation: true
 
-  - id: SG-SC-002 # service connections sin secretos
+  - id: SG-SC-002 # service connections without secrets
     severity: critical
     mode: audit
     params:
       allowedAuthSchemes: [WorkloadIdentityFederation, ManagedServiceIdentity]
 ```
 
-- **Modos:** `audit` (solo reporta), `enforce` (reporta, y si la regla lo permite propone la corrección y bloquea los pipelines que dependan de ella).
-- **Herencia:** organización → proyecto → repo. Un nivel inferior puede **endurecer**, pero no **relajar**: la relajación es una excepción y pasa por aprobación.
-- **Paquetes incluidos:** `org-baseline` (mínimo recomendado), `cis-supply-chain` (mapeo a CIS) y `owasp-cicd-top10`.
+- **Modes:** `audit` (report only), `enforce` (reports, and if the rule allows it proposes the fix and blocks the pipelines that depend on it).
+- **Inheritance:** organization → project → repo. A lower level can **tighten**, but not **relax**: relaxing is an exception and goes through approval.
+- **Included packs:** `org-baseline` (recommended minimum), `cis-supply-chain` (mapping to CIS) and `owasp-cicd-top10`.
 
-## 4. Catálogo inicial de reglas
+## 4. Initial rule catalog
 
-| Familia                  | ID          | Regla                                                                                       | Riesgo que cubre               | ¿Remediable?          |
-| ------------------------ | ----------- | ------------------------------------------------------------------------------------------- | ------------------------------ | --------------------- |
-| **Organización**         | SG-ORG-001  | Acceso de apps OAuth de terceros desactivado                                                | Robo de tokens vía apps        | Sí                    |
-|                          | SG-ORG-002  | Proyectos públicos no permitidos                                                            | Exposición de código           | Sí                    |
-|                          | SG-ORG-003  | Auditoría activada y con streaming a un SIEM                                                | Falta de trazabilidad          | No (manual)           |
-|                          | SG-ORG-004  | Restricciones de PAT: sin PAT globales ni de alcance completo, vida máxima ≤ 30 días        | Credenciales de larga duración | No (Entra)            |
-|                          | SG-ORG-005  | Organización conectada a Entra ID con acceso condicional/MFA                                | Cuentas sin MFA                | No (manual)           |
-|                          | SG-ORG-006  | Acceso de invitados externos controlado                                                     | Accesos no gobernados          | Sí                    |
-| **Identidad y permisos** | SG-IAM-001  | Máximo N administradores de colección / proyecto                                            | Exceso de privilegios          | No                    |
-|                          | SG-IAM-002  | Usuarios inactivos > 90 días sin acceso                                                     | Cuentas huérfanas              | No                    |
-|                          | SG-IAM-003  | Nadie fuera de un grupo puede administrar permisos                                          | Escalada de privilegios        | No                    |
-| **Repositorios**         | SG-REPO-001 | Política de rama en la rama por defecto (revisores, reset de votos, el autor no se aprueba) | Cambios sin revisión           | Sí                    |
-|                          | SG-REPO-002 | Validación de build obligatoria con ShiftGuard en PRs                                       | Código sin escanear            | Sí                    |
-|                          | SG-REPO-003 | Revisores obligatorios para `shiftguard.yml`, pipelines e IaC                               | Auto-aprobación de excepciones | Sí                    |
-|                          | SG-REPO-004 | Sin permiso de _force push_ ni de saltar políticas para contribuidores                      | Reescritura de historial       | Sí                    |
-|                          | SG-REPO-005 | Secret scanning / push protection activo (GHAzDO)                                           | Secretos en el código          | Sí                    |
-| **Pipelines**            | SG-PIPE-001 | Solo pipelines YAML; creación de pipelines clásicos desactivada                             | Cambios no versionados         | Sí                    |
-|                          | SG-PIPE-002 | Alcance del token del job limitado al proyecto actual                                       | Movimiento lateral             | Sí                    |
-|                          | SG-PIPE-003 | Pipelines de producción extienden la **plantilla obligatoria** de ShiftGuard                | Saltarse el escaneo            | Sí (check)            |
-|                          | SG-PIPE-004 | Variables "settable at queue time" restringidas                                             | Inyección de parámetros        | Sí                    |
-|                          | SG-PIPE-005 | Recursos protegidos no abiertos a "todos los pipelines"                                     | Uso indebido de recursos       | Sí                    |
-| **Service connections**  | SG-SC-001   | Requieren aprobación o _branch control_ si apuntan a producción                             | Despliegues no autorizados     | Sí                    |
-|                          | SG-SC-002   | Usan workload identity federation (sin secretos)                                            | Secretos de larga duración     | No (migración guiada) |
-|                          | SG-SC-003   | No compartidas con todos los proyectos                                                      | Movimiento lateral             | Sí                    |
-| **Entornos**             | SG-ENV-001  | Entornos `prod*` con aprobaciones y checks                                                  | Despliegues sin control        | Sí                    |
-| **Biblioteca**           | SG-LIB-001  | Grupos de variables con secretos vinculados a Key Vault                                     | Secretos dispersos             | No                    |
-| **Agentes**              | SG-AGT-001  | Pools self-hosted no compartidos entre proyectos críticos y no críticos                     | Contaminación entre builds     | No                    |
-| **Extensiones**          | SG-EXT-001  | Extensiones instaladas con alcances de alto riesgo revisadas                                | Extensiones maliciosas         | No                    |
-| **Artifacts**            | SG-ART-001  | Feeds con upstreams controlados (sin _dependency confusion_)                                | Paquetes suplantados           | No                    |
+| Family                       | ID          | Rule                                                                                          | Risk it covers               | Remediable?           |
+| ---------------------------- | ----------- | --------------------------------------------------------------------------------------------- | ---------------------------- | --------------------- |
+| **Organization**             | SG-ORG-001  | Third-party OAuth app access disabled                                                         | Token theft through apps     | Yes                   |
+|                              | SG-ORG-002  | Public projects not allowed                                                                   | Code exposure                | Yes                   |
+|                              | SG-ORG-003  | Auditing enabled and streaming to a SIEM                                                      | Lack of traceability         | No (manual)           |
+|                              | SG-ORG-004  | PAT restrictions: no global or full-scope PATs, maximum lifetime ≤ 30 days                    | Long-lived credentials       | No (Entra)            |
+|                              | SG-ORG-005  | Organization connected to Entra ID with conditional access/MFA                                | Accounts without MFA         | No (manual)           |
+|                              | SG-ORG-006  | External guest access controlled                                                              | Ungoverned access            | Yes                   |
+| **Identity and permissions** | SG-IAM-001  | Maximum N collection / project administrators                                                 | Excess privileges            | No                    |
+|                              | SG-IAM-002  | Users inactive > 90 days have no access                                                       | Orphaned accounts            | No                    |
+|                              | SG-IAM-003  | Nobody outside a group can manage permissions                                                 | Privilege escalation         | No                    |
+| **Repositories**             | SG-REPO-001 | Branch policy on the default branch (reviewers, vote reset, the author does not self-approve) | Unreviewed changes           | Yes                   |
+|                              | SG-REPO-002 | Required build validation with ShiftGuard on PRs                                              | Unscanned code               | Yes                   |
+|                              | SG-REPO-003 | Required reviewers for `shiftguard.yml`, pipelines and IaC                                    | Self-approval of exceptions  | Yes                   |
+|                              | SG-REPO-004 | No _force push_ or bypass-policies permission for contributors                                | History rewriting            | Yes                   |
+|                              | SG-REPO-005 | Secret scanning / push protection enabled (GHAzDO)                                            | Secrets in code              | Yes                   |
+| **Pipelines**                | SG-PIPE-001 | YAML pipelines only; classic pipeline creation disabled                                       | Unversioned changes          | Yes                   |
+|                              | SG-PIPE-002 | Job token scope limited to the current project                                                | Lateral movement             | Yes                   |
+|                              | SG-PIPE-003 | Production pipelines extend the ShiftGuard **required template**                              | Skipping the scan            | Yes (check)           |
+|                              | SG-PIPE-004 | "Settable at queue time" variables restricted                                                 | Parameter injection          | Yes                   |
+|                              | SG-PIPE-005 | Protected resources not open to "all pipelines"                                               | Misuse of resources          | Yes                   |
+| **Service connections**      | SG-SC-001   | Require approval or _branch control_ if they point to production                              | Unauthorized deployments     | Yes                   |
+|                              | SG-SC-002   | Use workload identity federation (no secrets)                                                 | Long-lived secrets           | No (guided migration) |
+|                              | SG-SC-003   | Not shared with all projects                                                                  | Lateral movement             | Yes                   |
+| **Environments**             | SG-ENV-001  | `prod*` environments with approvals and checks                                                | Uncontrolled deployments     | Yes                   |
+| **Library**                  | SG-LIB-001  | Variable groups with secrets linked to Key Vault                                              | Scattered secrets            | No                    |
+| **Agents**                   | SG-AGT-001  | Self-hosted pools not shared between critical and non-critical projects                       | Contamination between builds | No                    |
+| **Extensions**               | SG-EXT-001  | Installed extensions with high-risk scopes reviewed                                           | Malicious extensions         | No                    |
+| **Artifacts**                | SG-ART-001  | Feeds with controlled upstreams (no _dependency confusion_)                                   | Spoofed packages             | No                    |
 
-Cada regla trae: descripción, por qué importa, cómo corregirlo a mano, mapeo a marcos (CIS SSC, OWASP CI/CD, NIST SSDF, ISO 27001 A.8) y si es auto-remediable.
+Each rule comes with: description, why it matters, how to fix it by hand, mapping to frameworks (CIS SSC, OWASP CI/CD, NIST SSDF, ISO 27001 A.8) and whether it is auto-remediable.
 
-## 5. Seguridad de esta función (es la parte más sensible de ShiftGuard)
+## 5. Security of this feature (it is the most sensitive part of ShiftGuard)
 
-| Riesgo                                                        | Control                                                                                                                                                                                      |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| La identidad del recolector se roba y se usa para cambiar ADO | Identidad **solo lectura** (grupo "ShiftGuard Auditors" con permisos de lectura); sin secretos: federación AWS → Entra                                                                       |
-| La remediación se convierte en una puerta trasera             | Identidad de escritura **separada**, desactivada por defecto; cada cambio requiere plan + aprobación de un rol distinto + auditoría; alcance limitado a las reglas marcadas como remediables |
-| Cambiar reglas para relajar controles sin que nadie lo note   | Reglas en repo con PR y CODEOWNERS; relajar = excepción con aprobación                                                                                                                       |
-| El inventario expone información sensible de la organización  | Cifrado KMS, solo el portal con RBAC lo lee; no se guardan valores de secretos, solo metadatos                                                                                               |
-| APIs de ADO no documentadas cambian                           | Recolectores aislados por familia, con pruebas de contrato y degradación controlada (una regla queda "no evaluable", no falla todo)                                                          |
+| Risk                                                               | Control                                                                                                                                                           |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The collector identity is stolen and used to change ADO            | **Read-only** identity ("ShiftGuard Auditors" group with read permissions); no secrets: AWS → Entra federation                                                    |
+| Remediation becomes a back door                                    | **Separate** write identity, disabled by default; each change requires plan + approval from a different role + audit; scope limited to rules marked as remediable |
+| Changing rules to relax controls without anyone noticing           | Rules in a repo with PR and CODEOWNERS; relaxing = exception with approval                                                                                        |
+| The inventory exposes sensitive information about the organization | KMS encryption, only the portal with RBAC reads it; secret values are not stored, only metadata                                                                   |
+| Undocumented ADO APIs change                                       | Collectors isolated by family, with contract tests and controlled degradation (a rule becomes "not evaluable", it does not fail everything)                       |
 
-## 6. Qué más puede hacer la plataforma
+## 6. What else the platform can do
 
-Ordenado por valor y esfuerzo. Lo marcado con ⭐ tiene alto impacto para el portafolio.
+Ordered by value and effort. Items marked with ⭐ have high impact for the portfolio.
 
-| Capacidad                                            | Qué aporta                                                                                                                                                                                                                    | Dónde vive                             | Fase sugerida |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------- |
-| ⭐ **Escaneo de seguridad de los YAML de pipelines** | Reglas propias para `azure-pipelines.yml`: tareas sin versión fija, `curl \| bash`, scripts que imprimen secretos, `persistCredentials`, plantillas de repos no confiables. Equivale a lo que hace zizmor para GitHub Actions | Tarea (sin backend)                    | 2             |
-| ⭐ **Plantilla de pipeline obligatoria**             | ShiftGuard publica una plantilla `extends:` y el check _Required template_ garantiza que los pipelines de producción la usen. El escaneo deja de ser opcional                                                                 | Repo de plantillas + regla SG-PIPE-003 | 2             |
-| **PR: comentario y status check**                    | El desarrollador ve los hallazgos nuevos en su PR                                                                                                                                                                             | Tarea                                  | 2             |
-| **SBOM y licencias**                                 | SBOM CycloneDX de cada build; política de licencias prohibidas (GPL en productos cerrados, etc.)                                                                                                                              | Tarea (Trivy)                          | 2             |
-| ⭐ **Work items automáticos**                        | Hallazgos críticos/altos crean work items en Azure Boards con SLA, y se cierran solos al corregirse                                                                                                                           | Backend                                | 4             |
-| **Priorización por riesgo real**                     | EPSS, CISA KEV, criticidad del repo y exposición a internet ordenan qué corregir primero                                                                                                                                      | Core + scheduler                       | 3–4           |
-| **Imágenes: escaneo, firma y verificación**          | Trivy sobre la imagen construida, firma con cosign y verificación antes de desplegar                                                                                                                                          | Tarea + plantilla                      | 3             |
-| **Provenance SLSA**                                  | Atestaciones de cómo se construyó cada artefacto                                                                                                                                                                              | Plantilla                              | 5             |
-| **DAST (ZAP) como etapa**                            | Escaneo dinámico del entorno de pruebas                                                                                                                                                                                       | Plantilla                              | 5             |
-| ⭐ **Cumplimiento y evidencias**                     | Paneles por marco (ISO 27001, SOC 2, PCI DSS, CIS) y exportación de evidencias para auditorías                                                                                                                                | Portal                                 | 5             |
-| **Métricas**                                         | MTTR por severidad, deuda de excepciones, cobertura de escaneo, ranking de equipos                                                                                                                                            | Portal                                 | 4             |
-| **Notificaciones**                                   | Teams y correo para hallazgos nuevos, vencimientos y cambios de postura                                                                                                                                                       | Backend                                | 4             |
-| **Sugerencias de corrección asistidas por IA**       | Explicación del hallazgo y PR de corrección propuesto (siempre revisado por humanos)                                                                                                                                          | Backend                                | 6 (opcional)  |
+| Capability                                     | What it adds                                                                                                                                                                                             | Where it lives                   | Suggested phase |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------- |
+| ⭐ **Security scanning of pipeline YAML**      | Own rules for `azure-pipelines.yml`: unpinned tasks, `curl \| bash`, scripts that print secrets, `persistCredentials`, templates from untrusted repos. Equivalent to what zizmor does for GitHub Actions | Task (no backend)                | 2               |
+| ⭐ **Required pipeline template**              | ShiftGuard publishes an `extends:` template and the _Required template_ check guarantees that production pipelines use it. Scanning stops being optional                                                 | Template repo + rule SG-PIPE-003 | 2               |
+| **PR: comment and status check**               | The developer sees the new findings in their PR                                                                                                                                                          | Task                             | 2               |
+| **SBOM and licenses**                          | CycloneDX SBOM for each build; banned license policy (GPL in closed products, etc.)                                                                                                                      | Task (Trivy)                     | 2               |
+| ⭐ **Automatic work items**                    | Critical/high findings create work items in Azure Boards with an SLA, and they close on their own once fixed                                                                                             | Backend                          | 4               |
+| **Prioritization by real risk**                | EPSS, CISA KEV, repo criticality and internet exposure decide what to fix first                                                                                                                          | Core + scheduler                 | 3–4             |
+| **Images: scanning, signing and verification** | Trivy on the built image, signing with cosign and verification before deploying                                                                                                                          | Task + template                  | 3               |
+| **SLSA provenance**                            | Attestations of how each artifact was built                                                                                                                                                              | Template                         | 5               |
+| **DAST (ZAP) as a stage**                      | Dynamic scanning of the test environment                                                                                                                                                                 | Template                         | 5               |
+| ⭐ **Compliance and evidence**                 | Dashboards by framework (ISO 27001, SOC 2, PCI DSS, CIS) and evidence export for audits                                                                                                                  | Portal                           | 5               |
+| **Metrics**                                    | MTTR by severity, exception debt, scan coverage, team ranking                                                                                                                                            | Portal                           | 4               |
+| **Notifications**                              | Teams and email for new findings, expirations and posture changes                                                                                                                                        | Backend                          | 4               |
+| **AI-assisted fix suggestions**                | Explanation of the finding and a proposed fix PR (always reviewed by humans)                                                                                                                             | Backend                          | 6 (optional)    |
 
-## 7. Encaje en las fases
+## 7. Fit within the phases
 
-| Fase  | Contenido                                                                                                                                                     |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | MVP de la extensión (en curso)                                                                                                                                |
-| 2     | Gitleaks, Semgrep, hub; **escaneo de YAML de pipelines, plantilla obligatoria, PR, SBOM/licencias**                                                           |
-| 3     | Backend AWS, Security Hub, Inspector, OIDC                                                                                                                    |
-| 4     | Portal: hallazgos, excepciones, métricas, notificaciones, work items                                                                                          |
-| **5** | **ShiftGuard Posture:** recolector, motor de reglas, paquetes `org-baseline` / CIS / OWASP CI-CD, editor de políticas en el portal, cumplimiento y evidencias |
-| **6** | Remediación con plan y aprobación, provenance SLSA, DAST, asistencia con IA                                                                                   |
+| Phase | Content                                                                                                                                        |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Extension MVP (in progress)                                                                                                                    |
+| 2     | Gitleaks, Semgrep, hub; **pipeline YAML scanning, required template, PR, SBOM/licenses**                                                       |
+| 3     | AWS backend, Security Hub, Inspector, OIDC                                                                                                     |
+| 4     | Portal: findings, exceptions, metrics, notifications, work items                                                                               |
+| **5** | **ShiftGuard Posture:** collector, rule engine, `org-baseline` / CIS / OWASP CI-CD packs, policy editor in the portal, compliance and evidence |
+| **6** | Remediation with plan and approval, SLSA provenance, DAST, AI assistance                                                                       |
 
-El escaneo de YAML y la plantilla obligatoria se adelantan a la Fase 2 porque no necesitan backend y aportan mucho desde el principio.
+YAML scanning and the required template are moved up to Phase 2 because they need no backend and add a lot of value from the start.

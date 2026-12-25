@@ -718,7 +718,7 @@ describe('summaries', () => {
   }
 
   it('renders the run summary markdown with totals and top findings', async () => {
-    const md = renderSummary(await demoReport(), 5);
+    const md = renderSummary(await demoReport(), 'en', 5);
     expect(md).toMatch(/❌ \*\*Failed\*\*/);
     expect(md).toMatch(/\| 🟥 critical \| 🟧 high/);
     expect(md.match(/^\| \S+ (critical|high|medium|low|info) \| `/gmu)?.length).toBe(5);

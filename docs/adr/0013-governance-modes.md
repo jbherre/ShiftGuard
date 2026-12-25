@@ -1,34 +1,36 @@
-# ADR 0013: Gobierno con AWS o solo con Azure DevOps
+# ADR 0013: Governance with AWS or with Azure DevOps only
 
-- Estado: **aceptado** (2026-12-25)
-- Amplía: [ADR 0001](0001-portal-hosting.md) y [ADR 0012](0012-request-engine.md)
-- Guía de uso: [GOVERNANCE-MODES.md](../GOVERNANCE-MODES.md)
+**English** · [Español](0013-governance-modes.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-25)
+- Extends: [ADR 0001](0001-portal-hosting.md) and [ADR 0012](0012-request-engine.md)
+- User guide: [GOVERNANCE-MODES.md](../GOVERNANCE-MODES.md)
 
-No todas las organizaciones pueden crear recursos en la nube. Además, hasta la versión 1.5 la tarea aplicaba cualquier excepción escrita en `shiftguard.yml`, sin comprobar si alguien la había aprobado.
+## Context
 
-## Decisión
+Not every organization can create cloud resources. Also, up to version 1.5 the task applied any exception written in `shiftguard.yml`, without checking whether someone had approved it.
 
-1. **La tarea tiene una entrada `governance`:** `file` (por defecto, como siempre), `azure-devops` o `aws`. Con las dos últimas, las excepciones de `shiftguard.yml` no se aplican: habría dos verdades.
-2. **La tarea decide con hechos que nadie puede escribir a mano.** En Azure DevOps, los votos del pull request que trajo cada archivo, y el equipo por el que Azure DevOps contó cada voto. En AWS, lo que publica una Lambda a partir del registro de auditoría.
-3. **La severidad es la del escaneo**, no la que declara la solicitud. Con ella se calcula cuántas aprobaciones hacen falta.
-4. **Ante la duda, no se suprime.** Un archivo que no se puede comprobar deja el hallazgo activo y el motivo en el log. Si el registro entero no se puede leer, el paso falla: de ahí sale también el umbral mínimo del proyecto.
-5. **Con registro, `shiftguard.yml` solo endurece el gate.** Excluir una carpeta o bajar una severidad desde el propio repositorio sería una excepción sin aprobar. Trivy y Checkov tampoco leen su configuración del repositorio (`.trivyignore`, `trivy.yaml`, `.checkov.yaml`), igual que ya ocurría con Gitleaks y Opengrep. En modo `file` las siguen leyendo, como hasta ahora. En todos los modos, las reglas de Opengrep del repositorio se ejecutan aparte: ninguna puede reemplazar a una incluida usando su mismo identificador.
-6. **Los archivos del registro solo se agregan.** Revocar agrega otro archivo. La tarea rechaza una solicitud con más de un commit, así que nadie puede cambiarla después de aprobada.
-   También rechaza la que llegó junto con otros archivos o en la rama de otra solicitud, y la que describe una regla o un archivo distintos de los del hallazgo: quien aprobó pudo no saber qué aprobaba.
-7. **El número lo reserva el nombre de la rama**, porque Azure DevOps no permite crear dos iguales.
-8. **Las aprobaciones no se trasladan entre modos.** Al importar, cada excepción se vuelve a pedir en el destino: quien pueda escribir el archivo exportado podría inventar aprobaciones.
-9. **La extensión de gobierno va aparte**, porque necesita `vso.code_write`.
+## Decision
 
-## Lo que un pipeline todavía puede hacer
+1. **The task has a `governance` input:** `file` (default, as always), `azure-devops` or `aws`. With the last two, the exceptions in `shiftguard.yml` are not applied: there would be two truths.
+2. **The task decides with facts no one can write by hand.** In Azure DevOps, the votes of the pull request that brought each file, and the team Azure DevOps counted each vote for. In AWS, what a Lambda publishes from the audit record.
+3. **The severity is the one from the scan**, not the one the request declares. It is used to compute how many approvals are needed.
+4. **When in doubt, nothing is suppressed.** A file that cannot be verified leaves the finding active and the reason in the log. If the whole registry cannot be read, the step fails: the project's minimum threshold also comes from there.
+5. **With a registry, `shiftguard.yml` can only make the gate stricter.** Excluding a folder or lowering a severity from the repository itself would be an unapproved exception. Trivy and Checkov do not read their configuration from the repository either (`.trivyignore`, `trivy.yaml`, `.checkov.yaml`), as was already the case with Gitleaks and Opengrep. In `file` mode they still read it, as before. In all modes, the repository's Opengrep rules run separately: none can replace a built-in one by using the same identifier.
+6. **Registry files are only added.** Revoking adds another file. The task rejects a request with more than one commit, so no one can change it after it is approved.
+   It also rejects one that arrived together with other files or on the branch of another request, and one that describes a rule or a file different from those of the finding: the approver may not have known what they were approving.
+7. **The branch name reserves the number**, because Azure DevOps does not allow creating two with the same name.
+8. **Approvals do not move between modes.** On import, each exception is requested again at the destination: whoever can write the exported file could invent approvals.
+9. **The governance extension is separate**, because it needs `vso.code_write`.
 
-El YAML lo controla el equipo del repositorio: puede volver a poner `governance: file` o quitar la tarea. El reporte dice qué modo se usó y la extensión de gobierno señala los pipelines que no usan el registro. Para impedirlo, hay que exigir una plantilla con el check _Required template_ de Azure DevOps.
+## What a pipeline can still do
 
-## Consecuencias
+The repository team controls the YAML: it can set `governance: file` again or remove the task. The report says which mode was used and the governance extension flags the pipelines that do not use the registry. To prevent it, a template has to be required with the Azure DevOps _Required template_ check.
 
-- Un administrador del proyecto puede cambiar las políticas de rama. En cada solicitud, la tarea detecta un pull request completado sin cumplirlas o un cambio directo. No detecta una política relajada antes de aprobar, ni un cambio directo en `shiftguard.json` o en `revocations/`: por eso nadie debe tener permiso para saltarse políticas en ese repositorio. Con AWS, la copia protegida queda fuera de su alcance.
-- Quitar un archivo de `revocations/` devuelve la vigencia a una excepción ya aprobada, si no ha vencido. Requiere la aprobación de seguridad.
-- El historial que muestra la extensión sale de los comentarios del pull request y es informativo. Lo que decide son los votos.
-- Gitleaks oculta el secreto, así que su huella depende de la regla, el archivo y la línea. Un falso positivo aprobado cubriría otro secreto escrito en esa misma línea.
-- El comportamiento de Azure DevOps descrito en la [sección 7 de la guía](../GOVERNANCE-MODES.md#7-lo-que-hay-que-comprobar-en-una-organización-real) está tomado de su documentación y falta comprobarlo en una organización real.
+## Consequences
+
+- A project administrator can change branch policies. For each request, the task detects a pull request completed without meeting them, or a direct change. It does not detect a policy relaxed before approving, or a direct change to `shiftguard.json` or to `revocations/`: so no one must have permission to bypass policies in that repository. With AWS, the protected copy is out of their reach.
+- Removing a file from `revocations/` makes an already approved exception valid again, if it has not expired. It requires security approval.
+- The history the extension shows comes from the pull request comments and is informative. What decides are the votes.
+- Gitleaks hides the secret, so its fingerprint depends on the rule, the file and the line. An approved false positive would cover another secret written on that same line.
+- The Azure DevOps behavior described in [section 7 of the guide](../GOVERNANCE-MODES.md#7-what-has-to-be-checked-in-a-real-organization) is taken from its documentation and still has to be checked in a real organization.

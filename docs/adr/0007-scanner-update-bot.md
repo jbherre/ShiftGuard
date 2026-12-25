@@ -1,40 +1,42 @@
-# ADR 0007: Mantenimiento casi automático de los escáneres
+# ADR 0007: Almost automatic maintenance of the scanners
 
-- Estado: **aceptado** (2026-12-21)
+**English** · [Español](0007-scanner-update-bot.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
 
-ShiftGuard fija cada escáner (versión + SHA-256) en `tools.lock.json`, dentro de la tarea. Eso protege la cadena de suministro, pero exige actualizar a mano. Dependabot y Renovate no sirven: no saben verificar binarios de releases. Actualizar desde el portal tampoco: el portal necesitaría escribir en el repo y publicar la extensión, un privilegio que no debe tener una aplicación web.
+## Context
 
-## Decisión
+ShiftGuard pins each scanner (version + SHA-256) in `tools.lock.json`, inside the task. That protects the supply chain, but requires updating by hand. Dependabot and Renovate do not work: they cannot verify release binaries. Updating from the portal does not either: the portal would need to write to the repo and publish the extension, a privilege a web application must not have.
 
-Un bot propio (`packages/updater` + `.github/workflows/scanner-updates.yml`) que corre a diario:
+## Decision
 
-1. **Cuarentena:** solo toma releases estables que llevan publicados un mínimo de días, según la fuerza de la verificación disponible: 3 días con firma Sigstore, 7 con archivo de checksums y 14 con solo el digest de GitHub. Si el release más nuevo no trae los binarios (Checkov a veces), prueba el anterior.
-2. **Verificación** con lo más fuerte que ofrezca cada proyecto, configurado en `tool-sources.json`:
+An own bot (`packages/updater` + `.github/workflows/scanner-updates.yml`) that runs daily:
 
-   | Escáner  | Verificación                                                                     |
-   | -------- | -------------------------------------------------------------------------------- |
-   | Trivy    | Bundle Sigstore firmado por `reusable-release.yaml` en un tag `v*`               |
-   | Opengrep | Certificado y firma cosign del workflow de release de `opengrep/opengrep`        |
-   | Gitleaks | Archivo de checksums del release + digest de GitHub; reglas por git blob del tag |
-   | Checkov  | Solo digest de GitHub (el proyecto no firma ni publica checksums)                |
+1. **Quarantine:** it only takes stable releases that have been published for a minimum number of days, according to the strength of the available verification: 3 days with a Sigstore signature, 7 with a checksums file and 14 with only the GitHub digest. If the newest release does not ship the binaries (Checkov sometimes), it tries the previous one.
+2. **Verification** with the strongest thing each project offers, configured in `tool-sources.json`:
 
-   cosign está fijado por SHA-256.
+   | Scanner  | Verification                                                                 |
+   | -------- | ---------------------------------------------------------------------------- |
+   | Trivy    | Sigstore bundle signed by `reusable-release.yaml` on a `v*` tag              |
+   | Opengrep | Cosign certificate and signature of the `opengrep/opengrep` release workflow |
+   | Gitleaks | Release checksums file + GitHub digest; rules by git blob of the tag         |
+   | Checkov  | GitHub digest only (the project does not sign or publish checksums)          |
 
-3. **Pruebas:** suite completa, pruebas de reglas y **test de contrato**: la tarea empaquetada con la versión nueva debe seguir encontrando en `demo/` los hallazgos plantados de cada escáner.
-4. **Un PR por escáner.** Se fusiona solo (auto-merge, squash) cuando la verificación, el contrato y la salud del proyecto están bien y no es una versión mayor; los checks obligatorios de la rama siguen aplicando. En cualquier otro caso queda con la etiqueta `needs-review`.
-5. **Salud:** si un proyecto se archiva o cambia de licencia, se abre un issue. Política: un escáner abandonado o con licencia no abierta se retira en una versión menor, con aviso.
+   cosign is pinned by SHA-256.
 
-## Seguridad del propio bot
+3. **Tests:** full suite, rule tests and a **contract test**: the task packaged with the new version must still find in `demo/` the planted findings of each scanner.
+4. **One PR per scanner.** It merges by itself (auto-merge, squash) when verification, contract and project health are fine and it is not a major version; the required branch checks still apply. In any other case it stays with the `needs-review` label.
+5. **Health:** if a project is archived or changes license, an issue is opened. Policy: an abandoned scanner, or one with a non-open license, is removed in a minor version, with notice.
 
-- Permisos mínimos por job; el token con escritura solo existe en el paso de push y PR, nunca en los pasos que ejecutan los binarios nuevos (`persist-credentials: false`).
-- Descargas solo de `github.com`; el lock solo acepta URLs de releases de GitHub.
-- El bot no publica la extensión: una versión nueva llega a los usuarios solo con el release (manual por ahora).
-- `tool-sources.json` (identidades de firma, licencias esperadas) se revisa como código.
+## Security of the bot itself
 
-## Consecuencias
+- Minimal permissions per job; the write token exists only in the push and PR step, never in the steps that run the new binaries (`persist-credentials: false`).
+- Downloads only from `github.com`; the lock only accepts GitHub release URLs.
+- The bot does not publish the extension: a new version reaches users only with the release (manual for now).
+- `tool-sources.json` (signing identities, expected licenses) is reviewed as code.
 
-- Mantenimiento: revisar solo los PRs con `needs-review` (versiones mayores, verificación o contrato fallidos).
-- Checkov queda en la versión con binarios más reciente y con la verificación más débil; si deja de publicar binarios, se evaluará instalarlo de otra forma.
-- Requiere en el repo: permitir que GitHub Actions cree PRs y habilitar auto-merge. Los PRs creados con `GITHUB_TOKEN` no disparan workflows, por eso el bot despacha CI y CodeQL en su rama.
+## Consequences
+
+- Maintenance: review only the PRs with `needs-review` (major versions, failed verification or contract).
+- Checkov stays on the most recent version with binaries and with the weakest verification; if it stops publishing binaries, another way of installing it will be evaluated.
+- Requires in the repo: allow GitHub Actions to create PRs and enable auto-merge. PRs created with `GITHUB_TOKEN` do not trigger workflows, so the bot dispatches CI and CodeQL on its branch.

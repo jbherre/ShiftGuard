@@ -18,6 +18,7 @@ import { readTextFile } from './io/read-text.js';
 import { renderConsoleSummary } from './report/console.js';
 import { renderSummary } from './report/markdown.js';
 import { reportSource } from './report/source.js';
+import { LANGUAGES, type Language } from './report/texts.js';
 import { AdoPullRequestApi } from './pr/ado-client.js';
 import { baselineSource, loadBaseline } from './pr/baseline.js';
 import { pullRequestContext, type PullRequestMode } from './pr/context.js';
@@ -240,7 +241,7 @@ async function publish(report: ScanReport, sarif: object, workDir: string): Prom
 
   await writeFile(reportPath, JSON.stringify(report), { mode: 0o600 });
   await writeFile(sarifPath, JSON.stringify(sarif, null, 2), { mode: 0o600 });
-  await writeFile(summaryPath, renderSummary(report), { mode: 0o600 });
+  await writeFile(summaryPath, renderSummary(report, language()), { mode: 0o600 });
 
   // Read by the "ShiftGuard" tab of the run.
   tl.addAttachment(REPORT_ATTACHMENT_TYPE, 'shiftguard-report.json', reportPath);
@@ -253,6 +254,9 @@ async function publish(report: ScanReport, sarif: object, workDir: string): Prom
     tl.uploadArtifact('CodeAnalysisLogs', sarifPath, 'CodeAnalysisLogs');
   }
 }
+
+/** Of what people read. A wrong value is no reason to stop a scan. */
+const language = (): Language => LANGUAGES.find((l) => l === tl.getInput('language')) ?? 'en';
 
 const PR_MODES: readonly PullRequestMode[] = ['comment-and-status', 'status', 'off'];
 
@@ -271,7 +275,14 @@ async function decorate(report: ScanReport, errors: string[]): Promise<void> {
     return;
   }
   const api = new AdoPullRequestApi(target.context, auth);
-  const problems = await decoratePullRequest(api, target.mode, target.context, report, errors);
+  const problems = await decoratePullRequest(
+    api,
+    target.mode,
+    target.context,
+    report,
+    errors,
+    language(),
+  );
   for (const p of problems) tl.warning(`Pull request decoration: ${p}`);
   if (problems.length === 0) {
     console.log(`Pull request ${String(target.context.pullRequestId)} decorated (${mode})`);

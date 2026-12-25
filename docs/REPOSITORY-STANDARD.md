@@ -1,134 +1,136 @@
-# Estándar de repositorios y autoservicio
+# Repository standard and self-service
 
-> **Aprobada (2026-12-25). Se construye por pasos, ver la sección 6.** Amplía [POSTURE.md](POSTURE.md) (qué se revisa), [PROVISIONING.md](PROVISIONING.md) (cómo se crea) y [exception-management.md](security/exception-management.md) (cómo se aprueba).
+**English** · [Español](REPOSITORY-STANDARD.es.md)
 
-## 1. Qué estrategia de ramas usa un repositorio
+> **Approved (2026-12-25). Built step by step, see section 6.** It extends [POSTURE.md](POSTURE.md) (what is checked), [PROVISIONING.md](PROVISIONING.md) (how it is created) and [exception-management.md](security/exception-management.md) (how it is approved).
 
-**Se declara, y ShiftGuard comprueba que sea verdad.** Adivinarla solo por los nombres falla: un repositorio puede tener una rama `develop` abandonada hace un año.
+## 1. Which branching strategy a repository uses
 
-La declaración va en `shiftguard.yml`, que ya existe y ya se revisa en cada pull request:
+**It is declared, and ShiftGuard checks that it is true.** Guessing it from names alone fails: a repository can have a `develop` branch abandoned a year ago.
+
+The declaration goes in `shiftguard.yml`, which already exists and is already reviewed on every pull request:
 
 ```yaml
 repository:
   branching: gitflow # main-only | gitflow | environments
 ```
 
-No va en el nombre del repositorio: la estrategia puede cambiar, y renombrar un repositorio rompe enlaces, clones y pipelines.
+It does not go in the repository name: the strategy can change, and renaming a repository breaks links, clones and pipelines.
 
-### Estrategias admitidas
+### Supported strategies
 
-| Estrategia     | Ramas permanentes       | Las ramas cortas salen de         | Cómo llega a producción           |
-| -------------- | ----------------------- | --------------------------------- | --------------------------------- |
-| `main-only`    | `main`                  | `main`                            | Pull request a `main`             |
-| `gitflow`      | `main`, `develop`       | `develop` (`hotfix/*`, de `main`) | `release/*` o `hotfix/*` a `main` |
-| `environments` | `main`, `qa`, `develop` | `develop` (`hotfix/*`, de `main`) | `develop` → `qa` → `main`         |
+| Strategy       | Permanent branches      | Short-lived branches start from     | How it reaches production           |
+| -------------- | ----------------------- | ----------------------------------- | ----------------------------------- |
+| `main-only`    | `main`                  | `main`                              | Pull request to `main`              |
+| `gitflow`      | `main`, `develop`       | `develop` (`hotfix/*`, from `main`) | `release/*` or `hotfix/*` to `main` |
+| `environments` | `main`, `qa`, `develop` | `develop` (`hotfix/*`, from `main`) | `develop` → `qa` → `main`           |
 
-Para repositorios nuevos se recomienda `main-only`: menos ramas que proteger, integrar y mantener al día. Los ambientes se separan mejor con etapas del pipeline y aprobaciones que con ramas.
+`main-only` is recommended for new repositories: fewer branches to protect, integrate and keep up to date. Environments are better separated with pipeline stages and approvals than with branches.
 
-### Si no está declarada, se deduce
+### If it is not declared, it is inferred
 
-| Señal                                               | Peso | Qué indica                                                           |
-| --------------------------------------------------- | ---: | -------------------------------------------------------------------- |
-| Destino de los pull requests de los últimos 90 días |   40 | Todos a `main`: `main-only`. A `develop`: `gitflow` o `environments` |
-| Ramas permanentes con actividad reciente            |   30 | `qa` activa: `environments`. Sin actividad en 90 días, no cuenta     |
-| Pull requests entre ramas permanentes               |   20 | `develop` → `qa`: `environments`. `release/*` → `main`: `gitflow`    |
-| Nombres de las ramas cortas                         |   10 | `release/*` y `hotfix/*` apoyan `gitflow`                            |
+| Signal                                          | Weight | What it indicates                                                           |
+| ----------------------------------------------- | -----: | --------------------------------------------------------------------------- |
+| Target of the pull requests of the last 90 days |     40 | All to `main`: `main-only`. To `develop`: `gitflow` or `environments`       |
+| Permanent branches with recent activity         |     30 | Active `qa`: `environments`. With no activity in 90 days, it does not count |
+| Pull requests between permanent branches        |     20 | `develop` → `qa`: `environments`. `release/*` → `main`: `gitflow`           |
+| Names of the short-lived branches               |     10 | `release/*` and `hotfix/*` support `gitflow`                                |
 
-Con 70 puntos o más se propone la estrategia y se explica por qué. Con menos, el repositorio queda **sin determinar** y su dueño elige. Una deducción nunca bloquea un build: solo lo que está declarado se exige. Los pesos son un punto de partida y se ajustan con repositorios reales.
+With 70 points or more, the strategy is proposed and the reason explained. With fewer, the repository stays **undetermined** and its owner chooses. An inference never blocks a build: only what is declared is enforced. The weights are a starting point and are tuned with real repositories.
 
-## 2. Nombres
+## 2. Names
 
-| Qué           | Patrón                       | Ejemplo                         |
-| ------------- | ---------------------------- | ------------------------------- |
-| Repositorio   | `{equipo}-{sistema}-{tipo}`  | `pagos-checkout-api`            |
-| Funcionalidad | `feature/{ticket}-{resumen}` | `feature/1234-pago-con-tarjeta` |
-| Corrección    | `bugfix/{ticket}-{resumen}`  | `bugfix/1300-redondeo-iva`      |
-| Urgencia      | `hotfix/{ticket}-{resumen}`  | `hotfix/1310-caida-login`       |
-| Versión       | `release/{semver}`           | `release/2.4.0`                 |
+| What       | Pattern                      | Example                         |
+| ---------- | ---------------------------- | ------------------------------- |
+| Repository | `{equipo}-{sistema}-{tipo}`  | `pagos-checkout-api`            |
+| Feature    | `feature/{ticket}-{resumen}` | `feature/1234-pago-con-tarjeta` |
+| Bug fix    | `bugfix/{ticket}-{resumen}`  | `bugfix/1300-redondeo-iva`      |
+| Urgent fix | `hotfix/{ticket}-{resumen}`  | `hotfix/1310-caida-login`       |
+| Release    | `release/{semver}`           | `release/2.4.0`                 |
 
-Tipos de repositorio: `api`, `web`, `job`, `lib`, `infra`. Todo en minúsculas, con guiones. Las ramas que crean los bots (`dependabot/`, `renovate/`) quedan fuera de la regla.
+Repository types: `api`, `web`, `job`, `lib`, `infra`. All lowercase, with hyphens. Branches created by bots (`dependabot/`, `renovate/`) are outside the rule.
 
-## 3. Reglas nuevas
+## 3. New rules
 
-| ID        | Regla                                                                        | Severidad | ¿Remediable?                |
-| --------- | ---------------------------------------------------------------------------- | --------- | --------------------------- |
-| SG-BR-001 | La estrategia está declarada                                                 | medium    | Sí, con un pull request     |
-| SG-BR-002 | Existen las ramas permanentes de su estrategia                               | high      | Sí                          |
-| SG-BR-003 | **Todas** las ramas permanentes están protegidas, no solo `main`             | high      | Sí                          |
-| SG-BR-004 | No hay ramas permanentes de más (`master` junto a `main`)                    | medium    | No: puede perderse trabajo  |
-| SG-BR-005 | A `main` solo llegan cambios por el camino de su estrategia                  | high      | Sí, con validación en el PR |
-| SG-BR-006 | Los nombres de las ramas cortas siguen el patrón                             | low       | En parte (nota)             |
-| SG-BR-007 | No hay ramas cortas sin cambios desde hace más de 90 días                    | low       | No: decide su dueño         |
-| SG-BR-008 | La rama por defecto es la que corresponde: `main`, o `develop` con `gitflow` | medium    | Sí                          |
+| ID        | Rule                                                                     | Severity | Remediable?                    |
+| --------- | ------------------------------------------------------------------------ | -------- | ------------------------------ |
+| SG-BR-001 | The strategy is declared                                                 | medium   | Yes, with a pull request       |
+| SG-BR-002 | The permanent branches of its strategy exist                             | high     | Yes                            |
+| SG-BR-003 | **All** permanent branches are protected, not only `main`                | high     | Yes                            |
+| SG-BR-004 | There are no extra permanent branches (`master` next to `main`)          | medium   | No: work could be lost         |
+| SG-BR-005 | Changes reach `main` only through the path of its strategy               | high     | Yes, with validation in the PR |
+| SG-BR-006 | The names of short-lived branches follow the pattern                     | low      | Partly (note)                  |
+| SG-BR-007 | There are no short-lived branches without changes for more than 90 days  | low      | No: its owner decides          |
+| SG-BR-008 | The default branch is the right one: `main`, or `develop` with `gitflow` | medium   | Yes                            |
 
-Nota: Azure DevOps no valida nombres con expresiones regulares. Permite limitar en qué carpetas (`feature/`, `release/`) se crean ramas; el resto se comprueba en el pull request.
+Note: Azure DevOps does not validate names with regular expressions. It lets you limit in which folders (`feature/`, `release/`) branches are created; the rest is checked in the pull request.
 
-En el portal, cada repositorio mostraría su estrategia, si la cumple y qué falta, junto a su código vulnerable.
+In the portal, each repository would show its strategy, whether it complies and what is missing, next to its vulnerable code.
 
-## 4. De dónde salen los datos
+## 4. Where the data comes from
 
-| Opción                                 | Qué ve                               | Qué necesita                                                                    |
-| -------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
-| **A. La tarea del pipeline** (primero) | Solo los repositorios que ya escanea | Nada nuevo: usa el token temporal del build. Falta probar que lea las políticas |
-| **B. Recolector central** (después)    | Todos, también los que nadie escanea | Una identidad de solo lectura en Entra ID, y la organización conectada a él     |
+| Option                           | What it sees                           | What it needs                                                                          |
+| -------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
+| **A. The pipeline task** (first) | Only the repositories it already scans | Nothing new: it uses the temporary build token. Reading policies is still to be tested |
+| **B. Central collector** (later) | All, including those nobody scans      | A read-only identity in Entra ID, and the organization connected to it                 |
 
-Se empieza por A porque da valor sin identidades nuevas. B hace falta para encontrar los repositorios que nadie escanea.
+We start with A because it delivers value without new identities. B is needed to find the repositories nobody scans.
 
-## 5. Autoservicio y administración: dónde vive cada cosa
+## 5. Self-service and administration: where each thing lives
 
-**Todo se gestiona en el portal. Azure DevOps solo tiene accesos directos.** El hub, donde ya trabaja el desarrollador, enlaza al portal con los datos puestos. Repetir formularios y aprobaciones en dos sitios duplica la seguridad que hay que mantener.
+**Everything is managed in the portal. Azure DevOps only has shortcuts.** The hub, where the developer already works, links to the portal with the data filled in. Repeating forms and approvals in two places doubles the security to maintain.
 
-| Quién         | Qué hace en el portal                                                              |
-| ------------- | ---------------------------------------------------------------------------------- |
-| Desarrollador | Pide una excepción, un repositorio, un pipeline o un acceso, y sigue su estado     |
-| Aprobador     | Ve su bandeja, compara lo pedido con la política y aprueba o rechaza con un motivo |
-| Administrador | Gestiona plantillas, estándares, políticas y conexiones; no aprueba riesgos        |
-| Auditor       | Consulta quién pidió, quién aprobó y qué se creó                                   |
+| Who           | What they do in the portal                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| Developer     | Requests an exception, a repository, a pipeline or an access, and follows its state             |
+| Approver      | Sees their queue, compares what was asked with the policy and approves or rejects with a reason |
+| Administrator | Manages templates, standards, policies and connections; does not approve risks                  |
+| Auditor       | Looks up who asked, who approved and what was created                                           |
 
-Todas las solicitudes comparten un motor: borrador → enviada → en revisión → aprobada → aplicada, con vencimiento y registro que no se puede editar. Así, un tipo nuevo de solicitud es un formulario y una regla de aprobación, no otro sistema. **Nadie aprueba lo que pidió.**
+All requests share one engine: draft → sent → in review → approved → applied, with expiry and a record that cannot be edited. So a new request type is a form and an approval rule, not another system. **Nobody approves their own request.**
 
-### GitOps para lo que se crea, con el portal como entrada
+### GitOps for what is created, with the portal as the entry point
 
-| Qué                                       | Dónde queda la verdad                               | Por qué                                                                       |
-| ----------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Repositorios, ramas, pipelines y permisos | Git: repositorio `ado-platform`, con Terraform      | Se revisa antes de aplicar, se puede revertir y se detecta lo cambiado a mano |
-| Solicitudes y aprobaciones                | Base de datos del portal                            | Son un proceso con estados, bandejas y vencimientos; Git no sirve para eso    |
-| Excepciones                               | Base de datos, y copiadas a `shiftguard.yml` por PR | El pipeline las lee del repositorio y las contrasta con el registro           |
+| What                                              | Where the truth lives                                 | Why                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Repositories, branches, pipelines and permissions | Git: `ado-platform` repository, with Terraform        | It is reviewed before applying, it can be reverted and manual changes are detected |
+| Requests and approvals                            | Portal database                                       | They are a process with states, queues and expiry; Git does not serve for that     |
+| Exceptions                                        | Database, and copied to `shiftguard.yml` through a PR | The pipeline reads them from the repository and checks them against the record     |
 
-Quien pide llena un formulario; no necesita saber Git, YAML ni Terraform.
+The person asking fills in a form; they do not need to know Git, YAML or Terraform.
 
 ```mermaid
 sequenceDiagram
-  actor Dev as Desarrollador
+  actor Dev as Developer
   participant P as Portal
-  actor Ap as Aprobador
-  participant CI as Pipeline de plataforma
+  actor Ap as Approver
+  participant CI as Platform pipeline
   participant G as Git (ado-platform)
   participant ADO as Azure DevOps
 
-  Dev->>P: pide "pagos-checkout-api", estrategia main-only
-  P->>P: valida nombre, equipo y política
-  Ap->>P: aprueba
-  CI->>P: recoge lo aprobado (OIDC, sin claves)
-  CI->>G: guarda la definición, con el número de solicitud
-  CI->>CI: terraform plan, y comprueba que solo haga lo aprobado
-  CI->>ADO: terraform apply: repositorio, ramas, protección y pipeline
-  CI->>P: informa del resultado, con enlaces
+  Dev->>P: requests "pagos-checkout-api", main-only strategy
+  P->>P: validates name, team and policy
+  Ap->>P: approves
+  CI->>P: picks up what was approved (OIDC, no keys)
+  CI->>G: saves the definition, with the request number
+  CI->>CI: terraform plan, and checks that it only does what was approved
+  CI->>ADO: terraform apply: repository, branches, protection and pipeline
+  CI->>P: reports the result, with links
 ```
 
-- **El pipeline recoge; el portal no empuja.** Si alguien comprometiera el portal, no encontraría credenciales de Azure DevOps.
-- **Una sola aprobación.** La del portal vale para lo normal. Solo pide otra revisión en Git lo que el plan muestre fuera de lo aprobado, como borrar algo o ampliar permisos.
-- **Cada noche** se compara Git con Azure DevOps. Lo cambiado a mano aparece como desvío en el portal.
+- **The pipeline picks up; the portal does not push.** If someone compromised the portal, they would find no Azure DevOps credentials.
+- **A single approval.** The one in the portal is enough for the normal case. Another review in Git is asked only for what the plan shows outside what was approved, such as deleting something or widening permissions.
+- **Every night** Git is compared with Azure DevOps. What was changed by hand shows up as drift in the portal.
 
-Esto cambia lo previsto en [PROVISIONING.md](PROVISIONING.md), donde el portal abría el pull request con el token del usuario: hoy el login es de Cognito y ese token no existe. Se registrará en un ADR al construir el paso 3.
+This changes what was planned in [PROVISIONING.md](PROVISIONING.md), where the portal opened the pull request with the user's token: today sign-in is through Cognito and that token does not exist. It will be recorded in an ADR when step 3 is built.
 
-## 6. Orden propuesto
+## 6. Proposed order
 
-| Paso | Qué incluye                                                                      | Depende de                                     |
-| ---- | -------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 1    | **4b:** motor de solicitudes, excepciones, bandeja de aprobación y auditoría     | Portal actual                                  |
-| 2    | **5a:** estrategia de ramas: declaración, deducción, reglas y vista en el portal | Nueva versión de la extensión                  |
-| 3    | **5b:** creación de repositorios con el estándar                                 | Pasos 1 y 2, y permiso del pipeline para crear |
-| 4    | **5c:** recolector central, accesos y remediación                                | Identidad de Entra ID                          |
+| Step | What it includes                                                          | Depends on                                       |
+| ---- | ------------------------------------------------------------------------- | ------------------------------------------------ |
+| 1    | **4b:** request engine, exceptions, approval queue and audit              | Current portal                                   |
+| 2    | **5a:** branching strategy: declaration, inference, rules and portal view | New version of the extension                     |
+| 3    | **5b:** creation of repositories with the standard                        | Steps 1 and 2, and pipeline permission to create |
+| 4    | **5c:** central collector, access and remediation                         | Entra ID identity                                |
 
-Los pasos 1 a 3 no añaden costo fijo en AWS: usan los mismos servicios de pago por uso.
+Steps 1 to 3 add no fixed cost in AWS: they use the same pay-per-use services.

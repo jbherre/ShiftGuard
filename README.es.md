@@ -29,7 +29,7 @@
 
 **[Prueba la demo](https://jbherre.github.io/ShiftGuard/)**: datos inventados, sin cuenta.
 
-[Recorrido rápido](#recorrido-rápido) · [Cómo funciona](#cómo-funciona) · [Instalación](#instalación) · [Desarrollo](#desarrollo) · [Documentación](docs/README.md)
+[Recorrido rápido](#recorrido-rápido) · [Cómo funciona](#cómo-funciona) · [Instalación](#instalación) · [Desarrollo](#desarrollo) · [Documentación](docs/README.es.md)
 
 ## Por qué
 
@@ -143,6 +143,7 @@ steps:
 | `governance`           | `file`                            | De dónde salen las excepciones aprobadas: `file`, `azure-devops` o `aws` (ver abajo)                                                      |
 | `exceptionsDirectory`  | vacío                             | Con `aws`: carpeta donde un paso anterior dejó las excepciones aprobadas                                                                  |
 | `pullRequest`          | `comment-and-status`              | En builds de PR de Azure Repos: `comment-and-status`, `status` u `off` (ver abajo)                                                        |
+| `language`             | `en`                              | Idioma del resumen del run y del comentario y el estado del pull request: `en` o `es`. El log queda en inglés                             |
 | `publishSarifArtifact` | `true`                            | Publica el SARIF combinado como artefacto `CodeAnalysisLogs`                                                                              |
 
 La tarea publica tres variables de salida:
@@ -158,11 +159,11 @@ defecto. El log muestra de dónde salió cada valor efectivo.
 
 ### AWS Security Hub (opcional)
 
-Envía el reporte de cada build de la rama principal a AWS Security Hub con credenciales temporales (OIDC, sin llaves guardadas). Terraform crea todo desde `infra/`; la guía, con cada servicio de AWS, su costo y sus límites, está en [docs/AWS.md](docs/AWS.md).
+Envía el reporte de cada build de la rama principal a AWS Security Hub con credenciales temporales (OIDC, sin llaves guardadas). Terraform crea todo desde `infra/`; la guía, con cada servicio de AWS, su costo y sus límites, está en [docs/AWS.es.md](docs/AWS.es.md).
 
 ### Portal web (opcional)
 
-Un solo lugar para los pipelines de todos los proyectos, con inicio de sesión, MFA y roles. También puedes probarlo en tu computador con datos de ejemplo (ver [Desarrollo](#desarrollo)). Guía: [docs/PORTAL.md](docs/PORTAL.md).
+Un solo lugar para los pipelines de todos los proyectos, con inicio de sesión, MFA y roles. También puedes probarlo en tu computador con datos de ejemplo (ver [Desarrollo](#desarrollo)). Guía: [docs/PORTAL.es.md](docs/PORTAL.es.md).
 
 ### Excepciones con aprobación (opcional)
 
@@ -174,11 +175,11 @@ Por defecto, las excepciones viven en el `shiftguard.yml` de cada repositorio. C
 | `azure-devops` | En Azure DevOps, con la extensión ShiftGuard Governance    | Un repositorio `shiftguard-config`, sin nube |
 | `aws`          | En el portal web                                           | El despliegue en AWS                         |
 
-Con un registro, `shiftguard.yml` solo puede hacer el gate más estricto. Guía: [docs/GOVERNANCE-MODES.md](docs/GOVERNANCE-MODES.md).
+Con un registro, `shiftguard.yml` solo puede hacer el gate más estricto. Guía: [docs/GOVERNANCE-MODES.es.md](docs/GOVERNANCE-MODES.es.md).
 
 ### Hub del proyecto
 
-**ShiftGuard**, en el menú del proyecto, lo reúne todo: Overview y, con la extensión ShiftGuard Governance, Exceptions, Findings, Audit y Setup ([ADR 0014](docs/adr/0014-one-section-in-azure-devops.md)). Abre en pantalla completa, con un botón para salir. **Overview** muestra el último resultado de cada pipeline del proyecto que usa ShiftGuard (sin validaciones de PR), leído de los reportes de los builds recientes:
+**ShiftGuard**, en el menú del proyecto, lo reúne todo: Overview y, con la extensión ShiftGuard Governance, Exceptions, Findings, Audit y Setup ([ADR 0014](docs/adr/0014-one-section-in-azure-devops.es.md)). Abre en pantalla completa, con un botón para salir. **Overview** muestra el último resultado de cada pipeline del proyecto que usa ShiftGuard (sin validaciones de PR), leído de los reportes de los builds recientes:
 
 - **Overview:** gate, hallazgos bloqueantes y conteos por severidad de cada pipeline, con **Scan now** para encolar un build en la rama por defecto (tras confirmar).
 - **Trends:** hallazgos activos por severidad y día, de un pipeline o de todo el proyecto.
@@ -261,12 +262,12 @@ Duración máxima de una excepción, según su tipo y la severidad del hallazgo:
 - La pestaña ofrece una entrada lista para pegar, limitada al fingerprint del hallazgo.
 - Los hallazgos suprimidos siguen visibles, con el ID de la excepción, quién la aprobó y cuándo vence.
 
-Proceso completo: [docs/security/exception-management.md](docs/security/exception-management.md).
+Proceso completo: [docs/security/exception-management.es.md](docs/security/exception-management.es.md).
 
 ## Diseño de seguridad
 
 - **Mínimo privilegio:**
-  - La extensión solo pide `vso.build_execute`, que incluye `vso.build` (lectura). "Escanear ahora" solo encola si el usuario ya tiene ese permiso ([ADR 0008](docs/adr/0008-hub-build-execute-scope.md)).
+  - La extensión solo pide `vso.build_execute`, que incluye `vso.build` (lectura). "Escanear ahora" solo encola si el usuario ya tiene ese permiso ([ADR 0008](docs/adr/0008-hub-build-execute-scope.es.md)).
   - La pestaña y el hub leen los reportes con la sesión del propio usuario.
   - La extensión no guarda tokens y no se usan PATs.
 - **Cadena de suministro:**
@@ -283,7 +284,7 @@ Proceso completo: [docs/security/exception-management.md](docs/security/exceptio
   - Solo se muestran enlaces `https`.
 - **Dogfooding:** el CI escanea este repositorio con la tarea compilada en la misma ejecución.
 
-Modelo de amenazas: [docs/security/threat-model.md](docs/security/threat-model.md).
+Modelo de amenazas: [docs/security/threat-model.es.md](docs/security/threat-model.es.md).
 
 ## Probar el demo
 
@@ -351,16 +352,16 @@ corto. Si todo sale bien, crea un commit local y la etiqueta `vX.Y.Z`; el push l
 | 4    | Portal web: hallazgos y arreglos ✅, excepciones y auditoría ✅, avisos                    |
 | 5–6  | Postura de Azure DevOps y creación estandarizada de repos y pipelines desde blueprints     |
 
-Toda la documentación, por tema: [docs/README.md](docs/README.md).
+Toda la documentación, por tema: [docs/README.es.md](docs/README.es.md).
 
-Detalles: [docs/PLAN.md](docs/PLAN.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
-[docs/POSTURE.md](docs/POSTURE.md) · [docs/PROVISIONING.md](docs/PROVISIONING.md) ·
-[docs/METRICS.md](docs/METRICS.md).
+Detalles: [docs/PLAN.es.md](docs/PLAN.es.md) · [docs/ARCHITECTURE.es.md](docs/ARCHITECTURE.es.md) ·
+[docs/POSTURE.es.md](docs/POSTURE.es.md) · [docs/PROVISIONING.es.md](docs/PROVISIONING.es.md) ·
+[docs/METRICS.es.md](docs/METRICS.es.md).
 
 ## Contribuir y seguridad
 
-Consulta [CONTRIBUTING.md](CONTRIBUTING.md). Reporta vulnerabilidades en privado como se
-describe en [SECURITY.md](SECURITY.md).
+Consulta [CONTRIBUTING.es.md](CONTRIBUTING.es.md). Reporta vulnerabilidades en privado como se
+describe en [SECURITY.es.md](SECURITY.es.md).
 
 ## Licencia
 

@@ -1,27 +1,29 @@
-# ADR 0008: Hub del proyecto y scope `vso.build_execute`
+# ADR 0008: Project hub and the `vso.build_execute` scope
 
-- Estado: **aceptado** (2026-12-21)
+**English** · [Español](0008-hub-build-execute-scope.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
 
-La Fase 2 pide un hub del proyecto con tendencias y un botón "Escanear ahora" que encole el pipeline sin PAT. Hasta la 1.3.x la extensión solo pedía `vso.build` (lectura). El modelo de amenazas (T08) exige un ADR por cada permiso nuevo.
+## Context
 
-## Decisión
+Phase 2 asks for a project hub with trends and a "Scan now" button that queues the pipeline without a PAT. Up to 1.3.x the extension only requested `vso.build` (read). The threat model (T08) requires an ADR for each new permission.
 
-1. **Hub sin backend** (`ms.vss-web.hub` en _Pipelines_). Lee los adjuntos `shiftguard-report` de los builds completados recientes del proyecto con la sesión del usuario que lo abre. Excluye validaciones de PR (su gate puede ser `new` y no representan la rama).
-2. **Límites:** 60 días, 30 pipelines, 10 builds por pipeline, 6 peticiones en paralelo. Primero se lee el último build de cada pipeline; si no trae reporte, ese pipeline no genera más peticiones.
-3. **Validación:** cada reporte pasa por el mismo esquema zod y límite de tamaño de la pestaña; solo se enlazan URLs `https`.
-4. **Scope `vso.build_execute`** (incluye `vso.build`) para "Escanear ahora", que encola la definición en su rama por defecto, sin parámetros ni variables, tras una confirmación explícita.
+## Decision
 
-## Alternativas
+1. **Hub without a backend** (`ms.vss-web.hub` in _Pipelines_). It reads the `shiftguard-report` attachments of the project's recent completed builds with the session of the user who opens it. It excludes PR validations (their gate may be `new` and they do not represent the branch).
+2. **Limits:** 60 days, 30 pipelines, 10 builds per pipeline, 6 requests in parallel. The latest build of each pipeline is read first; if it has no report, that pipeline generates no more requests.
+3. **Validation:** each report goes through the same zod schema and size limit as the tab; only `https` URLs are linked.
+4. **`vso.build_execute` scope** (includes `vso.build`) for "Scan now", which queues the definition on its default branch, with no parameters or variables, after an explicit confirmation.
 
-| Opción                                                  | Por qué no                                                       |
-| ------------------------------------------------------- | ---------------------------------------------------------------- |
-| Solo lectura con enlace a la página nativa de ejecución | No cumple el criterio de aceptación de la Fase 2                 |
-| Encolar desde un backend con una identidad de servicio  | Requiere backend y una credencial con más alcance que el usuario |
+## Alternatives
 
-## Consecuencias
+| Option                                       | Why not                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| Read-only with a link to the native run page | Does not meet the Phase 2 acceptance criterion                   |
+| Queue from a backend with a service identity | Needs a backend and a credential with more reach than the user's |
 
-- El token del SDK es el del usuario: solo puede encolar si ya tiene _Queue builds_ en ese pipeline. No crea privilegios nuevos; Azure DevOps aplica sus permisos y las aprobaciones/checks del pipeline.
-- Al cambiar los scopes, un administrador de cada organización debe **aprobar la actualización** de la extensión; hasta entonces sigue en la versión anterior.
-- El hub muestra solo lo que el usuario puede ver: no sirve como vista centralizada para quien no tiene acceso a todos los pipelines (eso es el portal, Fase 4).
+## Consequences
+
+- The SDK token is the user's: it can only queue if the user already has _Queue builds_ on that pipeline. It creates no new privileges; Azure DevOps applies its permissions and the pipeline's approvals/checks.
+- When scopes change, an administrator of each organization must **approve the update** of the extension; until then it stays on the previous version.
+- The hub only shows what the user can see: it does not work as a central view for someone without access to all pipelines (that is the portal, Phase 4).

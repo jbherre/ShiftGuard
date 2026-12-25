@@ -1,26 +1,28 @@
-# ADR 0004 — Ampliar ShiftGuard a gestión de postura de Azure DevOps
+# ADR 0004 — Extend ShiftGuard to Azure DevOps posture management
 
-- Estado: **aceptado** (2026-12-21)
+**English** · [Español](0004-ado-posture-management.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
 
-El dueño del producto quiere que ShiftGuard sea "DevSecOps en Azure DevOps como tal": además de escanear código, debe verificar que la configuración de Azure DevOps (organización, repos, pipelines, conexiones, permisos) cumpla reglas, y permitir definirlas y gestionarlas desde la plataforma.
+## Context
 
-## Decisión propuesta
+The product owner wants ShiftGuard to be "DevSecOps in Azure DevOps as such": besides scanning code, it must check that the Azure DevOps configuration (organization, repos, pipelines, connections, permissions) follows rules, and let users define and manage them from the platform.
 
-1. **Nuevo módulo "ShiftGuard Posture"** (Fase 5), descrito en [POSTURE.md](../POSTURE.md), que reutiliza el modelo de hallazgos, severidad, excepciones, auditoría y portal ya diseñados.
-2. **Políticas como código:** las reglas viven en un repositorio y el portal las edita mediante PRs. Un nivel inferior puede endurecer reglas pero no relajarlas; relajar es una excepción con aprobación.
-3. **Solo lectura por defecto:** el recolector usa una identidad de auditor sin secretos (federación AWS → Entra ID). La remediación usa otra identidad, está desactivada por defecto y siempre sigue el ciclo _plan → aprobación → aplicar_.
-4. **Adelantar a la Fase 2** el escaneo de seguridad de los YAML de pipelines y la plantilla obligatoria (`extends` + check _Required template_), porque no necesitan backend.
+## Proposed decision
 
-## Alternativas consideradas
+1. **New "ShiftGuard Posture" module** (Phase 5), described in [POSTURE.md](../POSTURE.md), which reuses the finding, severity, exception, audit and portal model already designed.
+2. **Policy as code:** the rules live in a repository and the portal edits them through PRs. A lower level can make rules stricter but not looser; loosening is an exception with approval.
+3. **Read-only by default:** the collector uses an auditor identity with no secrets (AWS → Entra ID federation). Remediation uses another identity, is off by default and always follows the _plan → approval → apply_ cycle.
+4. **Move to Phase 2** the security scanning of pipeline YAML files and the required template (`extends` + _Required template_ check), because they need no backend.
 
-- **Hacer la postura desde la tarea del pipeline:** se descartó porque el token del pipeline no debe tener permisos de organización y la evaluación tiene que ser continua, no solo cuando corre un build.
-- **Usar Microsoft Defender for Cloud (DevOps security):** es una buena opción comercial, pero tiene costo por recurso, ofrece poca personalización de reglas y no integra el flujo de excepciones de ShiftGuard. ShiftGuard puede complementarlo.
-- **Remediación automática sin aprobación:** se descartó porque una herramienta que puede cambiar permisos de toda la organización sin control humano es un riesgo mayor que el que resuelve.
+## Alternatives considered
 
-## Consecuencias
+- **Do posture from the pipeline task:** ruled out because the pipeline token must not have organization permissions, and evaluation has to be continuous, not only when a build runs.
+- **Use Microsoft Defender for Cloud (DevOps security):** it is a good commercial option, but it has a cost per resource, offers little rule customization and does not integrate the ShiftGuard exception workflow. ShiftGuard can complement it.
+- **Automatic remediation without approval:** ruled out because a tool that can change permissions across the whole organization without human control is a bigger risk than the one it solves.
 
-- Hay que verificar en un _spike_ qué permisos mínimos necesita el recolector. Algunas configuraciones de organización pueden requerir permisos elevados o APIs poco documentadas.
-- La superficie de ataque crece: es la parte más sensible de ShiftGuard y tiene su propio bloque en el modelo de amenazas.
-- El valor de portafolio sube mucho: cubre la seguridad de la cadena de suministro (CIS SSC, OWASP CI/CD Top 10, SLSA), no solo el escaneo de código.
+## Consequences
+
+- A _spike_ has to verify the minimum permissions the collector needs. Some organization settings may require elevated permissions or poorly documented APIs.
+- The attack surface grows: this is the most sensitive part of ShiftGuard and it has its own block in the threat model.
+- The portfolio value rises a lot: it covers software supply chain security (CIS SSC, OWASP CI/CD Top 10, SLSA), not only code scanning.

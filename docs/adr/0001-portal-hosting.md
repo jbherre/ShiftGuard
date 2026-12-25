@@ -1,54 +1,56 @@
-# ADR 0001 — Dónde vive el portal de gobierno
+# ADR 0001 — Where the governance portal lives
 
-- Estado: **aceptado** (2026-12-21)
-- Fecha: 2026-12-21
+**English** · [Español](0001-portal-hosting.es.md)
 
-## Contexto
+- Status: **accepted** (2026-12-21)
+- Date: 2026-12-21
 
-ShiftGuard necesita una interfaz para gestionar la postura de seguridad, las políticas y, sobre todo, un **flujo de excepciones con separación de funciones, vencimientos, revalidación diaria y auditoría inmutable** (ver [exception-management.md](../security/exception-management.md)).
+## Context
 
-La pregunta real no es "AWS o Azure DevOps" sino **dónde se hacen cumplir las reglas**. Una regla de seguridad solo vale si se aplica en un componente que el usuario no controla.
+ShiftGuard needs an interface to manage security posture, policies and, above all, an **exception workflow with separation of duties, expiry dates, daily revalidation and an immutable audit trail** (see [exception-management.md](../security/exception-management.md)).
 
-## Opciones
+The real question is not "AWS or Azure DevOps" but **where the rules are enforced**. A security rule only counts if it is applied in a component the user does not control.
 
-### A. Portal propio en AWS (SPA + BFF + DynamoDB)
+## Options
 
-UI web independiente, login con Entra ID, backend serverless que aplica todas las reglas.
+### A. Own portal on AWS (SPA + BFF + DynamoDB)
 
-### B. Solo hub dentro de Azure DevOps (sin backend)
+Standalone web UI, login with Entra ID, serverless backend that enforces all the rules.
 
-UI como contribución de la extensión. Datos desde los adjuntos de builds y el _Extension Data Service_ de ADO.
+### B. Only a hub inside Azure DevOps (no backend)
 
-### C. Hub en Azure DevOps + backend en AWS
+UI as an extension contribution. Data from build attachments and the ADO _Extension Data Service_.
 
-UI dentro de ADO; la UI llama a una API en AWS autenticándose con el _app token_ de la extensión (`SDK.getAppToken()`), que el backend valida con el secreto/certificado de la extensión.
+### C. Hub in Azure DevOps + backend on AWS
 
-## Análisis
+UI inside ADO; the UI calls an API on AWS and authenticates with the extension _app token_ (`SDK.getAppToken()`), which the backend validates with the extension secret/certificate.
 
-| Criterio                                                | A. Portal AWS                                   | B. Solo hub                                                                                                                                                      | C. Hub + backend                                               |
-| ------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| **Hacer cumplir separación de funciones**               | ✔ en el servidor                                | ✘ la lógica corre en el navegador; cualquier usuario puede llamar directamente a la REST del Extension Data Service con su propio token y saltarse los controles | ✔ en el servidor                                               |
-| **Auditoría inmutable**                                 | ✔ IAM permite solo `PutItem`                    | ✘ los documentos del Extension Data Service los puede modificar cualquier usuario con la extensión                                                               | ✔                                                              |
-| **Tareas programadas** (vencimientos, CISA KEV, avisos) | ✔ EventBridge                                   | ✘ solo corre código cuando alguien abre la página                                                                                                                | ✔                                                              |
-| **Historial a largo plazo**                             | ✔ DynamoDB/S3                                   | ✘ depende de los adjuntos de builds, que se borran con la política de retención                                                                                  | ✔                                                              |
-| **Vista entre varias organizaciones de ADO**            | ✔                                               | ✘ una organización                                                                                                                                               | Parcial (una UI por organización)                              |
-| **Datos de nube** (Security Hub, Inspector/ECR)         | ✔                                               | ✘                                                                                                                                                                | ✔                                                              |
-| **Usuarios sin ADO** (CISO, auditor, RiskOwner)         | ✔ solo Entra ID                                 | ✘ necesitan acceso a ADO                                                                                                                                         | ✘                                                              |
-| **Secretos a custodiar**                                | Ninguno (federated credential) o un certificado | Ninguno                                                                                                                                                          | El secreto de firma de la extensión, compartido con el backend |
-| **Superficie de ataque**                                | Mayor: login, API pública                       | Mínima                                                                                                                                                           | Media                                                          |
-| **Esfuerzo y costo**                                    | Alto; 1–3 USD/mes                               | Bajo; 0 USD                                                                                                                                                      | Medio                                                          |
-| **Valor de portafolio**                                 | Muy alto: AppSec + cloud + IAM                  | Medio                                                                                                                                                            | Alto                                                           |
+## Analysis
 
-## Decisión
+| Criterion                                             | A. AWS portal                           | B. Hub only                                                                                                                       | C. Hub + backend                                      |
+| ----------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **Enforce separation of duties**                      | ✔ on the server                         | ✘ the logic runs in the browser; any user can call the Extension Data Service REST API with their own token and skip the controls | ✔ on the server                                       |
+| **Immutable audit trail**                             | ✔ IAM allows only `PutItem`             | ✘ any user of the extension can modify Extension Data Service documents                                                           | ✔                                                     |
+| **Scheduled tasks** (expiry, CISA KEV, notifications) | ✔ EventBridge                           | ✘ code only runs when someone opens the page                                                                                      | ✔                                                     |
+| **Long-term history**                                 | ✔ DynamoDB/S3                           | ✘ depends on build attachments, which the retention policy deletes                                                                | ✔                                                     |
+| **View across several ADO organizations**             | ✔                                       | ✘ one organization                                                                                                                | Partial (one UI per organization)                     |
+| **Cloud data** (Security Hub, Inspector/ECR)          | ✔                                       | ✘                                                                                                                                 | ✔                                                     |
+| **Users without ADO** (CISO, auditor, RiskOwner)      | ✔ only Entra ID                         | ✘ they need ADO access                                                                                                            | ✘                                                     |
+| **Secrets to keep**                                   | None (federated credential) or one cert | None                                                                                                                              | The extension signing secret, shared with the backend |
+| **Attack surface**                                    | Larger: login, public API               | Minimal                                                                                                                           | Medium                                                |
+| **Effort and cost**                                   | High; 1–3 USD/month                     | Low; 0 USD                                                                                                                        | Medium                                                |
+| **Portfolio value**                                   | Very high: AppSec + cloud + IAM         | Medium                                                                                                                            | High                                                  |
 
-**A, más un hub ligero dentro de ADO (B) para la vista rápida y "Escanear ahora"**:
+## Decision
 
-- Las reglas del proceso de excepciones **solo se pueden hacer cumplir en un backend**: la opción B queda descartada para el gobierno.
-- Entre A y C, A gana porque los aprobadores de riesgo (CISO, auditores) no necesariamente están en ADO, porque permite agregar varias organizaciones y porque no obliga a custodiar el secreto de firma de la extensión.
-- El hub sigue existiendo porque es lo que obtiene cualquier usuario del Marketplace sin desplegar nada (modo Standalone).
+**A, plus a light hub inside ADO (B) for the quick view and "Scan now"**:
 
-## Consecuencias
+- The rules of the exception process **can only be enforced in a backend**: option B is ruled out for governance.
+- Between A and C, A wins because risk approvers (CISO, auditors) are not necessarily in ADO, because it can add several organizations, and because it does not require keeping the extension signing secret.
+- The hub stays because it is what any Marketplace user gets without deploying anything (Standalone mode).
 
-- Hay que diseñar y defender autenticación, sesión y API (mitigado con el patrón BFF, ASVS L2 y pruebas de autorización).
-- Aparece un costo pequeño en AWS, controlado con presupuesto y `terraform destroy`.
-- Si en el futuro se quiere el portal dentro de ADO, la opción C es una evolución natural: el backend ya existe y solo cambia la forma de autenticar.
+## Consequences
+
+- Authentication, session and API have to be designed and defended (mitigated with the BFF pattern, ASVS L2 and authorization tests).
+- A small AWS cost appears, controlled with a budget and `terraform destroy`.
+- If the portal is wanted inside ADO in the future, option C is a natural evolution: the backend already exists and only the way of authenticating changes.

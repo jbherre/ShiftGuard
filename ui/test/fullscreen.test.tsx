@@ -53,7 +53,7 @@ describe('full screen', () => {
 
   it('has no button where it cannot work, and a refusal leaves the normal page', async () => {
     const without = show(undefined);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /full screen/i })).toBeNull();
     without.unmount();
     const refuse = vi.fn(() => Promise.reject(new Error('No')));
     show({ getFullScreenMode: refuse, setFullScreenMode: refuse });
@@ -63,5 +63,14 @@ describe('full screen', () => {
       expect(refuse).toHaveBeenCalledTimes(3);
     });
     await enter();
+  });
+
+  it('can be read in the other language, which is remembered', async () => {
+    show(sampleLayout());
+    await userEvent.click(screen.getByRole('button', { name: /ver en español/ }));
+    await screen.findByRole('button', { name: 'Salir de pantalla completa' });
+    expect(localStorage.getItem('sg-lang')).toBe('es');
+    await userEvent.click(screen.getByRole('button', { name: /view in English/ }));
+    await exit();
   });
 });
