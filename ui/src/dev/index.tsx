@@ -11,6 +11,7 @@ import { HubView } from '../hub/HubView.js';
 import { FullScreen, sampleLayout } from '../shared/fullscreen.js';
 import { groupByPipeline, type PipelineRun } from '../shared/hub.js';
 import { parseReport, type Report } from '../shared/report.js';
+import { SAMPLE_LINKS, SectionMenu } from '../shared/section.js';
 
 const LINK = 'https://dev.azure.com/example/_build/results?buildId=1';
 
@@ -36,10 +37,11 @@ async function main(): Promise<void> {
               })
             }
             onRefresh={() => undefined}
+            menu={<SectionMenu links={SAMPLE_LINKS} current="overview" />}
           />
         </FullScreen>
       ) : (
-        <BuildView report={report} />
+        <BuildView report={report} links={SAMPLE_LINKS} />
       )}
     </StrictMode>,
   );

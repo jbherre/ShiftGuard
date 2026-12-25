@@ -36,6 +36,7 @@ import {
   scannerFailed,
   toView,
 } from '../shared/view.js';
+import { SectionLink, type SectionLinks } from '../shared/section.js';
 
 const PAGE = 100;
 const name = (tool: string) => tool.charAt(0).toUpperCase() + tool.slice(1);
@@ -44,6 +45,7 @@ export function BuildView(props: {
   report: Report;
   /** The other scans of the same run, when there are several. */
   scans?: ReactNode;
+  links?: SectionLinks | undefined;
 }): ReactElement {
   const { report } = props;
   const { t, i18n } = useTranslation();
@@ -92,7 +94,18 @@ export function BuildView(props: {
   const index = opened === undefined ? -1 : order.indexOf(opened);
 
   return (
-    <HostFrame end={props.scans}>
+    <HostFrame
+      end={
+        <>
+          {props.scans}
+          {props.links !== undefined && (
+            <SectionLink links={props.links} entry="overview" className="btn sec sm">
+              {t('host.wholeProject')}
+            </SectionLink>
+          )}
+        </>
+      }
+    >
       <PageBody
         lead={
           <>

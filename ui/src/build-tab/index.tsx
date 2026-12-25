@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HostFrame, Loading, PageBody, StateBox, statusOfGate } from '@shiftguard/design';
 import { asError, loaded, startView } from '../shared/host.js';
+import { loadSection, type SectionLinks } from '../shared/section.js';
 import { BuildView } from './BuildView.js';
 import { loadReports, type LoadResult } from './load.js';
 
@@ -18,10 +19,13 @@ function BuildTab(): ReactElement {
   const { t } = useTranslation();
   const [state, setState] = useState<LoadResult | 'loading' | Error>('loading');
   const [active, setActive] = useState(0);
+  const [links, setLinks] = useState<SectionLinks>();
 
   useEffect(() => {
     const config = SDK.getConfiguration() as BuildTabConfiguration;
     config.onBuildChanged?.((build) => {
+      // Without it, the tab only loses the link to the project.
+      loadSection(build.project.name).then(setLinks, () => undefined);
       loadReports(build.project.id, build.id)
         .then(setState, (error: unknown) => {
           setState(asError(error));
@@ -60,6 +64,7 @@ function BuildTab(): ReactElement {
     <BuildView
       key={current.recordId}
       report={current.report}
+      links={links}
       scans={
         state.reports.length > 1 && (
           <div className="togs" role="group" aria-label={t('host.scans')}>

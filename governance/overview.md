@@ -16,8 +16,10 @@ approved each exception and ignores the ones without the approvals they need.
 
 ## To start
 
+It needs the **ShiftGuard** extension, 1.7 or later: both share one section in the menu of the project.
+
 1. Create an empty repository named `shiftguard-config` in your project.
-2. Open **Repos > ShiftGuard Governance > Setup** and choose the two teams.
+2. Open **ShiftGuard > Setup** in the menu of the project and choose the two teams.
 3. In your pipelines, use the ShiftGuard task with `governance: azure-devops`.
 
 ## Permissions it asks for

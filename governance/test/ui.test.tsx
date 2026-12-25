@@ -3,6 +3,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import i18n from 'i18next';
+import { FullScreenContext } from '@shiftguard/design';
+import { linksOf } from '../../ui/src/shared/section.js';
 import { setupDom } from '../../packages/design/test/dom.js';
 import { memoryBackend, type Memory } from '../src/memory.js';
 import { AdoError, type Person } from '../src/ports.js';
@@ -385,5 +387,39 @@ describe('what can go wrong', () => {
     // What was read before stays on the page.
     expect((await screen.findByRole('alert')).textContent).toContain('HTTP 500');
     screen.getByText(id);
+  });
+});
+
+describe('inside the section of Azure DevOps', () => {
+  const inSection = async (on: boolean) => {
+    const w = await World.start();
+    const open = vi.fn();
+    const links = linksOf('https://dev.azure.com/contoso', 'Store', 'jcbherre', open);
+    w.backend.become(laura);
+    render(
+      <FullScreenContext value={{ on, toggle: vi.fn() }}>
+        <App backend={w.backend} now={NOW} section={{ links, opened: 'findings' }} />
+      </FullScreenContext>,
+    );
+    await screen.findByRole('searchbox');
+    return { open, links };
+  };
+  const follow = (name: string) => user.click(screen.getByRole('link', { name }));
+
+  it('changes in place in full screen, except to the overview', async () => {
+    const { open, links } = await inSection(true);
+    await follow('Setup');
+    await screen.findByRole('heading', { level: 1, name: 'Setup' });
+    expect(open).not.toHaveBeenCalled();
+    await follow('Overview');
+    expect(open).toHaveBeenCalledExactlyOnceWith(links.hrefs.overview);
+  });
+
+  it('opens the page of each entry while the menu of Azure DevOps can be seen', async () => {
+    const { open, links } = await inSection(false);
+    await follow('Audit');
+    expect(open).toHaveBeenCalledExactlyOnceWith(links.hrefs.audit);
+    await follow('Findings');
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });

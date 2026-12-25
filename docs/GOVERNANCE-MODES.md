@@ -71,9 +71,9 @@ El hub incluye un asistente que crea estas políticas y una revisión que avisa 
 
 ### Puesta en marcha sin nube
 
-1. Instala la extensión **ShiftGuard Governance** en la organización (`npm run package:governance` genera el `.vsix`).
+1. Con la extensión ShiftGuard 1.7 o posterior ya instalada, instala **ShiftGuard Governance** (`npm run package:governance` genera el `.vsix`).
 2. Crea en el proyecto un repositorio **vacío** llamado `shiftguard-config`, y dos equipos sin miembros en común: seguridad y dueños del riesgo.
-3. En **Repos → ShiftGuard Governance → Setup**, elige los dos equipos. El asistente crea el archivo y las políticas; quien lo usa necesita el permiso _Edit policies_.
+3. En **ShiftGuard → Setup**, en el menú del proyecto, elige los dos equipos. El asistente crea el archivo y las políticas; quien lo usa necesita el permiso _Edit policies_.
 4. Da permiso de lectura sobre `shiftguard-config` a la identidad de compilación del proyecto y usa la tarea como se muestra a continuación.
 
 ![Una solicitud en la extensión: qué se pide, el hallazgo y qué aprobaciones faltan](images/governance-request.png)

@@ -48,7 +48,7 @@ export function SetupPage(): ReactElement {
           ? 2
           : undefined;
   return (
-    <Page title={t('gov.nav.setup')} help={<p>{t('gov.setupHelp')}</p>}>
+    <Page title={t('host.nav.setup')} help={<p>{t('gov.setupHelp')}</p>}>
       {setup !== 'bad-config' && step !== undefined && <Steps current={step} />}
       {created && <Done>{t('gov.created')}</Done>}
       {setup === 'no-repository' && (

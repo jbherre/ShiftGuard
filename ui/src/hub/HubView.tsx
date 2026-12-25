@@ -1,4 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -34,6 +41,7 @@ export interface HubProps {
   /** Queues the pipeline; resolves to the new run's link. */
   onQueue: (definitionId: number) => Promise<string | undefined>;
   onRefresh: () => void;
+  menu?: ReactNode;
 }
 
 const DAYS = 60;
@@ -65,6 +73,7 @@ export function HubView(props: HubProps): ReactElement {
   });
   return (
     <HostFrame
+      menu={props.menu}
       end={
         <button type="button" className="btn sec sm" onClick={props.onRefresh}>
           {t('host.refresh')}

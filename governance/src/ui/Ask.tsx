@@ -79,7 +79,7 @@ export function FindingsPage(): ReactElement {
                 </p>
               )}
               <div className="wrap">
-                <table className="stack" aria-label={t('gov.nav.findings')}>
+                <table className="stack" aria-label={t('host.nav.findings')}>
                   <thead>
                     <tr>
                       <th scope="col">{t('find.finding')}</th>

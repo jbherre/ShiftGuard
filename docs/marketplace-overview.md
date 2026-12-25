@@ -19,7 +19,7 @@ build by severity. Every run gets a **ShiftGuard** tab to explore the findings.
 - **Exceptions with control:** each exception has a type, a reason, approvers, a ticket and an
   expiry date. It is approved in a pull request, and it expires automatically. Suppressed
   findings stay visible.
-- **A project hub (Pipelines → ShiftGuard):** the latest gate of every pipeline, trends by
+- **A project hub (ShiftGuard → Overview):** the latest gate of every pipeline, trends by
   severity, a policy simulator, scanner freshness, the most frequent weaknesses (CWE) with
   training links, and "Scan now" to queue a pipeline.
 - **A findings tab on every run:** what stopped the build, file by file, and which fixes open

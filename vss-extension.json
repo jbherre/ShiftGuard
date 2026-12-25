@@ -47,14 +47,26 @@
       }
     },
     {
+      "id": "shiftguard-section",
+      "type": "ms.vss-web.hub-group",
+      "description": "ShiftGuard section in the menu of the project",
+      "targets": ["ms.vss-web.project-hub-groups-collection"],
+      "properties": {
+        "name": "ShiftGuard",
+        "order": 100,
+        "icon": { "light": "images/icon.png", "dark": "images/icon.png" }
+      }
+    },
+    {
       "id": "shiftguard-hub",
       "type": "ms.vss-web.hub",
       "description": "ShiftGuard across the project's pipelines: gate status, trends, policy simulator, scanner freshness and training",
-      "targets": ["ms.vss-build-web.build-release-hub-group"],
+      "targets": [".shiftguard-section"],
       "properties": {
-        "name": "ShiftGuard",
+        "name": "Overview",
+        "order": 1,
         "uri": "ui/hub/index.html",
-        "icon": { "light": "images/icon.png", "dark": "images/icon.png" }
+        "iconName": "ViewDashboard"
       }
     }
   ]

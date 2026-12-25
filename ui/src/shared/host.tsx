@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startI18n } from '@shiftguard/design';
 import { FullScreen, type Layout } from './fullscreen.js';
+import { loadSection, type SectionLinks } from './section.js';
 import { isDarkColor } from './view.js';
 
 function followTheme(): void {
@@ -17,15 +18,19 @@ function followTheme(): void {
 }
 
 /** A view that has the whole page for itself: it opens in full screen. */
-export async function startHub(view: () => ReactElement): Promise<void> {
+export async function startHub(
+  view: (links: SectionLinks | undefined) => ReactElement,
+): Promise<void> {
   let layout: Layout | undefined;
+  let links: SectionLinks | undefined;
   await startView(
-    () => <FullScreen layout={layout}>{view()}</FullScreen>,
+    () => <FullScreen layout={layout}>{view(links)}</FullScreen>,
     async () => {
-      // Without the service, the view works the same in the normal page.
-      layout = await SDK.getService<Layout>('ms.vss-features.host-page-layout-service').catch(
-        () => undefined,
-      );
+      // Without these services, the view works the same in the normal page.
+      [layout, links] = await Promise.all([
+        SDK.getService<Layout>('ms.vss-features.host-page-layout-service').catch(() => undefined),
+        loadSection(SDK.getWebContext().project.name).catch(() => undefined),
+      ]);
     },
   );
 }

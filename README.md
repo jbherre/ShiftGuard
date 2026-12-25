@@ -173,7 +173,10 @@ With a registry, `shiftguard.yml` can only make the gate stricter. Guide:
 
 ### Project hub
 
-**Pipelines → ShiftGuard** shows the latest result of every pipeline in the project that runs
+**ShiftGuard**, in the menu of the project, has everything in one place: Overview and, with the
+ShiftGuard Governance extension, Exceptions, Findings, Audit and Setup
+([ADR 0014](docs/adr/0014-one-section-in-azure-devops.md)). It opens in full screen, with a button to
+leave it. **Overview** shows the latest result of every pipeline in the project that runs
 ShiftGuard (pull request validations excluded), read from the reports of recent runs:
 
 - **Overview:** gate, blocking findings and counts by severity per pipeline, with **Scan now**
