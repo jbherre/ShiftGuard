@@ -15,7 +15,7 @@
 //
 // On success it commits the version bump and creates the tag vX.Y.Z (or governance-vX.Y.Z) locally; pushing is up to you.
 import { execFileSync } from 'node:child_process';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { open, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseEnv } from 'node:util';
@@ -191,16 +191,25 @@ function nextVersion(version, kind) {
 
 /** The PAT in .env, only if nobody else can read the file and git cannot take it. */
 async function readPat() {
-  const path = join(root, '.env');
-  const info = await stat(path).catch(() => undefined);
-  if (info === undefined) return undefined;
-  if ((info.mode & 0o077) !== 0) fail('Other users can read .env. Run: chmod 600 .env');
+  // Opened once: what is checked is what is read.
+  const file = await open(join(root, '.env')).catch((error) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (file === undefined) return undefined;
   try {
-    git('check-ignore', '--quiet', '.env');
-  } catch {
-    fail('git does not ignore .env. Add it to .gitignore first.');
+    if (((await file.stat()).mode & 0o077) !== 0) {
+      fail('Other users can read .env. Run: chmod 600 .env');
+    }
+    try {
+      git('check-ignore', '--quiet', '.env');
+    } catch {
+      fail('git does not ignore .env. Add it to .gitignore first.');
+    }
+    return parseEnv(await file.readFile('utf8'))[PAT]?.trim();
+  } finally {
+    await file.close();
   }
-  return parseEnv(await readFile(path, 'utf8'))[PAT]?.trim();
 }
 
 function confirm(question) {
