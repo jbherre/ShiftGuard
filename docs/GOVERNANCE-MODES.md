@@ -1,21 +1,21 @@
 # Dos formas de gobernar: con AWS o solo con Azure DevOps
 
-> **Propuesta, pendiente de aprobación.** Hoy existe el modo con AWS. Este documento diseña el modo sin nube y cómo se elige entre los dos. Amplía el [ADR 0001](adr/0001-portal-hosting.md).
+> Las decisiones están en el [ADR 0013](adr/0013-governance-modes.md). El código está listo y probado con un Azure DevOps simulado; falta comprobarlo en una organización real ([sección 7](#7-lo-que-hay-que-comprobar-en-una-organización-real)).
 
 ## 1. La idea
 
 Las solicitudes, sus reglas y sus pantallas son las mismas. Cambia dónde se guardan y quién hace cumplir las reglas.
 
-| Pieza                   | Con AWS                           | Solo Azure DevOps                                      |
-| ----------------------- | --------------------------------- | ------------------------------------------------------ |
-| Pantallas               | Portal web                        | Hub dentro de Azure DevOps, con los mismos componentes |
-| Reglas                  | `packages/core`                   | `packages/core`                                        |
-| Solicitudes y políticas | DynamoDB                          | Archivos JSON en el repositorio `shiftguard-config`    |
-| Quién las hace cumplir  | El API                            | Las políticas de rama, y la tarea al escanear          |
-| Aprobar                 | Botón del portal                  | Aprobar un pull request, desde el hub o desde Repos    |
-| Auditoría               | Tabla y copia protegida en S3     | Historial de Git, votos y comentarios del pull request |
-| Avisos                  | Pendientes (4c)                   | Los correos que Azure DevOps ya envía                  |
-| Costo                   | Pago por uso, unos dólares al mes | Sin nube; ver licencias en la sección 6                |
+| Pieza                  | Con AWS                           | Solo Azure DevOps                                      |
+| ---------------------- | --------------------------------- | ------------------------------------------------------ |
+| Pantallas              | Portal web                        | Hub dentro de Azure DevOps, con los mismos componentes |
+| Reglas                 | `packages/core`                   | `packages/core`                                        |
+| Solicitudes            | DynamoDB                          | Archivos JSON en el repositorio `shiftguard-config`    |
+| Quién las hace cumplir | El API                            | Las políticas de rama, y la tarea al escanear          |
+| Aprobar                | Botón del portal                  | Aprobar un pull request, desde el hub o desde Repos    |
+| Auditoría              | Tabla y copia protegida en S3     | Historial de Git, votos y comentarios del pull request |
+| Avisos                 | Pendientes (4c)                   | Los correos que Azure DevOps ya envía                  |
+| Costo                  | Pago por uso, unos dólares al mes | Sin nube; ver licencias en la sección 6                |
 
 El ADR 0001 descartó un hub sin backend porque sus reglas correrían en el navegador. **Aquí no es así: las reglas las aplica el servidor de Azure DevOps**, porque nada entra en `main` sin cumplir las políticas de rama.
 
@@ -23,14 +23,16 @@ El ADR 0001 descartó un hub sin backend porque sus reglas correrían en el nave
 
 ```text
 shiftguard-config/
-├─ shiftguard.json            # modo, grupos de aprobadores y versión del formato
-├─ policies/default.json      # umbral, herramientas y duraciones de la organización
-└─ requests/
-   ├─ one-approval/EXC-2026-0041.json
-   └─ two-approvals/EXC-2026-0042.json
+├─ shiftguard.json                                  # equipos que aprueban y umbral mínimo
+├─ requests/
+│  ├─ one-approval/EXC-2026-0041.<repositorio>.<huella>.json
+│  └─ two-approvals/EXC-2026-0042.<repositorio>.<huella>.json
+└─ revocations/EXC-2026-0041.json
 ```
 
-Un archivo por solicitud evita conflictos entre personas. La carpeta decide quién debe aprobar. Más adelante, el mismo repositorio guarda las definiciones de repositorios nuevos ([REPOSITORY-STANDARD.md](REPOSITORY-STANDARD.md)).
+Un archivo por solicitud evita conflictos entre personas. La carpeta decide a quién se le pide aprobar, y el nombre lleva un código del repositorio y la huella del hallazgo, lo que permite que cada escaneo abra solo los archivos que le interesan. Los archivos solo se agregan: revocar es agregar otro.
+
+En `shiftguard.json` hay dos ajustes opcionales para todo el proyecto: `failOnSeverity`, el umbral mínimo que ningún repositorio puede relajar, y `exclude`, las carpetas que no se cuentan (por ejemplo, `**/vendor/**`).
 
 ### El pull request es la solicitud
 
@@ -40,43 +42,78 @@ Un archivo por solicitud evita conflictos entre personas. La carpeta decide qui�
 | Cambios pedidos      | Voto "Waiting for author"                          |
 | Aprobada             | Pull request completado: el archivo está en `main` |
 | Rechazada o retirada | Pull request abandonado, con su comentario         |
-| Revocada             | Otro pull request que quita el archivo             |
+| Revocada             | Otro pull request que agrega `revocations/<id>`    |
 | Por vencer o vencida | Se calcula con la fecha del archivo                |
 
 Quien pide sigue viendo un formulario: el hub crea la rama, el archivo y el pull request con la identidad de esa persona. No hay PAT.
 
 ### Work items: seguimiento, no aprobación
 
-Son opcionales. Sirven para el plan de corrección, con su responsable y su fecha, enlazado a la solicitud. **No sirven como prueba de aprobación:** las reglas de proceso no pueden exigir que quien aprueba sea distinto de quien pide, y hay permisos para saltárselas.
+Son opcionales: el campo Ticket de la solicitud enlaza el que sigue el plan de corrección. **No sirven como prueba de aprobación:** las reglas de proceso no pueden exigir que quien aprueba sea distinto de quien pide, y hay permisos para saltárselas.
 
 ## 3. Cómo se hace cumplir
 
 | Regla                             | Control                                                                                                             |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Nadie aprueba lo suyo             | Política de rama: el voto de quien crea el pull request, o de quien hizo el último push, no cuenta                  |
-| Aprueba quien tiene autoridad     | Revisor obligatorio por carpeta: seguridad en todas, y dueño del riesgo en `two-approvals/`                         |
-| Dos personas distintas            | Los dos grupos no pueden compartir miembros, y la tarea cuenta personas distintas al escanear                       |
-| Lo aprobado es lo que se leyó     | Un push nuevo borra los votos                                                                                       |
+| Aprueba quien tiene autoridad     | Equipo revisor obligatorio por carpeta: seguridad en todas, y dueño del riesgo en `two-approvals/`                  |
+| Dos personas distintas            | La tarea exige dos personas distintas al escanear, y la extensión avisa si alguien está en los dos equipos          |
+| Lo aprobado es lo que se leyó     | Un push nuevo borra los votos. El pull request trae un solo archivo, y su regla y su archivo son los del hallazgo   |
 | La severidad declarada es la real | La tarea la compara con el hallazgo: si es más alta, exige lo que pide esa severidad y, si no se cumple, no suprime |
+| La duración es la permitida       | Se mide desde que se completó el pull request, con el máximo de la severidad del escaneo                            |
 | Nadie escribe directo en `main`   | Pull request obligatorio; nadie recibe permiso para saltarse políticas ni forzar un push                            |
 
-**La última palabra la tiene la tarea.** En cada escaneo lee `main`, vuelve a validar formato, alcance, fecha y aprobadores del pull request, y ante cualquier duda **no suprime**. No depende solo de una validación del pull request, porque su autor podría cambiar ese YAML.
+**La última palabra la tiene la tarea.** En cada escaneo lee `main`, vuelve a validar formato, alcance, fecha y quién votó en el pull request, y ante cualquier duda **no suprime**. No depende solo de una validación del pull request, porque su autor podría cambiar ese YAML.
+
+**Solo sirve el merge _squash_,** que deja un único commit por solicitud. Con otro tipo de merge, la tarea no puede relacionar el archivo con sus votos y no lo aplica. El asistente deja solo esa opción.
 
 El hub incluye un asistente que crea estas políticas y una revisión que avisa si alguien las cambió.
 
+### Puesta en marcha sin nube
+
+1. Instala la extensión **ShiftGuard Governance** en la organización (`npm run package:governance` genera el `.vsix`).
+2. Crea en el proyecto un repositorio **vacío** llamado `shiftguard-config`, y dos equipos sin miembros en común: seguridad y dueños del riesgo.
+3. En **Repos → ShiftGuard Governance → Setup**, elige los dos equipos. El asistente crea el archivo y las políticas; quien lo usa necesita el permiso _Edit policies_.
+4. Da permiso de lectura sobre `shiftguard-config` a la identidad de compilación del proyecto y usa la tarea como se muestra a continuación.
+
+![Una solicitud en la extensión: qué se pide, el hallazgo y qué aprobaciones faltan](images/governance-request.png)
+
+![La configuración: quién aprueba, qué protecciones tiene el repositorio y qué pipelines usan el registro](images/governance-setup.png)
+
 ## 4. Cómo se elige
 
-Se elige una vez por proyecto, en el asistente del hub, y queda en `shiftguard.json`. La tarea lo recibe en una entrada:
+En la entrada `governance` de la tarea (extensión 1.6 o posterior):
 
 ```yaml
-- task: ShiftGuard@1
-  inputs:
-    governance: azure-devops # file (hoy, por defecto) | azure-devops | aws
+jobs:
+  - job: seguridad
+    uses:
+      repositories: [shiftguard-config] # da acceso de lectura al token del job
+    steps:
+      - checkout: self
+      - task: ShiftGuard@1
+        inputs:
+          governance: azure-devops # file (por defecto) | azure-devops | aws
 ```
 
-- `file`: excepciones en el `shiftguard.yml` de cada repositorio, como hoy. Quien ya usa ShiftGuard no nota ningún cambio.
-- **Nunca los dos a la vez:** habría dos verdades.
-- **Se puede cambiar después.** Las solicitudes usan el mismo formato, así que pasar de uno a otro es exportar e importar. Lo importado conserva quién aprobó y cuándo.
+`uses` necesita el repositorio declarado en `resources`:
+
+```yaml
+resources:
+  repositories:
+    - repository: shiftguard-config
+      type: git
+      name: shiftguard-config
+```
+
+- `file`: excepciones en el `shiftguard.yml` de cada repositorio, como hasta ahora. Quien ya usa ShiftGuard no nota ningún cambio.
+- `azure-devops`: excepciones aprobadas en `shiftguard-config`.
+- `aws`: excepciones aprobadas en el portal. Un paso anterior las descarga ([AWS.md](AWS.md)).
+- **`shiftguard.yml` solo puede endurecer el gate** en los dos modos con registro. `exceptions`, `exclude`, `tools`, un umbral más permisivo o una severidad más baja no se aplican, y el log lo dice: serían excepciones que nadie aprobó.
+- **Un solo repositorio por job:** con registro, la tarea comprueba que la carpeta analizada sea la del repositorio que nombra el build. Con varios `checkout`, o si otro repositorio disparó el pipeline, no aplica ninguna excepción y el log lo dice.
+- **Nunca dos a la vez:** fuera de `file`, las excepciones de `shiftguard.yml` no se aplican y el log lo dice.
+
+**Para cambiar de modo:** exporta en uno e importa en el otro. Cada excepción se vuelve a pedir y a aprobar en el destino. El archivo exportado conserva quién la había aprobado y cuándo, como referencia y no como prueba.
 
 ## 5. Qué se pierde sin nube
 
@@ -94,24 +131,15 @@ Se elige una vez por proyecto, en el asistente del hub, y queda en `shiftguard.j
 - **Aprobadores con licencia Basic** en proyectos privados: Stakeholder no accede a Repos. Las 5 primeras Basic son gratis.
 - **Cada pipeline declara el repositorio de configuración** con `uses`, porque las organizaciones nuevas limitan el token del build a los repositorios declarados.
 
-## 7. Lo que hay que probar antes
+## 7. Lo que hay que comprobar en una organización real
 
-La documentación oficial no lo aclara, así que el primer paso es probarlo en una organización de pruebas:
+La documentación oficial no lo aclara del todo. La última columna dice qué pasa si la respuesta no es la esperada.
 
-1. Si un solo voto cumple dos grupos cuando alguien está en ambos.
-2. Si la tarea puede leer el repositorio de configuración con el token del build, con y sin `uses`.
-3. Si se puede crear la rama y el archivo en una sola llamada, y qué error da si alguien se adelantó.
-
-## 8. Orden propuesto
-
-| Paso | Qué incluye                                                                                    |
-| ---- | ---------------------------------------------------------------------------------------------- |
-| 1    | Las tres pruebas anteriores                                                                    |
-| 2    | La tarea lee y verifica excepciones: de `shiftguard-config` o del registro de AWS              |
-| 3    | Extensión de gobierno: asistente, solicitudes, bandeja y auditoría, con las pantallas de la 4b |
-| 4    | Cambio de un modo a otro: exportar e importar                                                  |
-
-El paso 2 completa también el modo AWS, donde hoy la tarea no comprueba las excepciones contra el registro.
+| Pregunta                                                           | Si la respuesta es otra                                                 |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| ¿Un solo voto cumple dos equipos cuando alguien está en ambos?     | Nada: la tarea exige dos personas distintas en cualquier caso           |
+| ¿El token del job lee `shiftguard-config`, con y sin `uses`?       | El paso falla y explica qué permiso falta; no se suprime nada           |
+| ¿Una sola llamada crea la rama y el archivo, y falla si ya existe? | Habría que crear la rama primero; hoy la extensión depende de este caso |
 
 ## Fuentes
 

@@ -6,11 +6,18 @@ variable "service_connection" { type = string }
 variable "reports_bucket_arn" { type = string }
 variable "kms_key_arn" { type = string }
 variable "region" { type = string }
+variable "github_repositories" { type = list(string) }
 
 locals {
   issuer        = "vstoken.dev.azure.com/${var.organization_id}"
   audience      = "api://AzureADTokenExchange"
   report_prefix = "reports/${var.organization}/${var.project}/"
+  # Percent-encoded as services/registry does it; urlencode writes the spaces as "+".
+  registry_prefix = "registry/${join("/", [for s in [var.organization, var.project] : replace(urlencode(s), "+", "%20")])}/"
+  registry_prefixes = concat(
+    [local.registry_prefix],
+    [for r in var.github_repositories : "registry/github.com/${r}/"],
+  )
 }
 
 resource "aws_iam_openid_connect_provider" "azure_devops" {
@@ -41,7 +48,7 @@ data "aws_iam_policy_document" "trust" {
 
 resource "aws_iam_role" "pipeline" {
   name                 = "shiftguard-pipeline"
-  description          = "Azure Pipelines uploads ShiftGuard reports (OIDC, write only)"
+  description          = "Azure Pipelines uploads ShiftGuard reports (OIDC) and reads their approved exceptions"
   assume_role_policy   = data.aws_iam_policy_document.trust.json
   max_session_duration = 3600
 }
@@ -52,9 +59,25 @@ data "aws_iam_policy_document" "upload" {
     actions   = ["s3:PutObject"]
     resources = ["${var.reports_bucket_arn}/${local.report_prefix}*"]
   }
+  # Only its exceptions: not the reports, nor what belongs to other projects.
   statement {
-    sid       = "EncryptThroughS3"
-    actions   = ["kms:GenerateDataKey"]
+    sid       = "ReadOwnExceptions"
+    actions   = ["s3:GetObject"]
+    resources = [for p in local.registry_prefixes : "${var.reports_bucket_arn}/${p}*"]
+  }
+  statement {
+    sid       = "ListOwnExceptions"
+    actions   = ["s3:ListBucket"]
+    resources = [var.reports_bucket_arn]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = [for p in local.registry_prefixes : "${p}*"]
+    }
+  }
+  statement {
+    sid       = "KeyThroughS3"
+    actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
     resources = [var.kms_key_arn]
     condition {
       test     = "StringEquals"
@@ -72,3 +95,4 @@ resource "aws_iam_role_policy" "upload" {
 
 output "role_arn" { value = aws_iam_role.pipeline.arn }
 output "report_prefix" { value = local.report_prefix }
+output "registry_prefix" { value = local.registry_prefix }

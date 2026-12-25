@@ -14,7 +14,8 @@
     "./fixes": "./src/fixes/plan.ts",
     "./severity": "./src/severity/severity.ts",
     "./roles": "./src/access/roles.ts",
-    "./requests": "./src/requests/exception-request.ts"
+    "./requests": "./src/requests/exception-request.ts",
+    "./governance": "./src/governance/registry.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

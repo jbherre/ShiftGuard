@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-demo/
+dist-tools/
 coverage/
 test-results/
 *.tsbuildinfo
@@ -19,6 +20,7 @@ crash.log
 .env.*
 !.env.example
 *.pem
+.taskkey
 *.key
 
 # Scanner output

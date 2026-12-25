@@ -31,6 +31,7 @@ flowchart LR
 | SSM Parameter Store | Configuración de la API, sin secretos                                                     | Portal         |
 | Lambda `audit`      | Copia cada cambio de la auditoría al bucket protegido                                     | Portal         |
 | S3 (auditoría)      | Copia con Object Lock: no se puede cambiar ni borrar durante un año                       | Portal         |
+| Lambda `registry`   | Publica en S3 las excepciones aprobadas, sin correos, para que las lea el pipeline        | Portal         |
 | CloudWatch Alarms   | Avisan si un registro no se copió o si alguien lo cambió                                  | Portal         |
 | Inspector           | Revisa imágenes de contenedor en ECR                                                      | Apagado        |
 
@@ -79,6 +80,7 @@ npm ci
 npm run build -w @shiftguard/ingest
 npm run build -w @shiftguard/api
 npm run build -w @shiftguard/audit
+npm run build -w @shiftguard/registry
 
 # Una sola vez: bucket del estado de Terraform
 cd infra/bootstrap
@@ -133,6 +135,42 @@ En **Project settings → Service connections → New → AWS**:
     REPORT_DIR: $(shiftguard.ShiftGuardReportDir)
 ```
 
+### Aplicar las excepciones aprobadas en el portal
+
+Con la extensión 1.6 o posterior. Un paso previo descarga las excepciones aprobadas de ese repositorio, y la tarea comprueba quién las aprobó:
+
+```yaml
+- task: AWSShellScript@1
+  displayName: Leer las excepciones aprobadas
+  inputs:
+    awsCredentials: shiftguard-aws
+    regionName: us-east-1
+    scriptType: inline
+    inlineScript: |
+      set -euo pipefail
+      encode() { python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1], safe=""))' "$1"; }
+      mkdir -p "$EXCEPTIONS_DIR"
+      aws s3 sync --delete --only-show-errors \
+        "s3://$REPORTS_BUCKET/registry/$(encode "$ORGANIZATION")/$(encode "$SYSTEM_TEAMPROJECT")/$(encode "$BUILD_REPOSITORY_NAME")/" \
+        "$EXCEPTIONS_DIR"
+  env:
+    REPORTS_BUCKET: <salida reports_bucket>
+    ORGANIZATION: <organización>
+    EXCEPTIONS_DIR: $(Agent.TempDirectory)/shiftguard-exceptions
+
+- task: ShiftGuard@1
+  name: shiftguard
+  inputs:
+    governance: aws
+    exceptionsDirectory: $(Agent.TempDirectory)/shiftguard-exceptions
+```
+
+- Las excepciones de `shiftguard.yml` dejan de aplicarse. Antes de activarlo, pide en el portal las que sigan vigentes. Ese archivo solo puede hacer el gate **más estricto**: `exclude`, `tools`, un umbral más permisivo o una severidad más baja tampoco se aplican.
+- **Umbral mínimo:** con AWS no hay uno central. Fija `failOnSeverity` y `tools` en la tarea y exige esa plantilla en los pipelines.
+- `ORGANIZATION` debe estar escrita igual que en el paso de subida: S3 distingue mayúsculas. Si no coincide, el paso falla por permisos.
+- La tarea solo aplica las excepciones si el código escaneado es del repositorio que nombra `Build.Repository.Name`. Cuando otro repositorio dispara el pipeline, esa variable cambia: el log lo dice y no se suprime nada.
+- **Repositorios de GitHub:** el prefijo es `registry/github.com/$BUILD_REPOSITORY_NAME/`, sin codificar, y cada repositorio se autoriza en la variable `github_repositories` de Terraform.
+
 ## 4. Comprobar
 
 En Security Hub, filtra por **Product name = ShiftGuard**. Si no aparece nada:
@@ -183,6 +221,21 @@ Dos alarmas de CloudWatch deben estar siempre en verde. Todavía no envían corr
 | ----------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `shiftguard-audit-not-copied` | Un registro no llegó al bucket     | Corregir la causa el mismo día: el cambio se olvida a las 24 horas y la Lambda lo intenta durante 12. El original sigue en la tabla |
 | `shiftguard-audit-changed`    | Alguien cambió o borró un registro | Comparar la tabla con el bucket, que conserva el original y el cambio                                                               |
+
+Otras dos vigilan las excepciones que lee el pipeline:
+
+| Alarma                            | Qué significa                               | Qué hacer                                                                                        |
+| --------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `shiftguard-registry-not-updated` | Un cambio no se publicó tras los reintentos | Corregir la causa pronto: puede ser una revocación que el pipeline todavía no conoce             |
+| `shiftguard-registry-refused`     | Un evento no se entendió y se saltó         | Buscar el motivo en `/aws/lambda/shiftguard-registry` y comparar la solicitud con su publicación |
+
+### Volver a publicar las excepciones
+
+El stream recuerda un día. Hazlo **después del primer despliegue** del registro, si ya había excepciones aprobadas, y cuando suene una de esas dos alarmas. Usa tus credenciales de administración y puede repetirse sin riesgo: siempre queda la última versión de cada solicitud.
+
+```bash
+REPORTS_BUCKET=<salida reports_bucket> node services/registry/dist-tools/republish.mjs
+```
 
 ## Eliminar
 

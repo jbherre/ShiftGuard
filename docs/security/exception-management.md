@@ -2,7 +2,7 @@
 
 > Una excepción **no es un "ignorar"**: es una **aceptación formal de riesgo**, limitada en alcance y en tiempo, aprobada por quien tiene autoridad para aceptar ese riesgo y auditada de punta a punta.
 
-> **Construido (entrega 4b):** solicitud por hallazgo, aprobación en uno o dos niveles, cambios, rechazo, retiro, revocación, renovaciones y auditoría. **Pendiente:** comprobar el `id` en el pipeline, avisos, KEV/EPSS y métricas. Donde este documento y el [ADR 0012](../adr/0012-request-engine.md) difieran, manda el ADR.
+> **Construido (entrega 4b):** solicitud por hallazgo, aprobación en uno o dos niveles, cambios, rechazo, retiro, revocación, renovaciones y auditoría. La tarea comprueba las aprobaciones desde la versión 1.6 ([ADR 0013](../adr/0013-governance-modes.md)). **Pendiente:** avisos, KEV/EPSS y métricas. Donde este documento y el [ADR 0012](../adr/0012-request-engine.md) difieran, manda el ADR.
 
 ## 1. Marcos de referencia
 

@@ -28,6 +28,16 @@ output "audit_failure_queue_url" {
   value       = module.audit.failure_queue_url
 }
 
+output "registry_prefix" {
+  description = "Where the pipelines read their approved exceptions: one folder per repository."
+  value       = module.pipeline_identity.registry_prefix
+}
+
+output "registry_failure_queue_url" {
+  description = "SQS queue with the decisions that did not reach the pipelines."
+  value       = module.registry.failure_queue_url
+}
+
 output "portal_url" {
   description = "Address of the web portal."
   value       = module.portal.origin

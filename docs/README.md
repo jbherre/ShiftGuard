@@ -16,7 +16,7 @@
 | Entender las métricas                                | [METRICS.md](METRICS.md)                                             |
 | Leer lo planeado para la Fase 5                      | [POSTURE.md](POSTURE.md), [PROVISIONING.md](PROVISIONING.md)         |
 | Conocer el estándar de ramas, nombres y autoservicio | [REPOSITORY-STANDARD.md](REPOSITORY-STANDARD.md)                     |
-| Elegir entre AWS y solo Azure DevOps (propuesta)     | [GOVERNANCE-MODES.md](GOVERNANCE-MODES.md)                           |
+| Elegir entre AWS y solo Azure DevOps                 | [GOVERNANCE-MODES.md](GOVERNANCE-MODES.md)                           |
 
 ## Decisiones técnicas
 
@@ -34,3 +34,4 @@
 | [0010](adr/0010-portal-identity-and-api.md)       | Identidad y API del portal                      |
 | [0011](adr/0011-shared-interface.md)              | Una sola interfaz para el portal y la extensión |
 | [0012](adr/0012-request-engine.md)                | Motor de solicitudes, excepciones y auditoría   |
+| [0013](adr/0013-governance-modes.md)              | Gobierno con AWS o solo con Azure DevOps        |

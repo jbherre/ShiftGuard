@@ -1,3 +1,4 @@
+import type { GovernanceMode } from '../governance/registry.js';
 import type { ExceptionEvaluation } from '../exceptions/evaluate.js';
 import type { Comparison } from '../policy/baseline.js';
 import type { Finding } from '../model/finding.js';
@@ -57,6 +58,8 @@ export interface ScanReport {
     exclude: string[];
     sources: EffectivePolicy['sources'];
     configFile: string | null;
+    /** Where the exceptions came from. Missing in reports older than 1.6: means "file". */
+    governance?: GovernanceMode;
   };
   summary: Summary & { excluded: number };
   tools: ToolRun[];

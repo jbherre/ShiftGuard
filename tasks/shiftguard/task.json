@@ -69,6 +69,28 @@
       "helpMarkDown": "On Azure Repos pull request builds, posts the `shiftguard/gate` status (usable as a required status in branch policies) and keeps one summary comment up to date. Uses the job's own token; the build service needs **Contribute to pull requests** on the repository. Failures here are warnings and never change the gate."
     },
     {
+      "name": "governance",
+      "type": "pickList",
+      "label": "Exceptions",
+      "defaultValue": "file",
+      "required": false,
+      "options": {
+        "file": "shiftguard.yml of this repository",
+        "azure-devops": "Approved in the shiftguard-config repository",
+        "aws": "Approved in the AWS portal"
+      },
+      "helpMarkDown": "Where exceptions are approved. `azure-devops` reads the `shiftguard-config` repository of this project and checks who approved each pull request; declare it under `uses` in the job. `aws` reads what the portal publishes, downloaded by an earlier step. With either one, exceptions in shiftguard.yml are not applied."
+    },
+    {
+      "name": "exceptionsDirectory",
+      "type": "string",
+      "label": "Folder with the approved exceptions",
+      "defaultValue": "",
+      "required": false,
+      "visibleRule": "governance = aws",
+      "helpMarkDown": "Full path, outside the repository, where an earlier step downloaded the exceptions published by AWS."
+    },
+    {
       "name": "publishSarifArtifact",
       "type": "boolean",
       "label": "Publish SARIF as CodeAnalysisLogs artifact",

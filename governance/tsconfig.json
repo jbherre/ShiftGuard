@@ -1,0 +1,5 @@
+{
+  "extends": "../ui/tsconfig.json",
+  "compilerOptions": { "rootDir": ".." },
+  "include": ["src", "../ui/src/assets.d.ts"]
+}

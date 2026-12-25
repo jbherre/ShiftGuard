@@ -651,3 +651,21 @@ main {
     display: none;
   }
 }
+
+.transfer {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.transfer > .wrap,
+.transfer > .note {
+  width: 100%;
+}
+.transfer > p:empty {
+  display: none;
+}
+.transfer input[type='file'] {
+  width: min(100%, 520px);
+  height: auto;
+  padding: 8px;
+}

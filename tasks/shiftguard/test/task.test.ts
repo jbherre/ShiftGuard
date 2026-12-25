@@ -4,13 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import type { ScanReport, ToolName } from '@shiftguard/core';
+import type { Finding, ScanReport, ToolName } from '@shiftguard/core';
 import { neutralizeLoggingCommands, SanitizingStream, scannerEnv } from '../src/exec/sanitize.js';
 import { FileTooLargeError, readTextFile } from '../src/io/read-text.js';
 import { renderConsoleSummary } from '../src/report/console.js';
 import { escapeMarkdown, renderSummary } from '../src/report/markdown.js';
 import type { DetectResult } from '../src/detect/inventory.js';
-import { ConfigurationError, runShiftGuard, type RunDeps } from '../src/run.js';
+import {
+  ConfigurationError,
+  runShiftGuard,
+  type ExceptionRegistry,
+  type RunDeps,
+} from '../src/run.js';
 import { ChecksumMismatchError, installTool, type InstallerDeps } from '../src/tools/installer.js';
 import {
   assertCompatible,
@@ -20,7 +25,7 @@ import {
   TOOLS_LOCK,
   type ToolsLock,
 } from '../src/tools/lock.js';
-import { buildCommand } from '../src/tools/scanners.js';
+import { buildCommand, buildCommands } from '../src/tools/scanners.js';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const NOW = new Date('2026-12-21T12:00:00Z');
@@ -115,26 +120,52 @@ describe('scanner commands', () => {
     workDir: '/tmp/w',
     cacheDir: '/cache',
     assetsDir: '/task/rules',
+    isolatedDir: '/tmp/w/isolated',
   };
 
   it.each(['trivy', 'checkov'] as ToolName[])(
-    '%s runs offline-friendly, on ".", without telemetry',
+    '%s runs offline-friendly, on the repository, without telemetry',
     (tool) => {
-      const cmd = buildCommand(tool, paths);
+      const cmd = buildCommand(tool, paths, { opengrepRules: [], ownSettingsOnly: true });
       expect(cmd.sarifPath.startsWith('/tmp/w/')).toBe(true);
-      expect(cmd.args).toContain('.');
+      expect(cmd.args).toContain(
+        tool === 'trivy' ? '.' : '--directory=/tmp/w/isolated/shiftguard-repository',
+      );
       expect(cmd.args.join(' ')).toMatch(
         tool === 'trivy' ? /--disable-telemetry/ : /--skip-download/,
       );
     },
   );
 
-  it('opengrep uses the pinned pack, ignores in-code suppressions and adds repo rules locally', () => {
-    const cmd = buildCommand('opengrep', paths, { opengrepRules: ['p/python', 'ci/rules'] });
+  it('trivy and checkov do not read settings of the repository when a registry governs', () => {
+    const strict = { opengrepRules: [], ownSettingsOnly: true };
+    const { args } = buildCommand('trivy', paths, strict);
+    for (const flag of ['--config', '--ignorefile']) expect(args[args.indexOf(flag) + 1]).toBe('');
+    // Checkov looks in the working folder and in the argument after "--directory".
+    const checkov = buildCommand('checkov', paths, strict);
+    expect(checkov.isolated).toEqual({ cwd: '/tmp/w/isolated', root: 'shiftguard-repository' });
+    expect(checkov.args).not.toContain('--directory');
+    // Without one, everything as before.
+    expect(buildCommand('trivy', paths).args).not.toContain('--ignorefile');
+    const before = buildCommand('checkov', paths);
+    expect(before.isolated).toBeUndefined();
+    expect(before.args.slice(0, 2)).toEqual(['--directory', '.']);
+  });
+
+  it('opengrep uses the pinned pack, ignores in-code suppressions and runs repo rules apart', () => {
+    const [cmd, own, ...rest] = buildCommands('opengrep', paths, {
+      opengrepRules: ['p/python', 'ci/rules'],
+    });
+    if (cmd === undefined || own === undefined) throw new Error('two commands');
+    expect(rest).toEqual([]);
+    expect(buildCommands('opengrep', paths, { opengrepRules: [] })).toHaveLength(1);
+    expect(own.sarifPath).toBe('/tmp/w/opengrep-repository.sarif');
+    expect(own.args.join(' ')).toContain('--config ./p/python --config ./ci/rules');
+    expect(own.args.join(' ')).not.toContain('/task/rules/opengrep');
+    expect(own.args).toContain('--disable-nosem');
     expect(cmd.sarifPath).toBe('/tmp/w/opengrep.sarif');
     const args = cmd.args.join(' ');
     expect(args).toContain('--config /task/rules/opengrep');
-    expect(args).toContain('--config ./p/python --config ./ci/rules');
     expect(args).toContain('--disable-nosem');
     expect(args).toContain('--x-ignore-semgrepignore-files');
     expect(args).toContain('--no-rewrite-rule-ids');
@@ -263,7 +294,14 @@ describe('runShiftGuard', () => {
   ): RunDeps {
     const files: Record<string, string | undefined> = {};
     return {
-      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache', assetsDir: '/task/rules' },
+      paths: {
+        sourceDir: '/repo',
+        workDir: '/work',
+        cacheDir: '/cache',
+        assetsDir: '/task/rules',
+        isolatedDir: '/work/isolated',
+      },
+      isNamedRepository: () => Promise.resolve(true),
       readText: async (path) => {
         if (path === '/repo/shiftguard.yml' || path === '/repo/policies/sg.yml')
           return options.config;
@@ -322,6 +360,180 @@ describe('runShiftGuard', () => {
       ['opengrep', 'succeeded', 8],
     ]);
     expect((sarif as { runs: unknown[] }).runs).toHaveLength(4);
+  });
+
+  describe('with a registry of exceptions', () => {
+    const inputs = {
+      ...{ tools: 'trivy', failOnSeverity: '', configFile: '', governance: 'azure-devops' },
+      ...{ organization: 'contoso', project: 'Store', source: { repository: 'web' } },
+    };
+    const registryOf = (
+      finding: Pick<Finding, 'fingerprint' | 'tool' | 'ruleId' | 'file'>,
+      roles: ('security' | 'risk')[],
+    ): ExceptionRegistry => ({
+      exceptionsFor: (prints) =>
+        Promise.resolve({
+          problems: ['one that is not valid'],
+          registered: prints.has(finding.fingerprint)
+            ? [
+                {
+                  ...{ requester: 'dev', renewals: 0, approvedAt: NOW.toISOString() },
+                  approvers: roles.map((r) => ({ by: `who-${r}`, name: r, stages: [r] })),
+                  file: {
+                    ...{ schemaVersion: 1, id: 'EXC-2026-0042', createdAt: NOW.toISOString() },
+                    target: {
+                      ...{ repository: 'contoso/Store/web', pipeline: 'contoso/Store/1' },
+                      ...{
+                        fingerprint: finding.fingerprint,
+                        tool: finding.tool,
+                        ruleId: finding.ruleId,
+                      },
+                      ...(finding.file === undefined ? {} : { file: finding.file }),
+                      ...{ title: 'x', severity: 'low' },
+                    },
+                    draft: {
+                      type: 'false-positive',
+                      ...{ reason: 'The function is never called.', expires: '2026-12-30' },
+                      evidence: 'Checked by hand in every call.',
+                    },
+                  },
+                },
+              ]
+            : [],
+        }),
+    });
+    const high = async () => {
+      const { report } = await runShiftGuard({ ...inputs, governance: '' }, makeDeps());
+      expect(report.policy.governance).toBe('file');
+      const found = report.findings.find((f) => f.severity === 'high');
+      if (found === undefined) throw new Error('the fixture has a high finding');
+      return found;
+    };
+
+    it('applies what two people approved, and only that', async () => {
+      const finding = await high();
+      const config = `version: 1\nexceptions:\n  - type: false-positive\n    scope: { fingerprint: ${finding.fingerprint} }\n    reason: Written by hand here\n    approvedBy: me\n    expires: 2026-12-30\n`;
+      const run = async (registry: ExceptionRegistry) => {
+        const deps = { ...makeDeps({ config }), openRegistry: () => Promise.resolve(registry) };
+        const { report } = await runShiftGuard(inputs, deps);
+        return {
+          ...{ policy: report.policy, warnings: report.warnings.join('\n') },
+          suppression: report.findings.find((f) => f.fingerprint === finding.fingerprint)
+            ?.suppression,
+        };
+      };
+      const two = await run(registryOf(finding, ['security', 'risk']));
+      expect(two.policy.governance).toBe('azure-devops');
+      expect(two.suppression).toMatchObject({
+        exceptionId: 'EXC-2026-0042',
+        approvedBy: ['SecurityApprover', 'RiskOwner'],
+      });
+      expect(two.warnings).toMatch(/shiftguard\.yml: exceptions not applied/);
+      expect(two.warnings).toContain('one that is not valid');
+      // The file says that it is low; the scan, that it is high.
+      const one = await run(registryOf(finding, ['security']));
+      expect(one.suppression).toBeUndefined();
+      expect(one.warnings).toMatch(/EXC-2026-0042 is not applied: a high finding needs/);
+    });
+
+    it('suppresses nothing when the registry fails halfway or the repository is unknown', async () => {
+      const deps = (exceptionsFor: ExceptionRegistry['exceptionsFor']) => ({
+        ...makeDeps(),
+        openRegistry: () => Promise.resolve({ exceptionsFor }),
+      });
+      const failed = await runShiftGuard(
+        inputs,
+        deps(() => Promise.reject(new Error('HTTP 500'))),
+      );
+      expect(failed.report.summary.suppressed).toBe(0);
+      expect(failed.report.warnings).toContain('Exceptions are not applied: HTTP 500');
+      const lost = await runShiftGuard(
+        { ...inputs, source: {} },
+        deps(() => Promise.resolve({ registered: [], problems: [] })),
+      );
+      expect(lost.report.warnings.join()).toMatch(/the repository is unknown/);
+      const open = vi.fn(() => Promise.resolve({ registered: [], problems: [] }));
+      const other = { ...deps(open), isNamedRepository: () => Promise.resolve(false) };
+      const { report } = await runShiftGuard(inputs, other);
+      expect(report.warnings.join()).toMatch(/the sources folder is not a checkout of web/);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('does not let the file of the repository silence anything', async () => {
+      const finding = await high();
+      const config = `
+version: 1
+tools: [gitleaks]
+failOnSeverity: none
+exclude: ["**"]
+severityOverrides:
+  ${finding.ruleId}: info
+`;
+      const run = async (registry: ExceptionRegistry, text = config) => {
+        const deps = {
+          ...makeDeps({ config: text }),
+          openRegistry: () => Promise.resolve(registry),
+        };
+        return (await runShiftGuard({ ...inputs, tools: '' }, deps)).report;
+      };
+      const none = { exceptionsFor: () => Promise.resolve({ registered: [], problems: [] }) };
+      const report = await run(none);
+      expect(report.gate).toMatchObject({ status: 'failed', threshold: 'high' });
+      expect(report.summary.excluded).toBe(0);
+      expect(report.tools).toHaveLength(4);
+      expect(report.findings.find((f) => f.fingerprint === finding.fingerprint)?.severity).toBe(
+        'high',
+      );
+      expect(report.warnings.join()).toMatch(/exclude, tools, failOnSeverity not applied/);
+      // Stricter is fine, and what the project excludes counts.
+      const strict = `version: 1\nfailOnSeverity: medium\nseverityOverrides:\n  ${finding.ruleId}: critical\n`;
+      const project: ExceptionRegistry = {
+        ...none,
+        config: {
+          ...{ schemaVersion: 1, governance: 'azure-devops', exclude: ['demo/terraform/**'] },
+          approvers: { security: { id: 'a', name: 'a' }, risk: { id: 'b', name: 'b' } },
+        },
+      };
+      const stricter = await run(project, strict);
+      expect(stricter.gate.threshold).toBe('medium');
+      expect(stricter.summary.excluded).toBeGreaterThan(0);
+      expect(stricter.findings.find((f) => f.fingerprint === finding.fingerprint)).toMatchObject({
+        ...{ severity: 'critical', severitySource: 'override' },
+      });
+      const deps = { ...makeDeps(), openRegistry: () => Promise.resolve(project) };
+      expect((await runShiftGuard(inputs, deps)).report.policy.exclude).toEqual([
+        'demo/terraform/**',
+      ]);
+    });
+
+    it('stops without a registry it can read, or a mode it does not know', async () => {
+      const broken = {
+        ...makeDeps(),
+        openRegistry: () => Promise.reject(new Error('HTTP 404')),
+      };
+      await expect(runShiftGuard(inputs, broken)).rejects.toThrow(/cannot be read: HTTP 404/);
+      await expect(runShiftGuard(inputs, makeDeps())).rejects.toThrow(/No registry/);
+      await expect(runShiftGuard({ ...inputs, governance: 'yes' }, makeDeps())).rejects.toThrow(
+        /governance must be one of/,
+      );
+    });
+
+    it('does not let a repository be laxer than the project', async () => {
+      const registry: ExceptionRegistry = {
+        config: {
+          ...{ schemaVersion: 1, governance: 'azure-devops', failOnSeverity: 'high' },
+          approvers: { security: { id: 'a', name: 'a' }, risk: { id: 'b', name: 'b' } },
+        },
+        exceptionsFor: () => Promise.resolve({ registered: [], problems: [] }),
+      };
+      const run = async (failOnSeverity: string) => {
+        const deps = { ...makeDeps(), openRegistry: () => Promise.resolve(registry) };
+        return (await runShiftGuard({ ...inputs, failOnSeverity }, deps)).report.gate.threshold;
+      };
+      expect(await run('none')).toBe('high');
+      expect(await run('critical')).toBe('high');
+      expect(await run('medium')).toBe('medium');
+    });
   });
 
   it('auto mode runs only the tools with something to scan', async () => {
@@ -480,7 +692,14 @@ exceptions:
 describe('summaries', () => {
   async function demoReport(): Promise<ScanReport> {
     const deps: RunDeps = {
-      paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache', assetsDir: '/task/rules' },
+      paths: {
+        sourceDir: '/repo',
+        workDir: '/work',
+        cacheDir: '/cache',
+        assetsDir: '/task/rules',
+        isolatedDir: '/work/isolated',
+      },
+      isNamedRepository: () => Promise.resolve(true),
       readText: (path) =>
         path.endsWith('.sarif')
           ? readFile(join(FIXTURES, fixtureFor(path)), 'utf8')

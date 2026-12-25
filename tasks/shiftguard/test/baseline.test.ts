@@ -16,7 +16,13 @@ function deps(
   loadBaseline?: RunDeps['loadBaseline'],
 ): RunDeps & { warn: Mock<(message: string) => void> } {
   return {
-    paths: { sourceDir: '/repo', workDir: '/work', cacheDir: '/cache', assetsDir: '/rules' },
+    paths: {
+      sourceDir: '/repo',
+      workDir: '/work',
+      cacheDir: '/cache',
+      assetsDir: '/rules',
+      isolatedDir: '/iso',
+    },
     readText: async (path) =>
       path === '/work/trivy.sarif' ? readFile(join(FIXTURES, 'trivy.sarif'), 'utf8') : undefined,
     install: (tool) => Promise.resolve({ name: tool, version: '0.77.0', path: `/bin/${tool}` }),

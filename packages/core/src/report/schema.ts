@@ -101,6 +101,8 @@ export const reportSchema = z.object({
     exclude: z.array(text(1024)).max(500),
     sources: z.record(z.string(), text(20)),
     configFile: text(1024).nullable(),
+    /** Where the exceptions came from. Missing in reports older than 1.6. */
+    governance: z.enum(['file', 'azure-devops', 'aws']).optional(),
   }),
   summary: z.object({
     total: z.number(),

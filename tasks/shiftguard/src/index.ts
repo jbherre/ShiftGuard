@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { copyFile, mkdir, mkdtemp, readdir, realpath, symlink, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import * as tl from 'azure-pipelines-task-lib/task.js';
 import * as toolLib from 'azure-pipelines-tool-lib/tool.js';
 import {
@@ -11,6 +11,9 @@ import {
 } from '@shiftguard/core';
 import { SanitizingStream, scannerEnv } from './exec/sanitize.js';
 import { detectApplicableTools } from './detect/inventory.js';
+import { openRegistry } from './governance/azure-devops.js';
+import { isCloneOf, organizationOf, registryLocation } from './governance/location.js';
+import { readPublished } from './governance/published.js';
 import { readTextFile } from './io/read-text.js';
 import { renderConsoleSummary } from './report/console.js';
 import { renderSummary } from './report/markdown.js';
@@ -19,8 +22,9 @@ import { AdoPullRequestApi } from './pr/ado-client.js';
 import { baselineSource, loadBaseline } from './pr/baseline.js';
 import { pullRequestContext, type PullRequestMode } from './pr/context.js';
 import { decoratePullRequest } from './pr/decorate.js';
-import { ConfigurationError, runShiftGuard, type RunDeps } from './run.js';
+import { ConfigurationError, runShiftGuard, type ExceptionRegistry, type RunDeps } from './run.js';
 import { installTool, type InstallerDeps } from './tools/installer.js';
+import { REPOSITORY_LINK } from './tools/scanners.js';
 
 const MAX_ISSUES = 20;
 
@@ -31,6 +35,9 @@ async function main(): Promise<void> {
 
   const workDir = join(tempDir, `shiftguard-${randomUUID()}`);
   await mkdir(workDir, { recursive: true, mode: 0o700 });
+  const isolatedDir = join(workDir, 'isolated');
+  await mkdir(isolatedDir, { mode: 0o700 });
+  await symlink(sourceDir, join(isolatedDir, REPOSITORY_LINK), 'junction');
 
   const installerDeps: InstallerDeps = {
     findCached: (tool, version) => {
@@ -59,6 +66,7 @@ async function main(): Promise<void> {
     paths: {
       sourceDir,
       workDir,
+      isolatedDir,
       cacheDir: join(toolsDir, 'shiftguard-cache'),
       // The bundle runs as dist/index.js; pinned rules are copied to dist/rules.
       assetsDir: join(dirname(process.argv[1] ?? '.'), 'rules'),
@@ -119,6 +127,20 @@ async function main(): Promise<void> {
       }
       return baseline;
     },
+    openRegistry: async (mode) => {
+      if (mode === 'aws') return publishedRegistry(sourceDir);
+      const auth = jobToken();
+      if (!auth) throw new Error('the job access token is not available');
+      return openRegistry(
+        registryLocation((name) => tl.getVariable(name)),
+        auth,
+      );
+    },
+    isNamedRepository: async () =>
+      isCloneOf(
+        await readTextFile(join(sourceDir, '.git', 'config'), 256 * 1024),
+        tl.getVariable('Build.Repository.Uri'),
+      ),
     now: () => new Date(),
     log: (m) => {
       console.log(m);
@@ -143,6 +165,8 @@ async function main(): Promise<void> {
       configFile: tl.getInput('configFile') ?? '',
       gateOn: tl.getInput('gateOn') ?? '',
       source: reportSource((name) => tl.getVariable(name)),
+      governance: tl.getInput('governance') ?? '',
+      ...identity(),
     },
     deps,
   );
@@ -178,6 +202,35 @@ async function main(): Promise<void> {
       tl.setResult(tl.TaskResult.Succeeded, 'No findings');
       return;
   }
+}
+
+function identity(): { organization?: string; project?: string } {
+  const organization = organizationOf(tl.getVariable('System.CollectionUri'));
+  const project = tl.getVariable('System.TeamProject');
+  return {
+    ...(organization === undefined ? {} : { organization }),
+    ...(project === undefined ? {} : { project }),
+  };
+}
+
+/** The folder where an earlier step left what AWS publishes (docs/AWS.md). */
+async function publishedRegistry(sourceDir: string): Promise<ExceptionRegistry> {
+  const input = tl.getInput('exceptionsDirectory')?.trim() ?? '';
+  if (!isAbsolute(input)) throw new Error('exceptionsDirectory must be a full path');
+  const folder = await realpath(input);
+  const rel = relative(await realpath(sourceDir), folder);
+  // The repository would be approving its own exceptions.
+  if (!(rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))) {
+    throw new Error('exceptionsDirectory must be outside the repository');
+  }
+  const files = {
+    list: async () =>
+      (await readdir(folder, { withFileTypes: true }))
+        .filter((e) => e.isFile() && e.name.endsWith('.json'))
+        .map((e) => e.name),
+    read: (name: string, max: number) => readTextFile(join(folder, name), max),
+  };
+  return { exceptionsFor: (fingerprints) => readPublished(files, fingerprints) };
 }
 
 async function publish(report: ScanReport, sarif: object, workDir: string): Promise<void> {

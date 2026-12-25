@@ -6,14 +6,15 @@ module "storage" {
 }
 
 module "pipeline_identity" {
-  source             = "./modules/pipeline-identity"
-  organization       = var.ado_organization
-  organization_id    = var.ado_organization_id
-  project            = var.ado_project
-  service_connection = var.ado_service_connection
-  reports_bucket_arn = module.storage.reports_bucket_arn
-  kms_key_arn        = module.storage.kms_key_arn
-  region             = var.region
+  source              = "./modules/pipeline-identity"
+  organization        = var.ado_organization
+  organization_id     = var.ado_organization_id
+  project             = var.ado_project
+  service_connection  = var.ado_service_connection
+  github_repositories = var.github_repositories
+  reports_bucket_arn  = module.storage.reports_bucket_arn
+  kms_key_arn         = module.storage.kms_key_arn
+  region              = var.region
 }
 
 module "security_services" {
@@ -68,6 +69,15 @@ module "audit" {
   bundle_dir             = "${path.root}/../services/audit/dist"
   audit_table_stream_arn = module.storage.audit_table_stream_arn
   audit_retention_days   = var.audit_retention_days
+  kms_key_arn            = module.storage.kms_key_arn
+}
+
+module "registry" {
+  source                 = "./modules/registry"
+  bundle_dir             = "${path.root}/../services/registry/dist"
+  audit_table_stream_arn = module.storage.audit_table_stream_arn
+  reports_bucket_name    = module.storage.reports_bucket_name
+  reports_bucket_arn     = module.storage.reports_bucket_arn
   kms_key_arn            = module.storage.kms_key_arn
 }
 

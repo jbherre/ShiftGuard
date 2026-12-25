@@ -77,3 +77,13 @@ variable "enable_inspector" {
   type        = bool
   default     = false
 }
+
+variable "github_repositories" {
+  description = "GitHub repositories (owner/name) that the pipelines of the project build, to read their approved exceptions."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for r in var.github_repositories : can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", r))])
+    error_message = "Use owner/name, without wildcards."
+  }
+}
