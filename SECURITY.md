@@ -13,7 +13,7 @@ ShiftGuard is a security tool, so we hold it to a high bar. Thank you for helpin
 
 **Please do not open a public issue for security problems.**
 
-Report privately through GitHub: **Security → Report a vulnerability** on this repository
+Report privately through GitHub: **[Report a vulnerability](https://github.com/jbherre/ShiftGuard/security/advisories/new)**
 (GitHub private vulnerability reporting). Include:
 
 - Affected component (pipeline task, Azure DevOps UI, portal, API, infrastructure).
@@ -37,7 +37,19 @@ We follow coordinated disclosure and will keep you informed throughout.
 In scope: code in this repository, the published Azure DevOps extension and the reference AWS deployment.
 Out of scope: vulnerabilities found **by** ShiftGuard in your own code, findings in the intentionally vulnerable `demo/` folder, and third-party scanners (report those upstream: Trivy, Checkov, Gitleaks, Semgrep).
 
+## Checking a release
+
+Each GitHub release has the extension built from its tag and its signed provenance:
+
+```bash
+gh attestation verify jcbherre.shiftguard-<version>.vsix --repo jbherre/ShiftGuard
+```
+
 ## Security design
+
+Every file that ShiftGuard reads comes from a repository or a scanner, so it is untrusted. The parsers
+have property-based tests ([packages/core/test/fuzz.test.ts](packages/core/test/fuzz.test.ts)) that try
+thousands of generated inputs in each run of the CI.
 
 See [docs/PLAN.md](docs/PLAN.md#4-diseño-de-seguridad), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 and [docs/security/threat-model.md](docs/security/threat-model.md).
