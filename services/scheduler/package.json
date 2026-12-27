@@ -2,7 +2,7 @@
   "name": "@shiftguard/scheduler",
   "version": "0.1.0",
   "private": true,
-  "description": "AWS Lambda: once a day, warns by email about the exceptions that expire or became more dangerous.",
+  "description": "AWS Lambda: writes to people about their exception requests, and about the ones that expire or became more dangerous.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "3.1195.0",
     "@aws-sdk/client-dynamodb": "3.1195.0",
     "@aws-sdk/client-sesv2": "3.1195.0",
     "@aws-sdk/lib-dynamodb": "3.1195.0",

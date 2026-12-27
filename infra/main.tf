@@ -119,5 +119,7 @@ module "scheduler" {
   requests_table_name = module.storage.requests_table_name
   requests_table_arn  = module.storage.requests_table_arn
   kms_key_arn         = module.storage.kms_key_arn
+  user_pool_id        = module.identity.user_pool_id
+  user_pool_arn       = module.identity.user_pool_arn
   alerts_topic_arn    = module.alerts.topic_arn
 }

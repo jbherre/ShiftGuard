@@ -64,8 +64,8 @@ Shared by the portal, the build tab and the hub.
 | S3                              | SARIF reports, portal static files, Terraform state        |
 | CloudFront (+ optional WAF)     | Portal entry point, security headers                       |
 | KMS                             | Encryption of reports and tables                           |
-| EventBridge Scheduler           | Daily warnings of expiry and of KEV/EPSS                   |
-| SES                             | Expiry emails                                              |
+| EventBridge Scheduler           | Warnings of decisions, expiry and KEV/EPSS                 |
+| SES                             | Exception emails                                           |
 | Security Hub (ASFF)             | Centralized findings + audit of the account itself (FSBP)  |
 | Amazon Inspector + ECR          | Container image vulnerabilities                            |
 | IAM OIDC provider               | Pipeline → AWS without keys (workload identity federation) |

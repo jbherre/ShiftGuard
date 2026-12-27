@@ -1,6 +1,6 @@
 // Which exceptions deserve an email today, and to whom (docs/security/exception-management.md §8).
 import type { Threat } from './threats.js';
-import { daysUntil, type ExceptionRequest } from '@shiftguard/core/requests';
+import { daysUntil, type ExceptionRequest, type RequestState } from '@shiftguard/core/requests';
 
 /** Days left at which people are warned. -1: it expired, and the finding blocks again. */
 export const MILESTONES = [14, 7, 1, -1] as const;
@@ -9,18 +9,49 @@ const LATE_DAYS = 3;
 const DAY = 86_400_000;
 
 export interface Notice {
-  /** One per exception, milestone and person: it is what is remembered as sent. */
+  /** One per exception, reason and person: it is what is remembered as sent. */
   key: string;
   requestId: string;
   expires: string;
   daysLeft: number;
   /** It is not about the date: the vulnerability became more dangerous. */
   threat?: Threat;
+  /** Nor this one: somebody asked, or somebody decided. */
+  state?: RequestState;
 }
 
 export interface Mail {
   to: string;
   notices: Notice[];
+}
+
+/** Puts together what each person has to know. */
+export class Mailbox {
+  private readonly bySubject = new Map<string, Mail>();
+  constructor(private readonly now: Date) {}
+
+  add(
+    { id, draft }: ExceptionRequest,
+    people: readonly { subject: string; email: string }[],
+    what: string,
+    why: Pick<Notice, 'threat' | 'state'> = {},
+  ): void {
+    for (const { subject, email } of new Map(people.map((p) => [p.subject, p])).values()) {
+      const mail = this.bySubject.get(subject) ?? { to: email, notices: [] };
+      mail.notices.push({
+        key: `${id}#${what}#${subject}`,
+        requestId: id,
+        expires: draft.expires,
+        daysLeft: daysUntil(draft.expires, this.now),
+        ...why,
+      });
+      this.bySubject.set(subject, mail);
+    }
+  }
+
+  mails(): Mail[] {
+    return [...this.bySubject.values()];
+  }
 }
 
 function milestoneOf(request: ExceptionRequest, now: Date): number | undefined {
@@ -48,32 +79,20 @@ export function mailsFor(
   threats: ReadonlyMap<string, Threat> = new Map(),
 ): Mail[] {
   const renewed = new Set(requests.filter((r) => r.state === 'approved').map((r) => r.renews));
-  const mails = new Map<string, Mail>();
+  const box = new Mailbox(now);
   for (const request of requests) {
     if (request.state !== 'approved' || renewed.has(request.id)) continue;
-    const { id, requester, approvals, draft } = request;
-    const add = (people: ExceptionRequest['requester'][], what: string, threat?: Threat) => {
-      for (const { subject, email } of new Map(people.map((p) => [p.subject, p])).values()) {
-        const mail = mails.get(subject) ?? { to: email, notices: [] };
-        mail.notices.push({
-          key: `${id}#${what}#${subject}`,
-          requestId: id,
-          expires: draft.expires,
-          daysLeft: daysUntil(draft.expires, now),
-          ...(threat === undefined ? {} : { threat }),
-        });
-        mails.set(subject, mail);
-      }
-    };
+    const { requester, approvals } = request;
     const threat = threats.get(cveOf(request, now) ?? '');
     // Who approved it is who can revoke it.
-    if (threat !== undefined) add([requester, ...approvals], threat, threat);
+    if (threat !== undefined) box.add(request, [requester, ...approvals], threat, { threat });
     const milestone = milestoneOf(request, now);
     if (milestone === undefined) continue;
     // Who accepted the risk learns that it ended.
-    add(milestone < 0 ? [requester, ...approvals] : [requester], String(milestone));
+    const people = milestone < 0 ? [requester, ...approvals] : [requester];
+    box.add(request, people, String(milestone));
   }
-  return [...mails.values()];
+  return box.mails();
 }
 
 const dateText = (left: number): [string, string] => {
@@ -89,14 +108,33 @@ const THREAT_TEXT: Record<Threat, [string, string]> = {
     'es probable que exploten su vulnerabilidad',
   ],
 };
-const dateNote = (n: Notice): [string, string] =>
-  n.threat === undefined
-    ? [n.expires, n.expires]
-    : [`applies until ${n.expires}`, `vigente hasta ${n.expires}`];
-const says = ({ threat, daysLeft }: Notice) =>
-  threat === undefined ? dateText(daysLeft) : THREAT_TEXT[threat];
+const dateNote = ({ threat, state, expires }: Notice): [string, string] => {
+  // The date means nothing for what will not apply.
+  if (state === 'rejected' || state === 'revoked') return ['', ''];
+  if (state !== undefined) return [` (until ${expires})`, ` (hasta ${expires})`];
+  if (threat !== undefined) return [` (applies until ${expires})`, ` (vigente hasta ${expires})`];
+  return [` (${expires})`, ` (${expires})`];
+};
+const YOUR_TURN: [string, string] = ['waits for your decision', 'espera tu decisión'];
+const STATE_TEXT: Record<RequestState, [string, string]> = {
+  'pending-security': YOUR_TURN,
+  'pending-risk': YOUR_TURN,
+  'changes-requested': ['needs changes', 'necesita cambios'],
+  approved: ['was approved', 'fue aprobada'],
+  rejected: ['was rejected', 'fue rechazada'],
+  withdrawn: ['was withdrawn', 'fue retirada'],
+  revoked: ['was revoked', 'fue revocada'],
+};
+const says = ({ threat, state, daysLeft }: Notice) => {
+  if (state !== undefined) return STATE_TEXT[state];
+  return threat === undefined ? dateText(daysLeft) : THREAT_TEXT[threat];
+};
 
 const ADVICE = {
+  state: [
+    'Exception requests that changed. The reasons and the finding are in the portal.',
+    'Solicitudes de excepción que cambiaron. Los motivos y el hallazgo están en el portal.',
+  ],
   threat: [
     'According to CISA KEV or EPSS, attackers use an accepted vulnerability or will probably use it. The exception still applies: review it, and revoke it in the portal if it is no longer acceptable.',
     'Según CISA KEV o EPSS, hay atacantes que usan una vulnerabilidad aceptada o es probable que la usen. La excepción sigue vigente: revísala y revócala en el portal si ya no es aceptable.',
@@ -111,8 +149,12 @@ const ADVICE = {
 export function textOf({ notices }: Mail, portal: string): { subject: string; body: string } {
   const byDate = [...notices].sort((a, b) => a.daysLeft - b.daysLeft);
   const groups = [
+    { advice: ADVICE.state, notices: byDate.filter((n) => n.state !== undefined) },
     { advice: ADVICE.threat, notices: byDate.filter((n) => n.threat !== undefined) },
-    { advice: ADVICE.date, notices: byDate.filter((n) => n.threat === undefined) },
+    {
+      advice: ADVICE.date,
+      notices: byDate.filter((n) => n.threat === undefined && n.state === undefined),
+    },
   ].filter((g) => g.notices.length > 0);
   const text = (language: 0 | 1) =>
     groups
@@ -122,7 +164,7 @@ export function textOf({ notices }: Mail, portal: string): { subject: string; bo
           '',
           ...some.map(
             (n) =>
-              `- ${n.requestId}: ${says(n)[language]} (${dateNote(n)[language]})\n` +
+              `- ${n.requestId}: ${says(n)[language]}${dateNote(n)[language]}\n` +
               `  ${portal}/request?id=${encodeURIComponent(n.requestId)}`,
           ),
         ].join('\n'),

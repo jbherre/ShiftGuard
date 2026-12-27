@@ -4,7 +4,7 @@
 
 > An exception **is not an "ignore"**: it is a **formal risk acceptance**, limited in scope and in time, approved by someone with the authority to accept that risk and audited end to end.
 
-> **Built (delivery 4b):** request per finding, approval in one or two levels, changes, rejection, withdrawal, revocation, renewals and audit. The task checks the approvals since version 1.6 ([ADR 0013](../adr/0013-governance-modes.md)). **Built (4c):** warnings of expiry and of KEV/EPSS by email. **Pending:** warnings about each decision, automatic suspension, the KEV limits of §4 and metrics. Where this document and [ADR 0012](../adr/0012-request-engine.md) differ, the ADR prevails.
+> **Built (delivery 4b):** request per finding, approval in one or two levels, changes, rejection, withdrawal, revocation, renewals and audit. The task checks the approvals since version 1.6 ([ADR 0013](../adr/0013-governance-modes.md)). **Built (4c):** emails about each decision, expiry and KEV/EPSS. **Pending:** automatic suspension, the KEV limits of §4 and metrics. Where this document and [ADR 0012](../adr/0012-request-engine.md) differ, the ADR prevails.
 
 ## 1. Reference frameworks
 
@@ -157,7 +157,7 @@ Never in the repository that they are about: whoever writes the code could appro
 | Expired / suspended / revoked            | Requester + approvers                | Same                             |
 | Quarterly review                         | `RiskOwner`                          | Email with summary               |
 
-Of this table, the warnings at 14, 7 and 1 days and the one for "expired" already work, by email ([how to turn them on](../AWS.md#expiry-warnings)). One also arrives when the vulnerability enters CISA KEV or its EPSS reaches 10 %, but the exception **is not suspended on its own**: a person decides. The ticket owner does not get them: it is a name, not an address. The rest is pending.
+This table already works by email ([how to turn it on](../AWS.md#exception-emails)), except for the suspension and the quarterly review. An email also arrives when the vulnerability enters CISA KEV or its EPSS reaches 10 %, but the exception **is not suspended on its own**: a person decides. The ticket owner does not get them: it is a name, not an address. Teams is pending.
 
 Messages do not include sensitive details of the finding: only the ID and a link to the portal (which requires login).
 

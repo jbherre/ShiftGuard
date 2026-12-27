@@ -89,7 +89,7 @@ variable "alert_email" {
 }
 
 variable "notice_sender" {
-  description = "Address that writes to people about their expiring exceptions, with Amazon SES. Empty: no warnings. The address must confirm it."
+  description = "Address that writes to people about their exceptions, with Amazon SES. Empty: no emails. The address must confirm it."
   type        = string
   default     = ""
   validation {

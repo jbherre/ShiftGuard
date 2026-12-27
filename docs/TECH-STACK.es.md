@@ -64,8 +64,8 @@ La comparten el portal, la pestaña del build y el hub.
 | S3                              | Reportes SARIF, estáticos del portal, estado de Terraform      |
 | CloudFront (+ WAF opcional)     | Entrada del portal, cabeceras de seguridad                     |
 | KMS                             | Cifrado de reportes y tablas                                   |
-| EventBridge Scheduler           | Avisos diarios de vencimiento y de KEV/EPSS                    |
-| SES                             | Correos de vencimiento                                         |
+| EventBridge Scheduler           | Avisos de decisiones, vencimiento y KEV/EPSS                   |
+| SES                             | Correos de excepciones                                         |
 | Security Hub (ASFF)             | Hallazgos centralizados + auditoría de la propia cuenta (FSBP) |
 | Amazon Inspector + ECR          | Vulnerabilidades de imágenes de contenedor                     |
 | IAM OIDC provider               | Pipeline → AWS sin llaves (workload identity federation)       |

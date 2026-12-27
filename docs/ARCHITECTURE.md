@@ -277,15 +277,15 @@ In both cases it acts **with the user's identity**: ShiftGuard never has more pe
 
 ## 8. Identities and permissions
 
-| Identity            | Where                          | Permissions                                                                                             | Credential                                                                    |
-| ------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Portal user         | Entra ID                       | Application role: `Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`                       | Interactive login + MFA                                                       |
-| Extension (tab/hub) | Azure DevOps                   | `vso.build` (Phase 1), `vso.build_execute` (Phase 2)                                                    | SDK token, short-lived                                                        |
-| Pipeline            | IAM role `shiftguard-pipeline` | `s3:PutObject` on `reports/<org>/<proyecto>/*`; `execute-api:Invoke` on `GET /pipeline/*`               | OIDC workload identity federation, `sub` restricted to the service connection |
-| `api-bff`           | IAM                            | DynamoDB CRUD on its tables; `audit` only `PutItem`; `kms:Decrypt/Encrypt`                              | Execution role                                                                |
-| `api-bff` → Entra   | Confidential app registration  | OBO to Azure DevOps                                                                                     | Federated credential (preferred) or certificate in Secrets Manager            |
-| `ingest`            | IAM                            | `s3:GetObject` on reports; DynamoDB write; `securityhub:BatchImportFindings`; `inspector2:ListFindings` | Execution role                                                                |
-| `scheduler`         | IAM                            | DynamoDB read of requests and its own table of notices; `ses:SendEmail` only as the sender              | Execution role                                                                |
+| Identity            | Where                          | Permissions                                                                                                            | Credential                                                                    |
+| ------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Portal user         | Entra ID                       | Application role: `Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`                                      | Interactive login + MFA                                                       |
+| Extension (tab/hub) | Azure DevOps                   | `vso.build` (Phase 1), `vso.build_execute` (Phase 2)                                                                   | SDK token, short-lived                                                        |
+| Pipeline            | IAM role `shiftguard-pipeline` | `s3:PutObject` on `reports/<org>/<proyecto>/*`; `execute-api:Invoke` on `GET /pipeline/*`                              | OIDC workload identity federation, `sub` restricted to the service connection |
+| `api-bff`           | IAM                            | DynamoDB CRUD on its tables; `audit` only `PutItem`; `kms:Decrypt/Encrypt`                                             | Execution role                                                                |
+| `api-bff` → Entra   | Confidential app registration  | OBO to Azure DevOps                                                                                                    | Federated credential (preferred) or certificate in Secrets Manager            |
+| `ingest`            | IAM                            | `s3:GetObject` on reports; DynamoDB write; `securityhub:BatchImportFindings`; `inspector2:ListFindings`                | Execution role                                                                |
+| `scheduler`         | IAM                            | DynamoDB read of requests and its own table of notices; Cognito `ListUsersInGroup`; `ses:SendEmail` only as the sender | Execution role                                                                |
 
 ### Portal role matrix
 

@@ -1,4 +1,5 @@
-# Once a day, warns by email about the exceptions that expire or became more dangerous.
+# Writes to people: every few minutes about the requests that changed, and once a day about the
+# exceptions that expire or became more dangerous.
 variable "account_id" { type = string }
 variable "region" { type = string }
 variable "bundle_dir" { type = string }
@@ -6,6 +7,8 @@ variable "sender" { type = string }
 variable "portal_origin" { type = string }
 variable "requests_table_name" { type = string }
 variable "requests_table_arn" { type = string }
+variable "user_pool_id" { type = string }
+variable "user_pool_arn" { type = string }
 variable "kms_key_arn" { type = string }
 variable "alerts_topic_arn" { type = string }
 
@@ -80,6 +83,12 @@ data "aws_iam_policy_document" "scheduler" {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
     resources = [aws_dynamodb_table.notices.arn]
   }
+  # The addresses of who can approve. It cannot change users.
+  statement {
+    sid       = "FindApprovers"
+    actions   = ["cognito-idp:ListUsersInGroup"]
+    resources = [var.user_pool_arn]
+  }
   # Any identity: in the SES sandbox, the address that receives is checked as one too.
   statement {
     sid       = "SendAsTheSender"
@@ -138,6 +147,7 @@ resource "aws_lambda_function" "scheduler" {
       NOTICES_TABLE  = aws_dynamodb_table.notices.name
       PORTAL_ORIGIN  = var.portal_origin
       SENDER         = var.sender
+      USER_POOL      = var.user_pool_id
     }
   }
   tracing_config {
@@ -194,6 +204,21 @@ resource "aws_scheduler_schedule" "daily" {
   target {
     arn      = aws_lambda_function.scheduler.arn
     role_arn = aws_iam_role.schedule.arn
+  }
+}
+
+# Not from the stream of the audit table: it already has the two readers that DynamoDB advises.
+resource "aws_scheduler_schedule" "decisions" {
+  #checkov:skip=CKV_AWS_297:Carries no data, only which job to run
+  name                = "${local.name}-decisions"
+  schedule_expression = "rate(10 minutes)"
+  flexible_time_window {
+    mode = "OFF"
+  }
+  target {
+    arn      = aws_lambda_function.scheduler.arn
+    role_arn = aws_iam_role.schedule.arn
+    input    = jsonencode({ job = "decisions" })
   }
 }
 

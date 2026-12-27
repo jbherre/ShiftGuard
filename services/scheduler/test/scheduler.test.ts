@@ -3,7 +3,8 @@ import { decide, submit, type Actor, type ExceptionRequest } from '@shiftguard/c
 import { gzipSync } from 'node:zlib';
 import { EPSS_URL, exploited, likely } from '../src/threats.js';
 import { mailsFor, textOf } from '../src/notices.js';
-import { sendNotices, type Ports } from '../src/send.js';
+import { decisionMails, type Approver } from '../src/decisions.js';
+import { sendDecisions, sendNotices, type Ports } from '../src/send.js';
 
 const PORTAL = 'https://portal.example.test';
 const person = (name: string, role: Actor['roles'][number]): Actor => ({
@@ -13,6 +14,7 @@ const person = (name: string, role: Actor['roles'][number]): Actor => ({
 });
 const DEV = person('dev', 'Developer');
 const SEC = person('sec', 'SecurityApprover');
+const RISK = person('risk', 'RiskOwner');
 const at = (day: string) => new Date(`${day}T13:00:00Z`);
 
 function approved(
@@ -127,6 +129,59 @@ describe('textOf', () => {
   });
 });
 
+describe('decisionMails', () => {
+  const NOW = at('2026-12-02');
+  const BOTH: Approver = {
+    ...person('both', 'Developer'),
+    roles: ['SecurityApprover', 'RiskOwner'],
+  };
+  const people = [SEC, RISK, BOTH];
+  const told = (request: ExceptionRequest, now = NOW) =>
+    decisionMails([request], people, now).map((m) => m.to.split('@')[0]);
+  const done = approved('EXC-2026-0001');
+  const pending: ExceptionRequest = {
+    ...done,
+    version: 1,
+    state: 'pending-security',
+    approvals: [],
+  };
+
+  it.each([
+    ['pending-security', pending, ['sec', 'both']],
+    ['its own approver', { ...pending, requester: BOTH }, ['sec']],
+    ['pending-risk', { ...done, state: 'pending-risk' }, ['risk', 'both']],
+    [
+      'approved by who is both',
+      { ...pending, state: 'pending-risk', approvals: [{ ...BOTH, stage: 'security', at: '' }] },
+      ['risk'],
+    ],
+    ['approved', done, ['dev']],
+    ['rejected', { ...pending, state: 'rejected' }, ['dev']],
+    ['changes-requested', { ...pending, state: 'changes-requested' }, ['dev']],
+    ['revoked', { ...done, state: 'revoked' }, ['dev', 'sec']],
+    ['withdrawn', { ...pending, state: 'withdrawn' }, []],
+  ] as [string, ExceptionRequest, string[]][])('%s', (_, request, expected) => {
+    expect(told(request)).toEqual(expected);
+  });
+
+  it('is silent about old changes', () => {
+    expect(told(done, at('2026-12-04'))).toEqual(['dev']);
+    expect(told(done, at('2026-12-05'))).toEqual([]);
+  });
+
+  it('says what happened and nothing about the finding', () => {
+    const [mail] = decisionMails([done], people, NOW);
+    if (mail === undefined) throw new Error('No mail');
+    const { subject, body } = textOf(mail, PORTAL);
+    expect(subject).toBe('ShiftGuard: EXC-2026-0001 was approved / fue aprobada');
+    expect(body).toContain('EXC-2026-0001: was approved (until 2027-01-31)');
+    expect(body).not.toMatch(/CVE-|secret title|acme|never called/);
+    const [gone] = decisionMails([{ ...done, state: 'revoked' }], people, NOW);
+    if (gone === undefined) throw new Error('No mail');
+    expect(textOf(gone, PORTAL).body).toContain('fue revocada\n');
+  });
+});
+
 describe('threat lists', () => {
   const ours = new Set(['CVE-2021-1111', 'CVE-2021-2222']);
   it('reads them', () => {
@@ -168,6 +223,7 @@ describe('sendNotices', () => {
     const lists = { kev: kev('CVE-2020-0001'), epss: epss('CVE-2020-0001,0.9,1'), down: false };
     const ports: Ports = {
       requests: () => Promise.resolve(requests),
+      approvers: () => Promise.resolve([DEV, SEC, RISK]),
       sent: (keys) => Promise.resolve(new Set(keys.filter((k) => kept.has(k)))),
       download: (url) =>
         lists.down
@@ -186,6 +242,24 @@ describe('sendNotices', () => {
     };
     return { ports, mails, logs, broken, lists };
   }
+
+  it('tells each version of a request once, and does not ask for approvers in vain', async () => {
+    const done = approved('EXC-2026-0001');
+    const requests: ExceptionRequest[] = [
+      { ...done, version: 1, state: 'pending-security', approvals: [] },
+    ];
+    const { ports, mails, broken } = world(requests);
+    broken.add('sec@example.test');
+    await expect(sendDecisions(ports, PORTAL, at('2026-12-01'))).rejects.toThrow('1 emails');
+    broken.clear();
+    await sendDecisions(ports, PORTAL, at('2026-12-01'));
+    await sendDecisions(ports, PORTAL, at('2026-12-01'));
+    expect(mails).toEqual(['sec@example.test']);
+    requests[0] = done;
+    ports.approvers = () => Promise.reject(new Error('Not needed'));
+    await sendDecisions(ports, PORTAL, at('2026-12-01'));
+    expect(mails).toEqual(['sec@example.test', 'dev@example.test']);
+  });
 
   it('sends each notice once', async () => {
     const { ports, mails } = world([approved('EXC-2026-0001')]);
