@@ -121,6 +121,11 @@ export function RequestsPage(): ReactElement {
           )}
         </div>
       )}
+      {all.length > 0 && (
+        <p>
+          <Link to="/accepted-risk">{t('risk.link')}</Link>
+        </p>
+      )}
       {/* Also without any: they may come from another installation. */}
       <p>
         <Link to="/transfer">{t('transfer.link')}</Link>

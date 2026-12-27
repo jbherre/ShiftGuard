@@ -250,3 +250,10 @@
     margin-bottom: 12px;
   }
 }
+/* Each name with its value, in the two columns of the list. */
+.fact {
+  display: contents;
+}
+.facts + p {
+  margin-top: 16px;
+}

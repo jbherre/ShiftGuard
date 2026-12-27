@@ -20,6 +20,7 @@ import type {
   RequestList,
   RequestOptions,
 } from '@shiftguard/api/types';
+import type { AcceptedRisk } from '@shiftguard/core/accepted-risk';
 import type { Role } from '@shiftguard/core/roles';
 import {
   requestProblem,
@@ -220,6 +221,12 @@ export const requestsQuery = queryOptions({
   queryKey: ['requests'],
   queryFn: ({ signal }) => get<RequestList>('/api/requests', {}, signal),
   select: (data) => data.items,
+  ...PEOPLE_WAIT,
+});
+
+export const acceptedRiskQuery = queryOptions({
+  queryKey: ['requests', 'risk'],
+  queryFn: ({ signal }) => get<AcceptedRisk>('/api/requests/risk', {}, signal),
   ...PEOPLE_WAIT,
 });
 

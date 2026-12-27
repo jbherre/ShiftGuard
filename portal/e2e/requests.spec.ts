@@ -388,3 +388,16 @@ test('every entry of the menu fits, from a phone to a desktop', async ({ page })
     expect(cut, String(width)).toEqual([]);
   }
 });
+
+test('the accepted risk is added up, also as a table and on a phone', async ({ page }) => {
+  await signIn(page, 'marco');
+  await page.getByRole('link', { name: 'See the accepted risk' }).click();
+  await expect(h1(page)).toHaveText(/^\d+(\.5)? points? of accepted risk$/);
+  await expect(page.getByRole('img', { name: /Exceptions that applied each week/ })).toBeVisible();
+  await expect(page.getByRole('table', { name: /most accepted risk/ })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Show as a table' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Critical' })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expectAccessible(page);
+});

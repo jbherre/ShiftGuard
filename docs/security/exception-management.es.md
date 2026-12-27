@@ -4,7 +4,7 @@
 
 > Una excepción **no es un "ignorar"**: es una **aceptación formal de riesgo**, limitada en alcance y en tiempo, aprobada por quien tiene autoridad para aceptar ese riesgo y auditada de punta a punta.
 
-> **Construido (entrega 4b):** solicitud por hallazgo, aprobación en uno o dos niveles, cambios, rechazo, retiro, revocación, renovaciones y auditoría. La tarea comprueba las aprobaciones desde la versión 1.6 ([ADR 0013](../adr/0013-governance-modes.es.md)). **Construido (4c):** avisos por correo de cada decisión, de vencimiento y de KEV/EPSS. **Pendiente:** suspensión automática, los límites KEV del §4 y métricas. Donde este documento y el [ADR 0012](../adr/0012-request-engine.es.md) difieran, manda el ADR.
+> **Construido (entrega 4b):** solicitud por hallazgo, aprobación en uno o dos niveles, cambios, rechazo, retiro, revocación, renovaciones y auditoría. La tarea comprueba las aprobaciones desde la versión 1.6 ([ADR 0013](../adr/0013-governance-modes.es.md)). **Construido (4c):** avisos por correo de cada decisión, de vencimiento y de KEV/EPSS. **Pendiente:** suspensión automática, los límites KEV del §4 y dos métricas del §9. Donde este documento y el [ADR 0012](../adr/0012-request-engine.es.md) difieran, manda el ADR.
 
 ## 1. Marcos de referencia
 
@@ -162,6 +162,8 @@ Esta tabla ya funciona por correo ([cómo activarla](../AWS.es.md#avisos-de-exce
 Los mensajes no incluyen detalles sensibles del hallazgo: solo el ID y un enlace al portal (que exige login).
 
 ## 9. Métricas (KPIs en el portal)
+
+En **Excepciones → Riesgo aceptado** ([definiciones](../METRICS.es.md)). Faltan el cierre por remediación y las vencidas que bloquearon builds.
 
 - Excepciones activas por severidad, tipo, equipo y repo.
 - Antigüedad media y percentil 90.

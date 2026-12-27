@@ -24,6 +24,7 @@ import {
   type RequestTarget,
 } from '@shiftguard/core/requests';
 import { bySeverity } from '@shiftguard/core/metrics';
+import { acceptedRisk } from '@shiftguard/core/accepted-risk';
 import { can } from '@shiftguard/core/roles';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
@@ -197,6 +198,10 @@ export async function listRequests({ store, now }: RequestDeps, { actor }: Call)
   return { items };
 }
 export type RequestList = Awaited<ReturnType<typeof listRequests>>;
+
+export async function getAcceptedRisk({ store, now }: RequestDeps) {
+  return acceptedRisk(await store.listRequests(), now());
+}
 
 export async function getRequest({ store, now }: RequestDeps, { query, actor }: Call) {
   const request = await load(store, parse(id, query.get('id')));

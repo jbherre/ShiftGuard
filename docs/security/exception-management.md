@@ -4,7 +4,7 @@
 
 > An exception **is not an "ignore"**: it is a **formal risk acceptance**, limited in scope and in time, approved by someone with the authority to accept that risk and audited end to end.
 
-> **Built (delivery 4b):** request per finding, approval in one or two levels, changes, rejection, withdrawal, revocation, renewals and audit. The task checks the approvals since version 1.6 ([ADR 0013](../adr/0013-governance-modes.md)). **Built (4c):** emails about each decision, expiry and KEV/EPSS. **Pending:** automatic suspension, the KEV limits of §4 and metrics. Where this document and [ADR 0012](../adr/0012-request-engine.md) differ, the ADR prevails.
+> **Built (delivery 4b):** request per finding, approval in one or two levels, changes, rejection, withdrawal, revocation, renewals and audit. The task checks the approvals since version 1.6 ([ADR 0013](../adr/0013-governance-modes.md)). **Built (4c):** emails about each decision, expiry and KEV/EPSS. **Pending:** automatic suspension, the KEV limits of §4 and two metrics of §9. Where this document and [ADR 0012](../adr/0012-request-engine.md) differ, the ADR prevails.
 
 ## 1. Reference frameworks
 
@@ -162,6 +162,8 @@ This table already works by email ([how to turn it on](../AWS.md#exception-email
 Messages do not include sensitive details of the finding: only the ID and a link to the portal (which requires login).
 
 ## 9. Metrics (KPIs in the portal)
+
+In **Exceptions → Accepted risk** ([definitions](../METRICS.md)). Closing by remediation and the expired ones that blocked builds are still missing.
 
 - Active exceptions by severity, type, team and repo.
 - Average age and 90th percentile.

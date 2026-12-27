@@ -3,6 +3,7 @@ import type { Permission } from '@shiftguard/core/roles';
 import {
   createRequest,
   decideRequest,
+  getAcceptedRisk,
   getRequest,
   listAudit,
   listRequests,
@@ -19,6 +20,7 @@ export interface RequestRoute {
 
 export const REQUEST_ROUTES: Record<string, RequestRoute> = {
   'GET /api/requests': { permission: 'requests:read', run: listRequests },
+  'GET /api/requests/risk': { permission: 'requests:read', run: getAcceptedRisk },
   'GET /api/request': { permission: 'requests:read', run: getRequest },
   'GET /api/request/options': { permission: 'requests:create', run: requestOptions },
   'POST /api/requests': { permission: 'requests:create', run: createRequest },
