@@ -37,6 +37,17 @@ jobs:
           AGENT_TOOLSDIRECTORY: ${{ runner.tool_cache }}
           INPUT_CONFIGFILE: shiftguard.yml
           INPUT_PUBLISHSARIFARTIFACT: 'false'
+      # The same bundle on the fallback handler of task.json (ADR 0003).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - name: ShiftGuard scan on Node 20
+        run: node scripts/scan-self.mjs
+        env:
+          AGENT_TEMPDIRECTORY: ${{ runner.temp }}
+          AGENT_TOOLSDIRECTORY: ${{ runner.tool_cache }}
+          INPUT_CONFIGFILE: shiftguard.yml
+          INPUT_PUBLISHSARIFARTIFACT: 'false'
 
   # Syntax and types only: no AWS credentials here. Checkov already covers infra/ in the
   # ShiftGuard scan above, and only the account owner runs apply (docs/AWS.md).

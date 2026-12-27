@@ -3,7 +3,7 @@
 **English** · [Español](PLAN.es.md)
 
 > Status: **approved** on 2026-12-21. Later changes are recorded as ADRs in [adr/](adr/).
-> Decisions marked **[DECIDE]** need an answer from the project owner.
+> Where this plan and an ADR differ, the ADR rules.
 >
 > Related documents:
 >
@@ -47,11 +47,11 @@ flowchart LR
     DDB[(DynamoDB<br/>findings, policies,<br/>exceptions, audit)]
     SH[Security Hub]
     INS[Amazon Inspector / ECR]
-    API[API Gateway + Lambda BFF]
+    API[Lambda BFF]
     CF[CloudFront + S3<br/>static portal]
   end
 
-  ENTRA[Microsoft Entra ID]
+  COGNITO[Amazon Cognito]
   USER((User))
 
   T -->|OIDC workload identity<br/>temporary IAM role| S3R
@@ -60,9 +60,8 @@ flowchart LR
   INS --> SH
   USER --> CF
   CF --> API
-  API -->|OIDC + PKCE, HttpOnly cookie| ENTRA
+  API -->|OIDC + PKCE| COGNITO
   API --> DDB
-  API -->|delegated user token| ADO
 ```
 
 ### Components
@@ -168,7 +167,11 @@ Each phase ends with a working demo and a `vX.Y.0` tag.
 
 **Acceptance:** a `Developer` user cannot approve exceptions and nobody approves their own (403 proven in tests); an exception added by hand to the YAML without going through the registry does not suppress the finding; the portal gets A+ on securityheaders.com and passes an OWASP ZAP scan with no high findings; e2e tests with Playwright are green.
 
-**4a progress:** built, tested and deployed to a test account. Still to do: check the login with a real user and pass OWASP ZAP.
+**Progress:**
+
+- **4a:** built, tested and deployed to a test account. OWASP ZAP passes locally, with no high or medium findings (active scan of the API, signed out and with two roles, 2026-12-27). Still to do: repeat it against the deployed portal and check the login with a real user.
+- **4b:** built and tested. Exceptions come only from a central registry ([ADR 0015](adr/0015-central-exceptions.md)): the portal or, with no cloud, the ShiftGuard Governance extension ([ADR 0013](adr/0013-governance-modes.md)). Still to do: [check Governance in a real organization](GOVERNANCE-MODES.md#7-what-has-to-be-checked-in-a-real-organization).
+- **4c:** started. The AWS alarms and the budget warn by email. Still to do: expiry warnings, KEV/EPSS and KPIs.
 
 ### Phase 5 — ShiftGuard Posture + Blueprints (Azure DevOps security)
 
@@ -225,18 +228,18 @@ Reference frameworks: **NIST SSDF (SP 800-218)** for the development lifecycle, 
 | Tab / hub in ADO            | Excess permissions                                   | Only `vso.build` (and `vso.build_execute` in Phase 2); short-lived SDK token; no PAT                                                                          |
 | Pipeline → AWS              | Key theft                                            | OIDC with an IAM role restricted by `sub` (org/project/service connection); only `s3:PutObject` permission on one prefix                                      |
 | Portal: session             | Token theft (XSS)                                    | **BFF** pattern: tokens only on the server; the browser gets an `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-` cookie; strict CSP                         |
-| Portal: API                 | Improper access (IDOR, BOLA)                         | Per-resource authorization on every endpoint; Entra roles (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); automated authorization tests    |
+| Portal: API                 | Improper access (IDOR, BOLA)                         | Per-resource authorization on every endpoint; Cognito roles (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); automated authorization tests  |
 | Portal: CSRF                | Unwanted actions                                     | `SameSite=Strict` + anti-CSRF token on mutations + `Origin` check                                                                                             |
 | Exceptions                  | Repudiation                                          | Insert-only audit table; IAM with no `DeleteItem/UpdateItem` on it; logs in CloudWatch with retention                                                         |
-| Public API                  | Denial of service / cost abuse                       | API Gateway throttling, size limits, reserved concurrency in Lambda, AWS budget alarm                                                                         |
+| Public API                  | Denial of service / cost abuse                       | Only CloudFront can call the Lambda (OAC), size limits; budget alarm with `alert_email`                                                                       |
 | Data at rest                | Disclosure                                           | S3 and DynamoDB encrypted with KMS; public access block; CloudFront with OAC (the bucket is never public)                                                     |
 
 The full model, with data flow diagrams and trust boundaries, is written in Phase 0 and reviewed at the end of each phase.
 
 ### 4.2 Identity and access
 
-- **Portal users:** Microsoft Entra ID, OAuth 2.0 _authorization code_ + PKCE, flow run by the BFF (current IETF recommendation for browser applications). Entra app roles for RBAC. Separation of duties: whoever requests an exception cannot approve it.
-- **Portal → Azure DevOps:** delegated user token (on-behalf-of). The portal can never do more than the user can already do in ADO.
+- **Portal users:** Amazon Cognito with MFA, OAuth 2.0 _authorization code_ + PKCE, flow run by the BFF (current IETF recommendation for browser applications). One Cognito group per role. Entra ID can be federated later ([ADR 0010](adr/0010-portal-identity-and-api.md)). Separation of duties: whoever requests an exception cannot approve it.
+- **Portal → Azure DevOps:** no connection. The portal only links to Azure DevOps, where each person acts with their own account.
 - **Pipeline → AWS:** workload identity federation, no keys.
 - **Extension:** SDK token with the permissions of the manifest.
 - **Zero static secrets** as a goal. If something unavoidable appears, it goes to AWS Secrets Manager with rotation, never to plain text environment variables or to the repo.
@@ -276,7 +279,7 @@ The full model, with data flow diagrams and trust boundaries, is written in Phas
 | Decisions      | One ADR for each relevant decision (`docs/adr/0001-…md`)                                                                                            |
 | Quality        | TS `strict`, ESLint with security rules, Prettier, no `any` in `core`                                                                               |
 | Tests          | Pyramid: unit tests (vitest) in `core` ≥ 90 %; runner integration with real binaries in CI; portal e2e with Playwright; authorization tests by role |
-| Security in CI | ShiftGuard (Trivy + Checkov + Gitleaks + Semgrep), `npm audit`, CodeQL on GitHub, ZAP baseline against the deployed portal                          |
+| Security in CI | ShiftGuard (Trivy + Checkov + Gitleaks + Opengrep), `npm audit`, CodeQL on GitHub, ZAP baseline against the deployed portal                         |
 | Environments   | `dev` (ephemeral, created and destroyed) and `prod` (own account/region), separated by Terraform workspace or folder                                |
 | Releases       | Tag → pipeline publishes the `.vsix` to the Marketplace (Marketplace service connection) and deploys the portal                                     |
 | Documentation  | README EN/ES, `docs/` with architecture, configuration, security and deployment guide                                                               |
@@ -317,7 +320,7 @@ ShiftGuard/
 | Validation | `zod` 4.x, `yaml` 2.x                                          | `yaml` in safe mode, no custom tags                                          |
 | Tests      | `vitest`                                                       |                                                                              |
 | Bundle     | `esbuild` (task, Lambdas, ADO UI), `vite` (portal)             |                                                                              |
-| Interface  | React 19, `packages/design`, `azure-devops-extension-sdk` 5.x  | [ADR 0011](adr/0011-shared-interface.md)                                     |
+| Interface  | React 19, `packages/design`, `azure-devops-extension-sdk` 4.x  | [ADR 0011](adr/0011-shared-interface.md)                                     |
 | Portal     | Vite 8, TanStack Router and Query, zod                         | Comparison of 10 frameworks in [ADR 0002](adr/0002-portal-frontend-stack.md) |
 | Packaging  | `tfx-cli`                                                      |                                                                              |
 | IaC        | Terraform ≥ 1.10, AWS provider 6.x                             |                                                                              |
@@ -330,7 +333,6 @@ Assumptions: `us-east-1` region, demo/portfolio use (a few users, tens of builds
 | ---------------------------------------------- | ------------------------------------------------------------- | ----------------- |
 | CloudFront                                     | < 1 GB and < 100 k requests (always free tier: 1 TB and 10 M) | 0                 |
 | S3 (portal + SARIF reports + Terraform state)  | < 1 GB                                                        | 0.05              |
-| API Gateway HTTP API                           | < 100 k requests (1 USD per million)                          | 0.10              |
 | Lambda (4 functions)                           | Within the always free tier (1 M invocations)                 | 0                 |
 | DynamoDB on-demand + PITR                      | < 1 GB, few operations                                        | 0.10 – 0.30       |
 | KMS (1 customer managed key)                   | 1 USD per key + requests                                      | 1.00              |
@@ -345,7 +347,7 @@ Assumptions: `us-east-1` region, demo/portfolio use (a few users, tens of builds
 | AWS WAF (optional)                             | 1 web ACL + managed rules                                     | + 6 – 10          |
 | Own domain (optional)                          | Route 53 zone + prorated domain                               | + 1.50            |
 
-Microsoft and GitHub side: **0 USD** (Azure DevOps with its free tier, Marketplace with no publishing cost, Entra ID Free, public repository on GitHub).
+Microsoft and GitHub side: **0 USD** (Azure DevOps with its free tier, Marketplace with no publishing cost, public repository on GitHub).
 
 How to keep it low:
 
@@ -356,13 +358,13 @@ How to keep it low:
 
 ## 9. Risks
 
-| Risk                                                                                         | Mitigation                                                          |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Checkov OSS does not provide severity without an API key                                     | Own severity map by rule + configurable default value               |
-| `azure-devops-ui` tied to an old React                                                       | Resolved: no longer used ([ADR 0011](adr/0011-shared-interface.md)) |
-| Browser calls to the Azure DevOps REST API may not allow CORS                                | The BFF makes those calls from the server (already the design)      |
-| The `contoso` organization may be backed by a personal Microsoft account and not by Entra ID | Verify; if needed, connect the org to a free Entra tenant           |
-| Cost of Security Hub/Inspector                                                               | Enable only for demos and destroy afterwards; documented            |
+| Risk                                                                         | Mitigation                                                                          |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Checkov OSS does not provide severity without an API key                     | Own severity map by rule + configurable default value                               |
+| `azure-devops-ui` tied to an old React                                       | Resolved: no longer used ([ADR 0011](adr/0011-shared-interface.md))                 |
+| Browser calls to the Azure DevOps REST API may not allow CORS                | The BFF makes those calls from the server (already the design)                      |
+| The `contoso` organization uses personal Microsoft accounts and not Entra ID | Resolved: the portal uses Cognito ([ADR 0010](adr/0010-portal-identity-and-api.md)) |
+| Cost of Security Hub/Inspector                                               | Enable only for demos and destroy afterwards; documented                            |
 
 ## 10. Decisions made
 
@@ -376,5 +378,3 @@ How to keep it low:
 | 6   | Agents                 | Linux only in the MVP                                                                              |
 | 7   | Marketplace publisher  | `jcbherre`                                                                                         |
 | 8   | Test organization      | `https://dev.azure.com/contoso/Store`                                                              |
-
-Pending for Phase 4: confirm whether the ADO organization is connected to an Entra ID tenant.

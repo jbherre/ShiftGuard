@@ -20,7 +20,7 @@ Versiones vigentes a diciembre de 2026. Se fijan exactas en los `package.json` y
 | Trivy (Aqua Security)  | Vulnerabilidades en dependencias e imágenes     | SARIF  |
 | Checkov (Prisma Cloud) | Malas configuraciones en Terraform y Dockerfile | SARIF  |
 | Gitleaks               | Secretos en el código                           | SARIF  |
-| Semgrep CE             | Patrones inseguros en el código                 | SARIF  |
+| Opengrep               | Patrones inseguros en el código                 | SARIF  |
 
 ## Tarea de pipeline (`tasks/shiftguard`)
 
@@ -50,7 +50,7 @@ La comparten el portal, la pestaña del build y el hub.
 
 | Librería                                                        | Uso                                                      |
 | --------------------------------------------------------------- | -------------------------------------------------------- |
-| `azure-devops-extension-sdk` 5.x + `azure-devops-extension-api` | Contexto del build, token de corta duración, REST de ADO |
+| `azure-devops-extension-sdk` 4.x + `azure-devops-extension-api` | Contexto del build, token de corta duración, REST de ADO |
 | esbuild                                                         | Un archivo por vista                                     |
 | `tfx-cli`                                                       | Empaquetado y publicación del `.vsix`                    |
 

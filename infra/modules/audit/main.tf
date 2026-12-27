@@ -6,6 +6,7 @@ variable "bundle_dir" { type = string }
 variable "audit_table_stream_arn" { type = string }
 variable "audit_retention_days" { type = number }
 variable "kms_key_arn" { type = string }
+variable "alerts_topic_arn" { type = string }
 
 locals {
   name = "shiftguard-audit"
@@ -233,6 +234,7 @@ resource "aws_cloudwatch_metric_alarm" "not_copied" {
   comparison_operator = "GreaterThanThreshold"
   threshold           = 0
   treat_missing_data  = "notBreaching"
+  alarm_actions       = [var.alerts_topic_arn]
 }
 
 resource "aws_cloudwatch_log_metric_filter" "changed" {
@@ -257,6 +259,7 @@ resource "aws_cloudwatch_metric_alarm" "changed" {
   comparison_operator = "GreaterThanThreshold"
   threshold           = 0
   treat_missing_data  = "notBreaching"
+  alarm_actions       = [var.alerts_topic_arn]
 }
 
 output "bucket_name" { value = aws_s3_bucket.audit.id }

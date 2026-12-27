@@ -153,8 +153,8 @@ Ordered by value and effort. Items marked with ⭐ have high impact for the port
 
 | Phase | Content                                                                                                                                        |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Extension MVP (in progress)                                                                                                                    |
-| 2     | Gitleaks, Semgrep, hub; **pipeline YAML scanning, required template, PR, SBOM/licenses**                                                       |
+| 1     | Extension MVP                                                                                                                                  |
+| 2     | Gitleaks, Opengrep, hub; **pipeline YAML scanning, required template, PR, SBOM/licenses**                                                      |
 | 3     | AWS backend, Security Hub, Inspector, OIDC                                                                                                     |
 | 4     | Portal: findings, exceptions, metrics, notifications, work items                                                                               |
 | **5** | **ShiftGuard Posture:** collector, rule engine, `org-baseline` / CIS / OWASP CI-CD packs, policy editor in the portal, compliance and evidence |

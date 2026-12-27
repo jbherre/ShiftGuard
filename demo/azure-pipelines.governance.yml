@@ -1,0 +1,29 @@
+# The demo pipeline with approved exceptions, without any cloud: use it instead of azure-pipelines.yml
+# once the extension ShiftGuard Governance is set up. The steps, and what each one must show, are in
+# docs/GOVERNANCE-MODES.md, section 7. It still FAILS: one exception does not open the gate.
+trigger:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+resources:
+  repositories:
+    - repository: shiftguard-config
+      type: git
+      name: shiftguard-config # in this same project
+
+jobs:
+  - job: security
+    uses:
+      repositories: [shiftguard-config] # lets the token of the job read it
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: ShiftGuard@1
+        name: shiftguard
+        displayName: ShiftGuard security scan
+        inputs:
+          governance: azure-devops

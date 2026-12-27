@@ -52,6 +52,9 @@
       "glob": "15.0.9",
       "archiver": "8.0.0",
       "minimatch": "11.0.20"
+    },
+    "readdir-glob": {
+      "minimatch": "11.0.20"
     }
   }
 }

@@ -78,6 +78,26 @@ variable "enable_inspector" {
   default     = false
 }
 
+variable "alert_email" {
+  description = "Who gets the alarms and the budget warnings. Empty: nobody. The address must confirm the subscription."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.alert_email == "" || can(regex("^[^@\\s]+@[^@\\s]+[.][^@\\s]+$", var.alert_email))
+    error_message = "alert_email must be one email address, or empty."
+  }
+}
+
+variable "monthly_budget_usd" {
+  description = "Warns by email when the month passes 80 % of this, or is forecast to pass it. It covers the whole account."
+  type        = number
+  default     = 10
+  validation {
+    condition     = var.monthly_budget_usd > 0
+    error_message = "monthly_budget_usd must be more than 0."
+  }
+}
+
 variable "github_repositories" {
   description = "GitHub repositories (owner/name) that the pipelines of the project build, to read their approved exceptions."
   type        = list(string)
