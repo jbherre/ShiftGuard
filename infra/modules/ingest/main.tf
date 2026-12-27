@@ -11,6 +11,7 @@ variable "findings_table_arn" { type = string }
 variable "pipelines_table_name" { type = string }
 variable "pipelines_table_arn" { type = string }
 variable "kms_key_arn" { type = string }
+variable "alerts_topic_arn" { type = string }
 
 data "aws_partition" "current" {}
 
@@ -174,6 +175,21 @@ resource "aws_s3_bucket_notification" "reports" {
     filter_suffix       = "/shiftguard-report.json"
   }
   depends_on = [aws_lambda_permission.s3]
+}
+
+resource "aws_cloudwatch_metric_alarm" "failed" {
+  alarm_name          = "${local.name}-failed"
+  alarm_description   = "Reports that could not be processed. The portal and Security Hub do not show those scans."
+  namespace           = "AWS/SQS"
+  metric_name         = "ApproximateNumberOfMessagesVisible"
+  dimensions          = { QueueName = aws_sqs_queue.failures.name }
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 0
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [var.alerts_topic_arn]
 }
 
 output "failure_queue_url" { value = aws_sqs_queue.failures.url }

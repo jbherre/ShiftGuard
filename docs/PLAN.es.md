@@ -171,7 +171,7 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 
 - **4a:** construido, probado y desplegado en una cuenta de prueba. Falta comprobar el login con un usuario real y pasar OWASP ZAP.
 - **4b:** construido y probado. Las excepciones salen solo de un registro central ([ADR 0015](adr/0015-central-exceptions.es.md)): el portal o, sin nube, la extensión ShiftGuard Governance ([ADR 0013](adr/0013-governance-modes.es.md)). Falta [comprobar Governance en una organización real](GOVERNANCE-MODES.es.md#7-lo-que-hay-que-comprobar-en-una-organización-real).
-- **4c:** pendiente.
+- **4c:** empezada. Las alarmas de AWS y el presupuesto avisan por correo. Faltan los avisos de vencimiento, KEV/EPSS y los KPIs.
 
 ### Fase 5 — ShiftGuard Posture + Blueprints (seguridad de Azure DevOps)
 
@@ -231,7 +231,7 @@ Marcos de referencia: **NIST SSDF (SP 800-218)** para el ciclo de desarrollo, **
 | Portal: API                       | Acceso indebido (IDOR, BOLA)                        | Autorización por recurso en cada endpoint; roles de Cognito (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); pruebas de autorización automatizadas |
 | Portal: CSRF                      | Acciones no deseadas                                | `SameSite=Strict` + token anti-CSRF en mutaciones + verificación de `Origin`                                                                                         |
 | Excepciones                       | Repudio                                             | Tabla de auditoría de solo inserción; IAM sin `DeleteItem/UpdateItem` sobre ella; logs en CloudWatch con retención                                                   |
-| API pública                       | Denegación de servicio / abuso de costo             | Solo CloudFront puede llamar a la Lambda (OAC), límites de tamaño; alarma de presupuesto pendiente                                                                   |
+| API pública                       | Denegación de servicio / abuso de costo             | Solo CloudFront puede llamar a la Lambda (OAC), límites de tamaño; alarma de presupuesto con `alert_email`                                                           |
 | Datos en reposo                   | Divulgación                                         | S3 y DynamoDB cifrados con KMS; bloqueo de acceso público; CloudFront con OAC (el bucket nunca es público)                                                           |
 
 El modelo completo, con diagramas de flujo de datos y fronteras de confianza, se escribe en la Fase 0 y se revisa al cierre de cada fase.

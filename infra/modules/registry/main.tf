@@ -5,6 +5,7 @@ variable "audit_table_stream_arn" { type = string }
 variable "reports_bucket_name" { type = string }
 variable "reports_bucket_arn" { type = string }
 variable "kms_key_arn" { type = string }
+variable "alerts_topic_arn" { type = string }
 
 locals {
   name = "shiftguard-registry"
@@ -155,6 +156,7 @@ resource "aws_cloudwatch_metric_alarm" "not_updated" {
   comparison_operator = "GreaterThanThreshold"
   threshold           = 0
   treat_missing_data  = "notBreaching"
+  alarm_actions       = [var.alerts_topic_arn]
 }
 
 resource "aws_cloudwatch_log_metric_filter" "refused" {
@@ -179,6 +181,7 @@ resource "aws_cloudwatch_metric_alarm" "refused" {
   comparison_operator = "GreaterThanThreshold"
   threshold           = 0
   treat_missing_data  = "notBreaching"
+  alarm_actions       = [var.alerts_topic_arn]
 }
 
 output "failure_queue_url" { value = aws_sqs_queue.failures.url }

@@ -24,6 +24,13 @@ module "security_services" {
   enable_inspector    = var.enable_inspector
 }
 
+module "alerts" {
+  source             = "./modules/alerts"
+  account_id         = var.account_id
+  email              = var.alert_email
+  monthly_budget_usd = var.monthly_budget_usd
+}
+
 module "ingest" {
   source               = "./modules/ingest"
   account_id           = var.account_id
@@ -38,6 +45,7 @@ module "ingest" {
   pipelines_table_name = module.storage.pipelines_table_name
   pipelines_table_arn  = module.storage.pipelines_table_arn
   kms_key_arn          = module.storage.kms_key_arn
+  alerts_topic_arn     = module.alerts.topic_arn
 
   # Imports fail until Security Hub is on.
   depends_on = [module.security_services]
@@ -70,6 +78,7 @@ module "audit" {
   audit_table_stream_arn = module.storage.audit_table_stream_arn
   audit_retention_days   = var.audit_retention_days
   kms_key_arn            = module.storage.kms_key_arn
+  alerts_topic_arn       = module.alerts.topic_arn
 }
 
 module "registry" {
@@ -79,6 +88,7 @@ module "registry" {
   reports_bucket_name    = module.storage.reports_bucket_name
   reports_bucket_arn     = module.storage.reports_bucket_arn
   kms_key_arn            = module.storage.kms_key_arn
+  alerts_topic_arn       = module.alerts.topic_arn
 }
 
 module "portal" {

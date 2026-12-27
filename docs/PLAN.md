@@ -171,7 +171,7 @@ Each phase ends with a working demo and a `vX.Y.0` tag.
 
 - **4a:** built, tested and deployed to a test account. Still to do: check the login with a real user and pass OWASP ZAP.
 - **4b:** built and tested. Exceptions come only from a central registry ([ADR 0015](adr/0015-central-exceptions.md)): the portal or, with no cloud, the ShiftGuard Governance extension ([ADR 0013](adr/0013-governance-modes.md)). Still to do: [check Governance in a real organization](GOVERNANCE-MODES.md#7-what-has-to-be-checked-in-a-real-organization).
-- **4c:** pending.
+- **4c:** started. The AWS alarms and the budget warn by email. Still to do: expiry warnings, KEV/EPSS and KPIs.
 
 ### Phase 5 — ShiftGuard Posture + Blueprints (Azure DevOps security)
 
@@ -231,7 +231,7 @@ Reference frameworks: **NIST SSDF (SP 800-218)** for the development lifecycle, 
 | Portal: API                 | Improper access (IDOR, BOLA)                         | Per-resource authorization on every endpoint; Cognito roles (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); automated authorization tests  |
 | Portal: CSRF                | Unwanted actions                                     | `SameSite=Strict` + anti-CSRF token on mutations + `Origin` check                                                                                             |
 | Exceptions                  | Repudiation                                          | Insert-only audit table; IAM with no `DeleteItem/UpdateItem` on it; logs in CloudWatch with retention                                                         |
-| Public API                  | Denial of service / cost abuse                       | Only CloudFront can call the Lambda (OAC), size limits; budget alarm pending                                                                                  |
+| Public API                  | Denial of service / cost abuse                       | Only CloudFront can call the Lambda (OAC), size limits; budget alarm with `alert_email`                                                                       |
 | Data at rest                | Disclosure                                           | S3 and DynamoDB encrypted with KMS; public access block; CloudFront with OAC (the bucket is never public)                                                     |
 
 The full model, with data flow diagrams and trust boundaries, is written in Phase 0 and reviewed at the end of each phase.

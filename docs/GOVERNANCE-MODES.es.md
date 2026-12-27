@@ -144,6 +144,28 @@ La documentación oficial no lo aclara del todo. La última columna dice qué pa
 | ¿Una sola llamada crea la rama y el archivo, y falla si ya existe?       | Habría que crear la rama primero; hoy la extensión depende de este caso                                              |
 | ¿Governance puede poner sus entradas en la sección de la otra extensión? | Vuelve a _Repos_, y el menú de las vistas las sigue uniendo ([ADR 0014](adr/0014-one-section-in-azure-devops.es.md)) |
 
+### La prueba, paso a paso
+
+Hacen falta tres cuentas con licencia Basic: quien pide, seguridad y dueño del riesgo. Usa un proyecto de prueba.
+
+1. Sigue la [puesta en marcha](#puesta-en-marcha-sin-nube). En **Setup**, las cuatro protecciones deben quedar en verde.
+2. Copia `demo/` a un repositorio nuevo del proyecto y crea un pipeline con [`azure-pipelines.governance.yml`](../demo/azure-pipelines.governance.yml).
+3. Haz estas pruebas en orden, cada una con la cuenta que dice:
+
+| #   | Quién            | Qué hace                                                          | Qué debe pasar                                                             |
+| --- | ---------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1   | Quien pide       | Ejecuta el pipeline                                               | Falla por los hallazgos, no por permisos. El log dice `Suppressed: 0`      |
+| 2   | Quien pide       | En **ShiftGuard → Findings**, pide una excepción de uno **medio** | Se abre un pull request en `shiftguard-config` con un solo archivo         |
+| 3   | Quien pide       | Aprueba su propio pull request en Repos                           | No se completa: su voto no cuenta                                          |
+| 4   | Seguridad        | Lo aprueba en **Exceptions**                                      | Se completa solo, con _squash_                                             |
+| 5   | Quien pide       | Ejecuta el pipeline otra vez                                      | `Suppressed: 1`                                                            |
+| 6   | Quien pide       | Pide otra, de un hallazgo **alto**. Seguridad la aprueba          | Sigue abierta: falta el dueño del riesgo                                   |
+| 7   | Dueño del riesgo | La aprueba. Se ejecuta el pipeline                                | `Suppressed: 2`, y uno menos en `Blocking`                                 |
+| 8   | Quien pide       | Revoca la primera, y seguridad lo aprueba                         | En el siguiente escaneo, `Suppressed: 1`                                   |
+| 9   | Quien pide       | Quita `resources` y `uses` del YAML y ejecuta                     | Falla y dice qué permiso falta, o funciona si la organización no lo limita |
+
+Si algo sale distinto, guarda el log del paso ShiftGuard y el enlace al pull request.
+
 ## Fuentes
 
 - [Políticas de rama](https://learn.microsoft.com/azure/devops/repos/git/branch-policies)

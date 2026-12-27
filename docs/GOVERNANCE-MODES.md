@@ -144,6 +144,28 @@ The official documentation does not make it fully clear. The last column says wh
 | Does a single call create the branch and the file, and fail if it already exists? | The branch would have to be created first; today the extension depends on this case                                       |
 | Can Governance put its entries in the section of the other extension?             | It goes back to _Repos_, and the menu of the views still links them ([ADR 0014](adr/0014-one-section-in-azure-devops.md)) |
 
+### The test, step by step
+
+It needs three accounts with a Basic license: who asks, security and risk owner. Use a test project.
+
+1. Follow the [setup](#setup-without-cloud). In **Setup**, the four protections must be green.
+2. Copy `demo/` to a new repository of the project and create a pipeline with [`azure-pipelines.governance.yml`](../demo/azure-pipelines.governance.yml).
+3. Do these tests in order, each with the account it says:
+
+| #   | Who        | What they do                                                            | What must happen                                                                              |
+| --- | ---------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 1   | Who asks   | Runs the pipeline                                                       | It fails because of the findings, not of permissions. The log says `Suppressed: 0`            |
+| 2   | Who asks   | In **ShiftGuard → Findings**, asks for an exception of a **medium** one | A pull request opens in `shiftguard-config` with a single file                                |
+| 3   | Who asks   | Approves their own pull request in Repos                                | It does not complete: their vote does not count                                               |
+| 4   | Security   | Approves it in **Exceptions**                                           | It completes on its own, with _squash_                                                        |
+| 5   | Who asks   | Runs the pipeline again                                                 | `Suppressed: 1`                                                                               |
+| 6   | Who asks   | Asks for another, of a **high** finding. Security approves it           | Still open: the risk owner is missing                                                         |
+| 7   | Risk owner | Approves it. The pipeline runs                                          | `Suppressed: 2`, and one less in `Blocking`                                                   |
+| 8   | Who asks   | Revokes the first one, and security approves it                         | In the next scan, `Suppressed: 1`                                                             |
+| 9   | Who asks   | Removes `resources` and `uses` from the YAML and runs it                | It fails and says which permission is missing, or works if the organization does not limit it |
+
+If anything is different, keep the log of the ShiftGuard step and the link to the pull request.
+
 ## Sources
 
 - [Branch policies](https://learn.microsoft.com/azure/devops/repos/git/branch-policies)

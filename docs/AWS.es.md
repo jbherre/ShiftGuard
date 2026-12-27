@@ -34,7 +34,8 @@ flowchart LR
 | Lambda `audit`      | Copia cada cambio de la auditoría al bucket protegido                                     | Portal         |
 | S3 (auditoría)      | Copia con Object Lock: no se puede cambiar ni borrar durante un año                       | Portal         |
 | Lambda `registry`   | Publica en S3 las excepciones aprobadas, sin correos, para que las lea el pipeline        | Portal         |
-| CloudWatch Alarms   | Avisan si un registro no se copió o si alguien lo cambió                                  | Portal         |
+| CloudWatch Alarms   | Avisan si algo no se procesó, no se copió o alguien lo cambió                             | Ingesta/portal |
+| SNS y Budgets       | Envían por correo las alarmas y el aviso de gasto                                         | Opcional       |
 | Inspector           | Revisa imágenes de contenedor en ECR                                                      | Apagado        |
 
 `terraform apply` crea las dos partes. El portal necesita además el [paso 5](#5-publicar-el-portal).
@@ -217,7 +218,7 @@ Entre 1 y 2 USD al mes en una cuenta de demostración: 1 USD de la clave KMS y c
 
 Cada solicitud y cada decisión se guardan en la tabla `shiftguard-audit`. Una Lambda aparte copia cada cambio al bucket de la salida `audit_bucket`, al que la API no tiene acceso. Object Lock lo retiene 365 días (`audit_retention_days`) en modo _governance_: solo un administrador con un permiso especial puede quitarlo antes.
 
-Dos alarmas de CloudWatch deben estar siempre en verde. Todavía no envían correo, así que hay que mirarlas:
+Dos [alarmas](#alarmas-y-presupuesto) de CloudWatch deben estar siempre en verde:
 
 | Alarma                        | Qué significa                      | Qué hacer                                                                                                                           |
 | ----------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -230,6 +231,19 @@ Otras dos vigilan las excepciones que lee el pipeline:
 | --------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `shiftguard-registry-not-updated` | Un cambio no se publicó tras los reintentos | Corregir la causa pronto: puede ser una revocación que el pipeline todavía no conoce             |
 | `shiftguard-registry-refused`     | Un evento no se entendió y se saltó         | Buscar el motivo en `/aws/lambda/shiftguard-registry` y comparar la solicitud con su publicación |
+
+Y una, los reportes:
+
+| Alarma                     | Qué significa                                | Qué hacer                                                                                                                            |
+| -------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `shiftguard-ingest-failed` | Un reporte no se procesó tras los reintentos | Buscar la causa en `/aws/lambda/shiftguard-ingest`, corregirla y vaciar la cola. El siguiente build de ese pipeline pone todo al día |
+
+### Alarmas y presupuesto
+
+Pon `alert_email` en `terraform.tfvars` y aplica. AWS envía un correo a esa dirección: **hasta que abras su enlace no llega ninguna alarma**. Sin `alert_email` no hay avisos ni presupuesto, y hay que mirar las alarmas en CloudWatch.
+
+- Llega un correo cuando una alarma se activa. No se repite mientras siga activa, así que vacía su cola al corregir la causa.
+- El presupuesto cubre **toda la cuenta**, no solo ShiftGuard. Avisa al pasar el 80 % de `monthly_budget_usd` (10 USD por defecto) o si AWS prevé que el mes lo supere. No detiene nada.
 
 ### Volver a publicar las excepciones
 
