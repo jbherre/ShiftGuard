@@ -88,6 +88,16 @@ variable "alert_email" {
   }
 }
 
+variable "notice_sender" {
+  description = "Address that writes to people about their expiring exceptions, with Amazon SES. Empty: no warnings. The address must confirm it."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.notice_sender == "" || can(regex("^[^@\\s]+@[^@\\s]+[.][^@\\s]+$", var.notice_sender))
+    error_message = "notice_sender must be one email address, or empty."
+  }
+}
+
 variable "monthly_budget_usd" {
   description = "Warns by email when the month passes 80 % of this, or is forecast to pass it. It covers the whole account."
   type        = number

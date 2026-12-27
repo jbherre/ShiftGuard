@@ -157,6 +157,8 @@ Never in the repository that they are about: whoever writes the code could appro
 | Expired / suspended / revoked            | Requester + approvers                | Same                             |
 | Quarterly review                         | `RiskOwner`                          | Email with summary               |
 
+Of this table, the warnings at 14, 7 and 1 days and the one for "expired" already work, by email ([how to turn them on](../AWS.md#expiry-warnings)). The ticket owner does not get them: it is a name, not an address. The rest is pending.
+
 Messages do not include sensitive details of the finding: only the ID and a link to the portal (which requires login).
 
 ## 9. Metrics (KPIs in the portal)

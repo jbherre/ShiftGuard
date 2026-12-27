@@ -106,3 +106,18 @@ module "identity" {
   portal_origin    = module.portal.origin
   config_parameter = "/shiftguard/portal"
 }
+
+# Without a sender there is nobody to write as, so nothing is created.
+module "scheduler" {
+  count               = var.notice_sender == "" ? 0 : 1
+  source              = "./modules/scheduler"
+  account_id          = var.account_id
+  region              = var.region
+  bundle_dir          = "${path.root}/../services/scheduler/dist"
+  sender              = var.notice_sender
+  portal_origin       = module.portal.origin
+  requests_table_name = module.storage.requests_table_name
+  requests_table_arn  = module.storage.requests_table_arn
+  kms_key_arn         = module.storage.kms_key_arn
+  alerts_topic_arn    = module.alerts.topic_arn
+}

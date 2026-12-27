@@ -285,7 +285,7 @@ En ambos casos se actúa **con la identidad del usuario**: ShiftGuard nunca tien
 | `api-bff`               | IAM                           | DynamoDB CRUD en sus tablas; `audit` solo `PutItem`; `kms:Decrypt/Encrypt`                                   | Rol de ejecución                                                             |
 | `api-bff` → Entra       | App registration confidencial | OBO hacia Azure DevOps                                                                                       | Federated credential (preferido) o certificado en Secrets Manager            |
 | `ingest`                | IAM                           | `s3:GetObject` en reportes; DynamoDB escritura; `securityhub:BatchImportFindings`; `inspector2:ListFindings` | Rol de ejecución                                                             |
-| `scheduler`             | IAM                           | DynamoDB lectura/actualización de excepciones; `ses:SendEmail`                                               | Rol de ejecución                                                             |
+| `scheduler`             | IAM                           | DynamoDB lectura de solicitudes y su tabla de avisos; `ses:SendEmail` solo con el remitente                  | Rol de ejecución                                                             |
 
 ### Matriz de roles del portal
 

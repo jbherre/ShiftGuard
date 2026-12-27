@@ -58,14 +58,14 @@ Shared by the portal, the build tab and the hub.
 
 | Service                         | Use                                                        |
 | ------------------------------- | ---------------------------------------------------------- |
-| AWS Lambda (`nodejs24.x`)       | `ingest` and `api`; `scheduler` in delivery 4c             |
+| AWS Lambda (`nodejs24.x`)       | `ingest`, `api`, `audit`, `registry` and `scheduler`       |
 | Cognito                         | Portal users, MFA and roles                                |
 | DynamoDB (on-demand)            | Scans, findings, pipelines and sessions                    |
 | S3                              | SARIF reports, portal static files, Terraform state        |
 | CloudFront (+ optional WAF)     | Portal entry point, security headers                       |
 | KMS                             | Encryption of reports and tables                           |
-| EventBridge Scheduler           | Expirations, KEV/EPSS revalidation, notices                |
-| SES / Teams webhook             | Notifications                                              |
+| EventBridge Scheduler           | Daily expiry warnings; later, KEV/EPSS                     |
+| SES                             | Expiry emails                                              |
 | Security Hub (ASFF)             | Centralized findings + audit of the account itself (FSBP)  |
 | Amazon Inspector + ECR          | Container image vulnerabilities                            |
 | IAM OIDC provider               | Pipeline → AWS without keys (workload identity federation) |

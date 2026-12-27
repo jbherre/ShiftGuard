@@ -157,6 +157,8 @@ Nunca en el repositorio al que se refieren: quien escribe el código podría apr
 | Vencida / suspendida / revocada            | Solicitante + aprobadores             | Igual                             |
 | Revisión trimestral                        | `RiskOwner`                           | Correo con resumen                |
 
+De esta tabla ya funcionan, por correo, los avisos de 14, 7 y 1 días y el de "vencida" ([cómo activarlos](../AWS.es.md#avisos-de-vencimiento)). El dueño del ticket no los recibe: es un nombre, no una dirección. Lo demás está pendiente.
+
 Los mensajes no incluyen detalles sensibles del hallazgo: solo el ID y un enlace al portal (que exige login).
 
 ## 9. Métricas (KPIs en el portal)

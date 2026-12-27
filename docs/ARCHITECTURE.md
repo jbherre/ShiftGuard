@@ -285,7 +285,7 @@ In both cases it acts **with the user's identity**: ShiftGuard never has more pe
 | `api-bff`           | IAM                            | DynamoDB CRUD on its tables; `audit` only `PutItem`; `kms:Decrypt/Encrypt`                              | Execution role                                                                |
 | `api-bff` → Entra   | Confidential app registration  | OBO to Azure DevOps                                                                                     | Federated credential (preferred) or certificate in Secrets Manager            |
 | `ingest`            | IAM                            | `s3:GetObject` on reports; DynamoDB write; `securityhub:BatchImportFindings`; `inspector2:ListFindings` | Execution role                                                                |
-| `scheduler`         | IAM                            | DynamoDB read/update of exceptions; `ses:SendEmail`                                                     | Execution role                                                                |
+| `scheduler`         | IAM                            | DynamoDB read of requests and its own table of notices; `ses:SendEmail` only as the sender              | Execution role                                                                |
 
 ### Portal role matrix
 
