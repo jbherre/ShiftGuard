@@ -250,13 +250,20 @@ Pon `alert_email` en `terraform.tfvars` y aplica. AWS envía un correo a esa dir
 
 Una vez al día, a las 13:00 UTC, la Lambda `shiftguard-scheduler` escribe a quien pidió cada excepción cuando faltan 14, 7 y 1 días, y cuando vence. En ese último caso escribe también a quienes la aprobaron. El correo solo lleva el número, la fecha y el enlace al portal, y cada persona recibe uno con todas sus excepciones.
 
+También avisa, una sola vez, a quien pidió la excepción y a quienes la aprobaron cuando la vulnerabilidad que cubre es especialmente peligrosa:
+
+- **CISA KEV:** alguien ya la está explotando.
+- **EPSS:** la probabilidad de que la exploten en los próximos 30 días llega al 10 %.
+
+La excepción **sigue vigente**: una persona la revisa y, si hace falta, la revoca en el portal. La Lambda descarga las listas públicas completas, así que nadie de fuera sabe qué vulnerabilidades ha aceptado la empresa. El aviso solo cubre hallazgos con número CVE.
+
 1. Pon `notice_sender` en `terraform.tfvars` y aplica. Sin él no se crea nada de esto.
 2. Abre el enlace que AWS envía a esa dirección.
 3. Una cuenta nueva está en el _sandbox_ de SES: **solo puede escribir a direcciones verificadas**. Para probar, verifica también la de quien recibe. Para usarlo con todo el equipo, pide el acceso a producción en la consola de SES.
 
 Usa una dirección de un dominio tuyo, verificado en SES con DKIM. Con una de Gmail u otro proveedor, muchos de estos correos acabarán como spam.
 
-Si `shiftguard-scheduler-failed` se activa, alguien no recibió su aviso: busca `notice not sent` en `/aws/lambda/shiftguard-scheduler`. Al día siguiente se vuelve a intentar solo con quien faltó, durante tres días. ShiftGuard no se entera de los correos que rebotan después de enviados. Para probarlo sin esperar:
+Si `shiftguard-scheduler-failed` se activa, busca la causa en `/aws/lambda/shiftguard-scheduler`: `notice not sent` si alguien no recibió su aviso, `threat list not read` si no se pudo leer KEV o EPSS. Al día siguiente se vuelve a intentar solo lo que faltó; los avisos de fecha, durante tres días. ShiftGuard no se entera de los correos que rebotan después de enviados. Para probarlo sin esperar:
 
 ```bash
 aws lambda invoke --function-name shiftguard-scheduler /dev/stdout

@@ -4,7 +4,7 @@
 
 > Una excepción **no es un "ignorar"**: es una **aceptación formal de riesgo**, limitada en alcance y en tiempo, aprobada por quien tiene autoridad para aceptar ese riesgo y auditada de punta a punta.
 
-> **Construido (entrega 4b):** solicitud por hallazgo, aprobación en uno o dos niveles, cambios, rechazo, retiro, revocación, renovaciones y auditoría. La tarea comprueba las aprobaciones desde la versión 1.6 ([ADR 0013](../adr/0013-governance-modes.es.md)). **Pendiente:** avisos, KEV/EPSS y métricas. Donde este documento y el [ADR 0012](../adr/0012-request-engine.es.md) difieran, manda el ADR.
+> **Construido (entrega 4b):** solicitud por hallazgo, aprobación en uno o dos niveles, cambios, rechazo, retiro, revocación, renovaciones y auditoría. La tarea comprueba las aprobaciones desde la versión 1.6 ([ADR 0013](../adr/0013-governance-modes.es.md)). **Construido (4c):** avisos de vencimiento y de KEV/EPSS por correo. **Pendiente:** avisos de cada decisión, suspensión automática, los límites KEV del §4 y métricas. Donde este documento y el [ADR 0012](../adr/0012-request-engine.es.md) difieran, manda el ADR.
 
 ## 1. Marcos de referencia
 
@@ -157,7 +157,7 @@ Nunca en el repositorio al que se refieren: quien escribe el código podría apr
 | Vencida / suspendida / revocada            | Solicitante + aprobadores             | Igual                             |
 | Revisión trimestral                        | `RiskOwner`                           | Correo con resumen                |
 
-De esta tabla ya funcionan, por correo, los avisos de 14, 7 y 1 días y el de "vencida" ([cómo activarlos](../AWS.es.md#avisos-de-vencimiento)). El dueño del ticket no los recibe: es un nombre, no una dirección. Lo demás está pendiente.
+De esta tabla ya funcionan, por correo, los avisos de 14, 7 y 1 días y el de "vencida" ([cómo activarlos](../AWS.es.md#avisos-de-vencimiento)). También llega uno cuando la vulnerabilidad entra en CISA KEV o su EPSS alcanza el 10 %, pero la excepción **no se suspende sola**: decide una persona. El dueño del ticket no los recibe: es un nombre, no una dirección. Lo demás está pendiente.
 
 Los mensajes no incluyen detalles sensibles del hallazgo: solo el ID y un enlace al portal (que exige login).
 

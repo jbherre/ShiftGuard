@@ -1,4 +1,5 @@
 // Which exceptions deserve an email today, and to whom (docs/security/exception-management.md §8).
+import type { Threat } from './threats.js';
 import { daysUntil, type ExceptionRequest } from '@shiftguard/core/requests';
 
 /** Days left at which people are warned. -1: it expired, and the finding blocks again. */
@@ -13,6 +14,8 @@ export interface Notice {
   requestId: string;
   expires: string;
   daysLeft: number;
+  /** It is not about the date: the vulnerability became more dangerous. */
+  threat?: Threat;
 }
 
 export interface Mail {
@@ -32,65 +35,104 @@ function milestoneOf(request: ExceptionRequest, now: Date): number | undefined {
   return milestone;
 }
 
+/** The vulnerability that an exception which still applies covers, if it is one. */
+export function cveOf(request: ExceptionRequest, now: Date): string | undefined {
+  if (request.state !== 'approved' || daysUntil(request.draft.expires, now) < 0) return undefined;
+  return /^CVE-\d{4}-\d{4,}$/.test(request.target.ruleId) ? request.target.ruleId : undefined;
+}
+
 /** One email per person, with all their exceptions. */
-export function mailsFor(requests: readonly ExceptionRequest[], now: Date): Mail[] {
+export function mailsFor(
+  requests: readonly ExceptionRequest[],
+  now: Date,
+  threats: ReadonlyMap<string, Threat> = new Map(),
+): Mail[] {
   const renewed = new Set(requests.filter((r) => r.state === 'approved').map((r) => r.renews));
   const mails = new Map<string, Mail>();
   for (const request of requests) {
     if (request.state !== 'approved' || renewed.has(request.id)) continue;
+    const { id, requester, approvals, draft } = request;
+    const add = (people: ExceptionRequest['requester'][], what: string, threat?: Threat) => {
+      for (const { subject, email } of new Map(people.map((p) => [p.subject, p])).values()) {
+        const mail = mails.get(subject) ?? { to: email, notices: [] };
+        mail.notices.push({
+          key: `${id}#${what}#${subject}`,
+          requestId: id,
+          expires: draft.expires,
+          daysLeft: daysUntil(draft.expires, now),
+          ...(threat === undefined ? {} : { threat }),
+        });
+        mails.set(subject, mail);
+      }
+    };
+    const threat = threats.get(cveOf(request, now) ?? '');
+    // Who approved it is who can revoke it.
+    if (threat !== undefined) add([requester, ...approvals], threat, threat);
     const milestone = milestoneOf(request, now);
     if (milestone === undefined) continue;
-    const { id, requester, approvals, draft } = request;
     // Who accepted the risk learns that it ended.
-    const people = milestone < 0 ? [requester, ...approvals] : [requester];
-    for (const { subject, email } of new Map(people.map((p) => [p.subject, p])).values()) {
-      const mail = mails.get(subject) ?? { to: email, notices: [] };
-      mail.notices.push({
-        key: `${id}#${String(milestone)}#${subject}`,
-        requestId: id,
-        expires: draft.expires,
-        daysLeft: daysUntil(draft.expires, now),
-      });
-      mails.set(subject, mail);
-    }
+    add(milestone < 0 ? [requester, ...approvals] : [requester], String(milestone));
   }
   return [...mails.values()];
 }
 
-const when = (left: number): [string, string] => {
+const dateText = (left: number): [string, string] => {
   if (left < 0) return ['expired', 'venció'];
   if (left === 0) return ['expires today', 'vence hoy'];
   if (left === 1) return ['expires tomorrow', 'vence mañana'];
   return [`expires in ${String(left)} days`, `vence en ${String(left)} días`];
 };
+const THREAT_TEXT: Record<Threat, [string, string]> = {
+  kev: ['its vulnerability is being exploited', 'su vulnerabilidad se está explotando'],
+  epss: [
+    'its vulnerability is likely to be exploited',
+    'es probable que exploten su vulnerabilidad',
+  ],
+};
+const dateNote = (n: Notice): [string, string] =>
+  n.threat === undefined
+    ? [n.expires, n.expires]
+    : [`applies until ${n.expires}`, `vigente hasta ${n.expires}`];
+const says = ({ threat, daysLeft }: Notice) =>
+  threat === undefined ? dateText(daysLeft) : THREAT_TEXT[threat];
 
-/** Only the number and the date: the finding stays behind the login of the portal. */
+const ADVICE = {
+  threat: [
+    'According to CISA KEV or EPSS, attackers use an accepted vulnerability or will probably use it. The exception still applies: review it, and revoke it in the portal if it is no longer acceptable.',
+    'Según CISA KEV o EPSS, hay atacantes que usan una vulnerabilidad aceptada o es probable que la usen. La excepción sigue vigente: revísala y revócala en el portal si ya no es aceptable.',
+  ],
+  date: [
+    'After its last day, an exception stops applying and its finding can stop the build again. Fix it, or ask for a renewal in the portal.',
+    'Pasado su último día, una excepción deja de aplicarse y su hallazgo puede volver a detener el build. Corrígelo o pide una renovación en el portal.',
+  ],
+} as const;
+
+/** Only the number, the date and why: the finding stays behind the login of the portal. */
 export function textOf({ notices }: Mail, portal: string): { subject: string; body: string } {
-  const sorted = [...notices].sort((a, b) => a.daysLeft - b.daysLeft);
-  const lines = (language: 0 | 1) =>
-    sorted.map(
-      (n) =>
-        `- ${n.requestId}: ${when(n.daysLeft)[language]} (${n.expires})\n` +
-        `  ${portal}/request?id=${encodeURIComponent(n.requestId)}`,
-    );
-  const [first] = sorted;
+  const byDate = [...notices].sort((a, b) => a.daysLeft - b.daysLeft);
+  const groups = [
+    { advice: ADVICE.threat, notices: byDate.filter((n) => n.threat !== undefined) },
+    { advice: ADVICE.date, notices: byDate.filter((n) => n.threat === undefined) },
+  ].filter((g) => g.notices.length > 0);
+  const text = (language: 0 | 1) =>
+    groups
+      .map(({ advice, notices: some }) =>
+        [
+          advice[language],
+          '',
+          ...some.map(
+            (n) =>
+              `- ${n.requestId}: ${says(n)[language]} (${dateNote(n)[language]})\n` +
+              `  ${portal}/request?id=${encodeURIComponent(n.requestId)}`,
+          ),
+        ].join('\n'),
+      )
+      .join('\n\n');
+  const [first] = notices;
+  const ids = new Set(notices.map((n) => n.requestId)).size;
   const subject =
-    sorted.length === 1 && first !== undefined
-      ? `ShiftGuard: ${first.requestId} ${when(first.daysLeft).join(' / ')}`
-      : `ShiftGuard: ${String(sorted.length)} exceptions / excepciones`;
-  const body = [
-    'After its last day, an exception stops applying and its finding can stop the build again.',
-    'Fix it, or ask for a renewal in the portal.',
-    '',
-    ...lines(0),
-    '',
-    '---',
-    '',
-    'Pasado su último día, una excepción deja de aplicarse y su hallazgo puede volver a detener el build.',
-    'Corrígelo o pide una renovación en el portal.',
-    '',
-    ...lines(1),
-    '',
-  ].join('\n');
-  return { subject, body };
+    notices.length === 1 && first !== undefined
+      ? `ShiftGuard: ${first.requestId} ${says(first).join(' / ')}`
+      : `ShiftGuard: ${String(ids)} ${ids === 1 ? 'exception / excepción' : 'exceptions / excepciones'}`;
+  return { subject, body: `${text(0)}\n\n---\n\n${text(1)}\n` };
 }

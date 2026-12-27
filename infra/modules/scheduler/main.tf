@@ -1,4 +1,4 @@
-# Once a day, warns by email about the exceptions that are about to expire or have just expired.
+# Once a day, warns by email about the exceptions that expire or became more dangerous.
 variable "account_id" { type = string }
 variable "region" { type = string }
 variable "bundle_dir" { type = string }
@@ -120,7 +120,7 @@ resource "aws_lambda_function" "scheduler" {
   #checkov:skip=CKV_AWS_117:Only calls public AWS APIs; a VPC would add NAT cost and no protection
   #checkov:skip=CKV_AWS_272:Built and deployed by the same operator; code signing adds nothing yet
   function_name    = local.name
-  description      = "Warns by email about the ShiftGuard exceptions that expire"
+  description      = "Warns by email about the ShiftGuard exceptions that need a look"
   role             = aws_iam_role.scheduler.arn
   runtime          = "nodejs24.x"
   architectures    = ["arm64"]
@@ -128,8 +128,9 @@ resource "aws_lambda_function" "scheduler" {
   filename         = data.archive_file.bundle.output_path
   source_code_hash = data.archive_file.bundle.output_base64sha256
   timeout          = 300
-  memory_size      = 512
-  kms_key_arn      = var.kms_key_arn
+  # The EPSS list is unpacked in memory.
+  memory_size = 1024
+  kms_key_arn = var.kms_key_arn
 
   environment {
     variables = {
@@ -198,7 +199,7 @@ resource "aws_scheduler_schedule" "daily" {
 
 resource "aws_cloudwatch_metric_alarm" "failed" {
   alarm_name          = "${local.name}-failed"
-  alarm_description   = "Somebody was not warned that an exception expires."
+  alarm_description   = "Somebody was not warned about an exception, or KEV or EPSS could not be read."
   namespace           = "AWS/Lambda"
   metric_name         = "Errors"
   dimensions          = { FunctionName = aws_lambda_function.scheduler.function_name }
