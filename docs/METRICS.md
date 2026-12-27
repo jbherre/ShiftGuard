@@ -68,6 +68,8 @@
 | EXC-5 | Approval time             | From `Submitted` to decision                                          | p50 ≤ 2 business days                          |
 | EXC-6 | False positives per rule  | `false-positive` exceptions grouped by rule                           | The 5 rules with most FPs are reviewed monthly |
 
+The portal shows EXC-1, 2, 3, 5 and 6 in **Exceptions → Accepted risk** (`packages/core/src/requests/metrics.ts`). They are calculated on the spot from the requests, which keep their history, so the 90-day trend needs no daily copies. A renewed finding counts once, and it is as old as its first approval. Exceptions are grouped by repository, because it is not known yet which team owns each one. EXC-4 is pending.
+
 ### 2.6 Azure DevOps posture (Phase 5)
 
 | ID    | Metric                  | Formula                                                                         | Suggested target              |

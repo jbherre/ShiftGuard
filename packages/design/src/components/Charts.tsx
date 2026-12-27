@@ -59,6 +59,8 @@ export interface TrendPoint {
   counts: SeverityCounts;
 }
 
+type TrendLabel = 'trend.label' | 'risk.trendLabel';
+
 const CHART = { height: 280, left: 30, right: 6, top: 20, bottom: 26 };
 const CHARTED = ['critical', 'high', 'medium', 'low'] as const;
 const severe = (c: SeverityCounts) => c.critical + c.high;
@@ -74,7 +76,13 @@ function bar(x: number, y: number, w: number, h: number, end?: 'up' | 'down'): s
 }
 
 /** Findings on each side of the gate, per day. The same numbers are in the table view. */
-export function Trend(props: { points: readonly TrendPoint[]; title: string }): ReactElement {
+export function Trend(props: {
+  points: readonly TrendPoint[];
+  title: string;
+  /** What it counts, when it is not the findings of the gate. */
+  help?: string;
+  label?: TrendLabel;
+}): ReactElement {
   const { points } = props;
   const { t } = useTranslation();
   const [table, setTable] = useState(false);
@@ -94,9 +102,11 @@ export function Trend(props: { points: readonly TrendPoint[]; title: string }): 
           </button>
         )}
       </div>
-      <p className="muted sec-help">{t(points.length > 0 ? 'trend.help' : 'trend.empty')}</p>
+      <p className="muted sec-help">
+        {props.help ?? t(points.length > 0 ? 'trend.help' : 'trend.empty')}
+      </p>
       {points.length > 0 &&
-        (table ? <TrendTable points={points} /> : <TrendChart points={points} />)}
+        (table ? <TrendTable points={points} /> : <TrendChart points={points} label={props.label ?? 'trend.label'} />)}
     </section>
   );
 }
@@ -134,7 +144,7 @@ function TrendTable(props: { points: readonly TrendPoint[] }): ReactElement {
   );
 }
 
-function TrendChart(props: { points: readonly TrendPoint[] }): ReactElement {
+function TrendChart(props: { points: readonly TrendPoint[]; label: TrendLabel }): ReactElement {
   const { points } = props;
   const { t } = useTranslation();
   const format = useFormat();
@@ -173,7 +183,7 @@ function TrendChart(props: { points: readonly TrendPoint[] }): ReactElement {
           role="img"
           height={height}
           width={width}
-          aria-label={t('trend.label', {
+          aria-label={t(props.label, {
             from: format.date(first.day),
             to: format.date(last.day),
             a: severe(first.counts),

@@ -68,6 +68,8 @@
 | EXC-5 | Tiempo de aprobación       | Desde `Submitted` hasta decisión                                           | p50 ≤ 2 días hábiles                        |
 | EXC-6 | Falsos positivos por regla | Excepciones `false-positive` agrupadas por regla                           | Las 5 reglas con más FP se revisan cada mes |
 
+El portal muestra EXC-1, 2, 3, 5 y 6 en **Excepciones → Riesgo aceptado** (`packages/core/src/requests/metrics.ts`). Se calculan al momento a partir de las solicitudes, que conservan su historia, así que la tendencia de 90 días no necesita copias diarias. Un hallazgo renovado cuenta una vez y su antigüedad es la de la primera aprobación. Las excepciones se agrupan por repositorio, porque todavía no se sabe qué equipo es dueño de cada uno. EXC-4 está pendiente.
+
 ### 2.6 Postura de Azure DevOps (Fase 5)
 
 | ID    | Métrica                      | Fórmula                                                                                 | Meta sugerida               |

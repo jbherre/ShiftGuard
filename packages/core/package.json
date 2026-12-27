@@ -15,6 +15,7 @@
     "./severity": "./src/severity/severity.ts",
     "./roles": "./src/access/roles.ts",
     "./requests": "./src/requests/exception-request.ts",
+    "./accepted-risk": "./src/requests/metrics.ts",
     "./governance": "./src/governance/registry.ts"
   },
   "scripts": {

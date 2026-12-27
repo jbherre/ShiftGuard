@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { AcceptedRiskPage } from './pages/AcceptedRisk.js';
 import { AdminPage } from './pages/Admin.js';
 import { AuditPage } from './pages/Audit.js';
 import { FindingsPage } from './pages/Findings.js';
@@ -78,6 +79,11 @@ const requestNew = createRoute({
   component: RequestNewPage,
   validateSearch: askSearch,
 });
+const risk = createRoute({
+  getParentRoute: () => root,
+  path: '/accepted-risk',
+  component: AcceptedRiskPage,
+});
 const transfer = createRoute({
   getParentRoute: () => root,
   path: '/transfer',
@@ -90,7 +96,7 @@ const audit = createRoute({
 });
 const routeTree = root.addChildren([
   ...[overview, repositories, repository, pipeline, findings],
-  ...[requests, request, requestNew, transfer, audit, admin],
+  ...[requests, request, requestNew, risk, transfer, audit, admin],
 ]);
 
 export const createPortalRouter = () =>
