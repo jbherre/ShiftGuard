@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decide, submit, type Actor, type ExceptionRequest } from '@shiftguard/core/requests';
+import { gzipSync } from 'node:zlib';
+import { EPSS_URL, exploited, likely } from '../src/threats.js';
 import { mailsFor, textOf } from '../src/notices.js';
 import { sendNotices, type Ports } from '../src/send.js';
 
@@ -23,7 +25,12 @@ function approved(
 ): ExceptionRequest {
   const target = {
     ...{ repository: 'acme/Shop/web', pipeline: 'acme/Shop/7', fingerprint: 'a'.repeat(32) },
-    ...{ tool: 'trivy', ruleId: 'CVE-1', title: 'A secret title', severity: 'low' as const },
+    ...{
+      tool: 'trivy',
+      ruleId: 'CVE-2021-1111',
+      title: 'A secret title',
+      severity: 'low' as const,
+    },
   };
   const draft = {
     type: 'false-positive' as const,
@@ -42,6 +49,11 @@ function approved(
 
 const daysLeft = (requests: ExceptionRequest[], day: string) =>
   mailsFor(requests, at(day)).map((m) => [m.to, ...m.notices.map((n) => n.daysLeft)]);
+
+const kev = (...ids: string[]) =>
+  Buffer.from(JSON.stringify({ vulnerabilities: ids.map((cveID) => ({ cveID })) }));
+const epss = (...rows: string[]) =>
+  gzipSync(['#model_version:v1,score_date:2027-01-01', 'cve,epss,percentile', ...rows].join('\n'));
 
 describe('mailsFor', () => {
   const one = [approved('EXC-2026-0001')];
@@ -102,7 +114,7 @@ describe('textOf', () => {
     expect(body).toContain('EXC-2026-0002: expires tomorrow (2027-01-25)');
     expect(body).toContain('EXC-2026-0001: vence en 7 días (2027-01-31)');
     expect(body).toContain(`${PORTAL}/request?id=EXC-2026-0001`);
-    expect(body).not.toMatch(/CVE-1|secret title|acme/);
+    expect(body).not.toMatch(/CVE-|secret title|acme/);
   });
   it.each([
     [-1, 'expired / venció'],
@@ -115,17 +127,54 @@ describe('textOf', () => {
   });
 });
 
+describe('threat lists', () => {
+  const ours = new Set(['CVE-2021-1111', 'CVE-2021-2222']);
+  it('reads them', () => {
+    expect(exploited(kev('CVE-2020-0001', 'CVE-2021-2222').toString(), ours)).toEqual([
+      'CVE-2021-2222',
+    ]);
+    expect(
+      likely(epss('CVE-2020-0001,0.9,1', 'CVE-2021-1111,0.1,0.9', 'CVE-2021-2222,0.09,0.8'), ours),
+    ).toEqual(['CVE-2021-1111']);
+  });
+  it('an empty list or another format is a failure, not good news', () => {
+    expect(() => exploited(kev().toString(), ours)).toThrow();
+    expect(() => likely(epss(), ours)).toThrow('Unknown EPSS format');
+    expect(() => likely(gzipSync('<html>'), ours)).toThrow('Unknown EPSS format');
+  });
+  it('the email puts them first, without the name of the vulnerability', () => {
+    const [mail] = mailsFor(
+      [approved('EXC-2026-0001')],
+      at('2027-01-24'),
+      new Map([['CVE-2021-1111', 'kev']]),
+    );
+    if (mail === undefined) throw new Error('No mail');
+    const { subject, body } = textOf(mail, PORTAL);
+    expect(subject).toBe('ShiftGuard: 1 exception / excepción');
+    expect(body).toContain(
+      'EXC-2026-0001: its vulnerability is being exploited (applies until 2027-01-31)',
+    );
+    expect(body.indexOf('exploited')).toBeLessThan(body.indexOf('expires in 7 days'));
+    expect(body).not.toContain('CVE-');
+  });
+});
+
 describe('sendNotices', () => {
   function world(requests: ExceptionRequest[]) {
     const kept = new Set<string>();
     const mails: string[] = [];
     const logs: unknown[] = [];
     const broken = new Set<string>();
+    const lists = { kev: kev('CVE-2020-0001'), epss: epss('CVE-2020-0001,0.9,1'), down: false };
     const ports: Ports = {
       requests: () => Promise.resolve(requests),
       sent: (keys) => Promise.resolve(new Set(keys.filter((k) => kept.has(k)))),
-      remember: (keys) => {
-        for (const key of keys) kept.add(key);
+      download: (url) =>
+        lists.down
+          ? Promise.reject(new Error('HTTP 503'))
+          : Promise.resolve(url === EPSS_URL ? lists.epss : lists.kev),
+      remember: (notices) => {
+        for (const { key } of notices) kept.add(key);
         return Promise.resolve();
       },
       send: (to) => {
@@ -135,7 +184,7 @@ describe('sendNotices', () => {
       },
       log: (level, message, fields) => logs.push({ level, message, ...fields }),
     };
-    return { ports, mails, logs, broken };
+    return { ports, mails, logs, broken, lists };
   }
 
   it('sends each notice once', async () => {
@@ -145,6 +194,35 @@ describe('sendNotices', () => {
     expect(mails).toEqual(['dev@example.test']);
     await sendNotices(ports, PORTAL, at('2027-01-30'));
     expect(mails).toHaveLength(2);
+  });
+
+  it('tells once, to whoever asked and whoever approved, that a vulnerability got worse', async () => {
+    const { ports, mails, lists } = world([approved('EXC-2026-0001')]);
+    await sendNotices(ports, PORTAL, at('2026-12-10'));
+    expect(mails).toEqual([]);
+    lists.epss = epss('CVE-2021-1111,0.2,0.9');
+    await sendNotices(ports, PORTAL, at('2026-12-11'));
+    expect(mails).toEqual(['dev@example.test', 'sec@example.test']);
+    await sendNotices(ports, PORTAL, at('2026-12-12'));
+    expect(mails).toHaveLength(2);
+    lists.kev = kev('CVE-2021-1111');
+    await sendNotices(ports, PORTAL, at('2026-12-13'));
+    await sendNotices(ports, PORTAL, at('2026-12-14'));
+    expect(mails).toHaveLength(4);
+  });
+
+  it('says nothing about threats once it expired', async () => {
+    const { ports, mails, lists } = world([approved('EXC-2026-0001')]);
+    lists.kev = kev('CVE-2021-1111');
+    await sendNotices(ports, PORTAL, at('2027-02-10'));
+    expect(mails).toEqual([]);
+  });
+
+  it('still warns about the dates when the lists cannot be read, and fails', async () => {
+    const { ports, mails, lists } = world([approved('EXC-2026-0001')]);
+    lists.down = true;
+    await expect(sendNotices(ports, PORTAL, at('2027-01-24'))).rejects.toThrow('2 lists');
+    expect(mails).toEqual(['dev@example.test']);
   });
 
   it('one address that fails does not stop the others, and only it is tried again', async () => {

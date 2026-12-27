@@ -20,7 +20,8 @@ const REQUESTS_TABLE = env('REQUESTS_TABLE');
 const NOTICES_TABLE = env('NOTICES_TABLE');
 const PORTAL_ORIGIN = env('PORTAL_ORIGIN');
 const SENDER = env('SENDER');
-const KEEP_SECONDS = 30 * 86_400;
+/** After the exception ends, there is nothing left to repeat. */
+const KEEP_MS = 30 * 86_400_000;
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const ses = new SESv2Client({});
@@ -49,12 +50,17 @@ const ports: Ports = {
     );
     return new Set(keys.filter((_, i) => items[i]?.Item !== undefined));
   },
-  async remember(keys) {
-    const expiresAt = Math.floor(Date.now() / 1000) + KEEP_SECONDS;
+  async download(url) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+    if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
+    return new Uint8Array(await response.arrayBuffer());
+  },
+  async remember(notices) {
     await Promise.all(
-      keys.map((id) =>
-        db.send(new PutCommand({ TableName: NOTICES_TABLE, Item: { id, expiresAt } })),
-      ),
+      notices.map(({ key, expires }) => {
+        const expiresAt = Math.floor((Date.parse(expires) + KEEP_MS) / 1000);
+        return db.send(new PutCommand({ TableName: NOTICES_TABLE, Item: { id: key, expiresAt } }));
+      }),
     );
   },
   async send(to, subject, body) {

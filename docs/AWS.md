@@ -250,13 +250,20 @@ Set `alert_email` in `terraform.tfvars` and apply. AWS sends an email to that ad
 
 Once a day, at 13:00 UTC, the `shiftguard-scheduler` Lambda writes to whoever asked for each exception when 14, 7 and 1 days are left, and when it expires. In that last case it also writes to those who approved it. The email only has the number, the date and the link to the portal, and each person gets one with all their exceptions.
 
+It also warns, once, whoever asked for the exception and those who approved it when the vulnerability it covers is especially dangerous:
+
+- **CISA KEV:** somebody is already exploiting it.
+- **EPSS:** the probability of it being exploited in the next 30 days reaches 10 %.
+
+The exception **still applies**: a person reviews it and, if needed, revokes it in the portal. The Lambda downloads the whole public lists, so nobody outside learns which vulnerabilities the company has accepted. The warning only covers findings with a CVE number.
+
 1. Set `notice_sender` in `terraform.tfvars` and apply. Without it, none of this is created.
 2. Open the link that AWS sends to that address.
 3. A new account is in the SES sandbox: **it can only write to verified addresses**. To try it, verify the address that receives too. To use it with the whole team, ask for production access in the SES console.
 
 Use an address of a domain of yours, verified in SES with DKIM. With one from Gmail or another provider, many of these emails will end up as spam.
 
-If `shiftguard-scheduler-failed` goes off, somebody did not get their warning: look for `notice not sent` in `/aws/lambda/shiftguard-scheduler`. The next day it tries again only with whoever was missing, for three days. ShiftGuard does not learn about emails that bounce after being sent. To try it without waiting:
+If `shiftguard-scheduler-failed` goes off, look for the cause in `/aws/lambda/shiftguard-scheduler`: `notice not sent` if somebody did not get their warning, `threat list not read` if KEV or EPSS could not be read. The next day it tries again only what was missing; the warnings about dates, for three days. ShiftGuard does not learn about emails that bounce after being sent. To try it without waiting:
 
 ```bash
 aws lambda invoke --function-name shiftguard-scheduler /dev/stdout

@@ -2,7 +2,7 @@
   "name": "@shiftguard/scheduler",
   "version": "0.1.0",
   "private": true,
-  "description": "AWS Lambda: once a day, warns by email about the exceptions that are about to expire.",
+  "description": "AWS Lambda: once a day, warns by email about the exceptions that expire or became more dangerous.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -13,7 +13,8 @@
     "@aws-sdk/client-dynamodb": "3.1195.0",
     "@aws-sdk/client-sesv2": "3.1195.0",
     "@aws-sdk/lib-dynamodb": "3.1195.0",
-    "@shiftguard/core": "0.1.0"
+    "@shiftguard/core": "0.1.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
