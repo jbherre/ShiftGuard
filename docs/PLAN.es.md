@@ -171,7 +171,7 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 
 - **4a:** construido, probado y desplegado en una cuenta de prueba. OWASP ZAP pasa en local, sin hallazgos altos ni medios (escaneo activo de la API, sin sesión y con dos roles, 2026-12-27). Falta repetirlo contra el portal desplegado y comprobar el login con un usuario real.
 - **4b:** construido y probado. Las excepciones salen solo de un registro central ([ADR 0015](adr/0015-central-exceptions.es.md)): el portal o, sin nube, la extensión ShiftGuard Governance ([ADR 0013](adr/0013-governance-modes.es.md)). Falta [comprobar Governance en una organización real](GOVERNANCE-MODES.es.md#7-lo-que-hay-que-comprobar-en-una-organización-real).
-- **4c:** empezada. Las alarmas de AWS y el presupuesto avisan por correo, y las excepciones avisan a sus responsables antes de vencer y cuando KEV o EPSS indican más peligro (sin probar en una cuenta real). Faltan los avisos de cada decisión, la suspensión automática y los KPIs.
+- **4c:** empezada. Las alarmas de AWS y el presupuesto avisan por correo, y las excepciones avisan a sus responsables antes de vencer y cuando KEV o EPSS indican más peligro (sin probar en una cuenta real). También llega un correo cuando una solicitud espera a alguien o se decide. Faltan la suspensión automática y los KPIs.
 
 ### Fase 5 — ShiftGuard Posture + Blueprints (seguridad de Azure DevOps)
 

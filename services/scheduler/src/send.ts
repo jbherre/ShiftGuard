@@ -1,9 +1,11 @@
 import type { ExceptionRequest } from '@shiftguard/core/requests';
-import { cveOf, mailsFor, textOf, type Notice } from './notices.js';
+import { decisionMails, someoneMustDecide, type Approver } from './decisions.js';
+import { cveOf, mailsFor, textOf, type Mail, type Notice } from './notices.js';
 import { EPSS_URL, KEV_URL, exploited, likely, type Threat } from './threats.js';
 
 export interface Ports {
   requests(): Promise<ExceptionRequest[]>;
+  approvers(): Promise<Approver[]>;
   /** The keys, among these, of the notices already sent. */
   sent(keys: readonly string[]): Promise<ReadonlySet<string>>;
   remember(notices: readonly Notice[]): Promise<void>;
@@ -41,13 +43,11 @@ async function threatsOf(ports: Ports, requests: readonly ExceptionRequest[], no
   return { threats, failed };
 }
 
-/** Safe to repeat: it only sends what is missing. Fails at the end if anything was left out. */
-export async function sendNotices(ports: Ports, portal: string, now: Date): Promise<void> {
+/** Safe to repeat: it only sends what is missing. Returns how many emails failed. */
+async function deliver(ports: Ports, portal: string, mails: readonly Mail[]): Promise<number> {
   let emails = 0;
   let failed = 0;
-  const requests = await ports.requests();
-  const lists = await threatsOf(ports, requests, now);
-  for (const mail of mailsFor(requests, now, lists.threats)) {
+  for (const mail of mails) {
     const ids = mail.notices.map((n) => n.requestId);
     try {
       const sent = await ports.sent(mail.notices.map((n) => n.key));
@@ -68,6 +68,22 @@ export async function sendNotices(ports: Ports, portal: string, now: Date): Prom
     }
   }
   ports.log('info', 'notices sent', { emails, failed });
+  return failed;
+}
+
+/** Every few minutes: requests that wait for somebody, and their answers. */
+export async function sendDecisions(ports: Ports, portal: string, now: Date): Promise<void> {
+  const requests = await ports.requests();
+  const approvers = someoneMustDecide(requests, now) ? await ports.approvers() : [];
+  const failed = await deliver(ports, portal, decisionMails(requests, approvers, now));
+  if (failed > 0) throw new Error(`${String(failed)} emails were not sent`);
+}
+
+/** Once a day: dates and threats. Fails at the end if anything was left out. */
+export async function sendNotices(ports: Ports, portal: string, now: Date): Promise<void> {
+  const requests = await ports.requests();
+  const lists = await threatsOf(ports, requests, now);
+  const failed = await deliver(ports, portal, mailsFor(requests, now, lists.threats));
   if (failed + lists.failed > 0) {
     throw new Error(
       `${String(failed)} emails were not sent and ${String(lists.failed)} lists were not read`,

@@ -246,9 +246,21 @@ Set `alert_email` in `terraform.tfvars` and apply. AWS sends an email to that ad
 - An email arrives when an alarm goes off. It is not repeated while it stays on, so empty its queue when you fix the cause.
 - The budget covers **the whole account**, not only ShiftGuard. It warns past 80 % of `monthly_budget_usd` (10 USD by default) or when AWS forecasts that the month will exceed it. It stops nothing.
 
-### Expiry warnings
+### Exception emails
 
-Once a day, at 13:00 UTC, the `shiftguard-scheduler` Lambda writes to whoever asked for each exception when 14, 7 and 1 days are left, and when it expires. In that last case it also writes to those who approved it. The email only has the number, the date and the link to the portal, and each person gets one with all their exceptions.
+The `shiftguard-scheduler` Lambda writes to people about the exception requests.
+
+**Every 10 minutes**, when a request changes:
+
+| What happened                       | To whom                                                                     |
+| ----------------------------------- | --------------------------------------------------------------------------- |
+| It waits for a decision             | Those who can take it, by their role. Never whoever asked for the exception |
+| Needs changes, approved or rejected | Whoever asked for it                                                        |
+| Revoked                             | Whoever asked for it and those who approved it                              |
+
+If it changes twice in that time, only the last change is told. Changes older than three days are not told, so turning it on does not send old news.
+
+**Once a day**, at 13:00 UTC, it writes to whoever asked for each exception when 14, 7 and 1 days are left, and when it expires. In that last case it also writes to those who approved it. The email only has the number, the date and the link to the portal, and each person gets one with all their exceptions.
 
 It also warns, once, whoever asked for the exception and those who approved it when the vulnerability it covers is especially dangerous:
 
@@ -263,10 +275,11 @@ The exception **still applies**: a person reviews it and, if needed, revokes it 
 
 Use an address of a domain of yours, verified in SES with DKIM. With one from Gmail or another provider, many of these emails will end up as spam.
 
-If `shiftguard-scheduler-failed` goes off, look for the cause in `/aws/lambda/shiftguard-scheduler`: `notice not sent` if somebody did not get their warning, `threat list not read` if KEV or EPSS could not be read. The next day it tries again only what was missing; the warnings about dates, for three days. ShiftGuard does not learn about emails that bounce after being sent. To try it without waiting:
+If `shiftguard-scheduler-failed` goes off, look for the cause in `/aws/lambda/shiftguard-scheduler`: `notice not sent` if somebody did not get their warning, `threat list not read` if KEV or EPSS could not be read. The next run tries again only what was missing; the warnings about dates and decisions, for three days. ShiftGuard does not learn about emails that bounce after being sent. To try it without waiting:
 
 ```bash
 aws lambda invoke --function-name shiftguard-scheduler /dev/stdout
+aws lambda invoke --function-name shiftguard-scheduler --cli-binary-format raw-in-base64-out --payload '{"job":"decisions"}' /dev/stdout
 ```
 
 ### Publish the exceptions again

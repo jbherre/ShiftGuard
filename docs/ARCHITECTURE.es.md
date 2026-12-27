@@ -277,15 +277,15 @@ En ambos casos se actúa **con la identidad del usuario**: ShiftGuard nunca tien
 
 ## 8. Identidades y permisos
 
-| Identidad               | Dónde                         | Permisos                                                                                                     | Credencial                                                                   |
-| ----------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Usuario del portal      | Entra ID                      | Rol de aplicación: `Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`                           | Login interactivo + MFA                                                      |
-| Extensión (pestaña/hub) | Azure DevOps                  | `vso.build` (Fase 1), `vso.build_execute` (Fase 2)                                                           | Token del SDK, corta duración                                                |
-| Pipeline                | IAM rol `shiftguard-pipeline` | `s3:PutObject` en `reports/<org>/<proyecto>/*`; `execute-api:Invoke` en `GET /pipeline/*`                    | OIDC workload identity federation, `sub` restringido a la service connection |
-| `api-bff`               | IAM                           | DynamoDB CRUD en sus tablas; `audit` solo `PutItem`; `kms:Decrypt/Encrypt`                                   | Rol de ejecución                                                             |
-| `api-bff` → Entra       | App registration confidencial | OBO hacia Azure DevOps                                                                                       | Federated credential (preferido) o certificado en Secrets Manager            |
-| `ingest`                | IAM                           | `s3:GetObject` en reportes; DynamoDB escritura; `securityhub:BatchImportFindings`; `inspector2:ListFindings` | Rol de ejecución                                                             |
-| `scheduler`             | IAM                           | DynamoDB lectura de solicitudes y su tabla de avisos; `ses:SendEmail` solo con el remitente                  | Rol de ejecución                                                             |
+| Identidad               | Dónde                         | Permisos                                                                                                                | Credencial                                                                   |
+| ----------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Usuario del portal      | Entra ID                      | Rol de aplicación: `Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`                                      | Login interactivo + MFA                                                      |
+| Extensión (pestaña/hub) | Azure DevOps                  | `vso.build` (Fase 1), `vso.build_execute` (Fase 2)                                                                      | Token del SDK, corta duración                                                |
+| Pipeline                | IAM rol `shiftguard-pipeline` | `s3:PutObject` en `reports/<org>/<proyecto>/*`; `execute-api:Invoke` en `GET /pipeline/*`                               | OIDC workload identity federation, `sub` restringido a la service connection |
+| `api-bff`               | IAM                           | DynamoDB CRUD en sus tablas; `audit` solo `PutItem`; `kms:Decrypt/Encrypt`                                              | Rol de ejecución                                                             |
+| `api-bff` → Entra       | App registration confidencial | OBO hacia Azure DevOps                                                                                                  | Federated credential (preferido) o certificado en Secrets Manager            |
+| `ingest`                | IAM                           | `s3:GetObject` en reportes; DynamoDB escritura; `securityhub:BatchImportFindings`; `inspector2:ListFindings`            | Rol de ejecución                                                             |
+| `scheduler`             | IAM                           | DynamoDB lectura de solicitudes y su tabla de avisos; Cognito `ListUsersInGroup`; `ses:SendEmail` solo con el remitente | Rol de ejecución                                                             |
 
 ### Matriz de roles del portal
 
