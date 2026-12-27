@@ -89,7 +89,7 @@
 
 | ID    | Metric                  | Source                                                    | SLO             |
 | ----- | ----------------------- | --------------------------------------------------------- | --------------- |
-| OPS-1 | Portal API availability | CloudWatch (API Gateway 5xx)                              | 99.5% monthly   |
+| OPS-1 | Portal API availability | CloudWatch (CloudFront 5xx)                               | 99.5% monthly   |
 | OPS-2 | Ingestion latency       | From the SARIF `PutObject` until findings are in DynamoDB | p95 < 2 min     |
 | OPS-3 | Lambda errors           | CloudWatch                                                | < 0.5%          |
 | OPS-4 | Monthly cost            | AWS Budgets / Cost Explorer                               | ≤ 10 USD (demo) |

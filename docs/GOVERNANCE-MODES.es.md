@@ -73,7 +73,7 @@ El hub incluye un asistente que crea estas políticas y una revisión que avisa 
 
 ### Puesta en marcha sin nube
 
-1. Con la extensión ShiftGuard 1.7 o posterior ya instalada, instala **ShiftGuard Governance** (`npm run package:governance` genera el `.vsix`).
+1. Con la extensión ShiftGuard 1.7 o posterior ya instalada, instala **ShiftGuard Governance** desde el Marketplace. Durante la vista previa, pide que se comparta con tu organización.
 2. Crea en el proyecto un repositorio **vacío** llamado `shiftguard-config`, y dos equipos sin miembros en común: seguridad y dueños del riesgo.
 3. En **ShiftGuard → Setup**, en el menú del proyecto, elige los dos equipos. El asistente crea el archivo y las políticas; quien lo usa necesita el permiso _Edit policies_.
 4. Da permiso de lectura sobre `shiftguard-config` a la identidad de compilación del proyecto y usa la tarea como se muestra a continuación.
@@ -137,11 +137,12 @@ resources:
 
 La documentación oficial no lo aclara del todo. La última columna dice qué pasa si la respuesta no es la esperada.
 
-| Pregunta                                                           | Si la respuesta es otra                                                 |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| ¿Un solo voto cumple dos equipos cuando alguien está en ambos?     | Nada: la tarea exige dos personas distintas en cualquier caso           |
-| ¿El token del job lee `shiftguard-config`, con y sin `uses`?       | El paso falla y explica qué permiso falta; no se suprime nada           |
-| ¿Una sola llamada crea la rama y el archivo, y falla si ya existe? | Habría que crear la rama primero; hoy la extensión depende de este caso |
+| Pregunta                                                                 | Si la respuesta es otra                                                                                              |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| ¿Un solo voto cumple dos equipos cuando alguien está en ambos?           | Nada: la tarea exige dos personas distintas en cualquier caso                                                        |
+| ¿El token del job lee `shiftguard-config`, con y sin `uses`?             | El paso falla y explica qué permiso falta; no se suprime nada                                                        |
+| ¿Una sola llamada crea la rama y el archivo, y falla si ya existe?       | Habría que crear la rama primero; hoy la extensión depende de este caso                                              |
+| ¿Governance puede poner sus entradas en la sección de la otra extensión? | Vuelve a _Repos_, y el menú de las vistas las sigue uniendo ([ADR 0014](adr/0014-one-section-in-azure-devops.es.md)) |
 
 ## Fuentes
 

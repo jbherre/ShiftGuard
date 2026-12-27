@@ -73,7 +73,7 @@ The hub includes an assistant that creates these policies and a check that warns
 
 ### Setup without cloud
 
-1. With the ShiftGuard extension 1.7 or later already installed, install **ShiftGuard Governance** (`npm run package:governance` builds the `.vsix`).
+1. With the ShiftGuard extension 1.7 or later already installed, install **ShiftGuard Governance** from the Marketplace. During the preview, ask for it to be shared with your organization.
 2. In the project, create an **empty** repository named `shiftguard-config`, and two teams with no members in common: security and risk owners.
 3. In **ShiftGuard → Setup**, in the menu of the project, pick the two teams. The assistant creates the file and the policies; whoever uses it needs the _Edit policies_ permission.
 4. Give the build identity of the project read permission on `shiftguard-config` and use the task as shown below.
@@ -137,11 +137,12 @@ resources:
 
 The official documentation does not make it fully clear. The last column says what happens if the answer is not the expected one.
 
-| Question                                                                          | If the answer is different                                                          |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Does a single vote satisfy two teams when someone is in both?                     | Nothing: the task requires two different people in any case                         |
-| Can the job token read `shiftguard-config`, with and without `uses`?              | The step fails and explains which permission is missing; nothing is suppressed      |
-| Does a single call create the branch and the file, and fail if it already exists? | The branch would have to be created first; today the extension depends on this case |
+| Question                                                                          | If the answer is different                                                                                                |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Does a single vote satisfy two teams when someone is in both?                     | Nothing: the task requires two different people in any case                                                               |
+| Can the job token read `shiftguard-config`, with and without `uses`?              | The step fails and explains which permission is missing; nothing is suppressed                                            |
+| Does a single call create the branch and the file, and fail if it already exists? | The branch would have to be created first; today the extension depends on this case                                       |
+| Can Governance put its entries in the section of the other extension?             | It goes back to _Repos_, and the menu of the views still links them ([ADR 0014](adr/0014-one-section-in-azure-devops.md)) |
 
 ## Sources
 

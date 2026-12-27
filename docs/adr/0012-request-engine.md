@@ -4,6 +4,7 @@
 
 - Status: **accepted** (2026-12-25)
 - Adjusts: [ADR 0010](0010-portal-identity-and-api.md), point 6
+- Point 7 is changed by [ADR 0015](0015-central-exceptions.md): the pipeline no longer applies exceptions of `shiftguard.yml`
 - Builds: step 1 of [REPOSITORY-STANDARD.md](../REPOSITORY-STANDARD.md)
 
 ## Context

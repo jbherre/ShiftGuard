@@ -17,14 +17,14 @@
 
 <sub>The web portal with sample data. Each cell is a finding; what sits left of the post stops the build. Mark a fix and see which pipeline opens.</sub>
 
-| Part                                         | Status                                                                      |
-| -------------------------------------------- | --------------------------------------------------------------------------- |
-| Pipeline task, pull requests, scanners       | Working. Private preview on the Marketplace                                 |
-| Build tab and project hub                    | Working. The new interface shown here ships with the next extension release |
-| AWS: reports, history and Security Hub       | Working, optional                                                           |
-| Web portal: overview, pipelines and findings | Deployed to a test account, optional                                        |
-| Exceptions and audit in the portal           | Built, and checked by the pipeline from the next release on                 |
-| Exceptions with approvals and no cloud       | Built as a second extension. Not tested in a real organization yet          |
+| Part                                         | Status                                                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pipeline task, pull requests, scanners       | Working. Private preview on the Marketplace                                                                                                             |
+| Build tab and project hub                    | Working. Private preview on the Marketplace                                                                                                             |
+| AWS: reports, history and Security Hub       | Working, optional                                                                                                                                       |
+| Web portal: overview, pipelines and findings | Deployed to a test account, optional                                                                                                                    |
+| Exceptions and audit in the portal           | Built, optional. The pipeline checks who approved each one with `governance: aws`                                                                       |
+| Exceptions with approvals and no cloud       | Second extension, in private preview. [Not tested in a real organization yet](docs/GOVERNANCE-MODES.md#7-what-has-to-be-checked-in-a-real-organization) |
 
 **[Try the demo](https://jbherre.github.io/ShiftGuard/)**: invented data, no account.
 
@@ -271,7 +271,8 @@ Threat model: [docs/security/threat-model.md](docs/security/threat-model.md).
 [`demo/`](demo/) is an intentionally vulnerable app (old Django, lodash, express; an insecure
 Dockerfile; public S3 and open security groups in Terraform). Copy it into an Azure DevOps
 repository and run [`demo/azure-pipelines.yml`](demo/azure-pipelines.yml): the gate fails with
-about 130 findings, and one is suppressed by a risk acceptance.
+about 140 findings. None is suppressed: trying an exception needs a
+[central registry](#exceptions-with-approvals-optional).
 
 ## Repository layout
 

@@ -153,8 +153,8 @@ Ordenado por valor y esfuerzo. Lo marcado con ⭐ tiene alto impacto para el por
 
 | Fase  | Contenido                                                                                                                                                     |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | MVP de la extensión (en curso)                                                                                                                                |
-| 2     | Gitleaks, Semgrep, hub; **escaneo de YAML de pipelines, plantilla obligatoria, PR, SBOM/licencias**                                                           |
+| 1     | MVP de la extensión                                                                                                                                           |
+| 2     | Gitleaks, Opengrep, hub; **escaneo de YAML de pipelines, plantilla obligatoria, PR, SBOM/licencias**                                                          |
 | 3     | Backend AWS, Security Hub, Inspector, OIDC                                                                                                                    |
 | 4     | Portal: hallazgos, excepciones, métricas, notificaciones, work items                                                                                          |
 | **5** | **ShiftGuard Posture:** recolector, motor de reglas, paquetes `org-baseline` / CIS / OWASP CI-CD, editor de políticas en el portal, cumplimiento y evidencias |

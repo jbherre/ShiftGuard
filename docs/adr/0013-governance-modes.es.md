@@ -4,6 +4,7 @@
 
 - Estado: **aceptado** (2026-12-25)
 - Amplía: [ADR 0001](0001-portal-hosting.es.md) y [ADR 0012](0012-request-engine.es.md)
+- Lo cambia el [ADR 0015](0015-central-exceptions.es.md): el modo `file` ya no existe
 - Guía de uso: [GOVERNANCE-MODES.es.md](../GOVERNANCE-MODES.es.md)
 
 ## Contexto

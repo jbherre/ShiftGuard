@@ -18,14 +18,14 @@
 
 <sub>El portal web con datos de ejemplo. Cada celda es un hallazgo; lo que queda a la izquierda del poste detiene el build. Marca un arreglo y mira qué pipeline se abre.</sub>
 
-| Parte                                        | Estado                                                                    |
-| -------------------------------------------- | ------------------------------------------------------------------------- |
-| Tarea de pipeline, pull requests y escáneres | Funciona. Vista previa privada en el Marketplace                          |
-| Pestaña del build y hub del proyecto         | Funciona. La interfaz nueva de estas imágenes sale con la próxima versión |
-| AWS: reportes, historial y Security Hub      | Funciona, opcional                                                        |
-| Portal web: resumen, pipelines y hallazgos   | Desplegado en una cuenta de prueba, opcional                              |
-| Excepciones y auditoría en el portal         | Construido. El pipeline las comprueba desde la próxima versión            |
-| Excepciones con aprobación y sin nube        | Segunda extensión, construida. Falta probarla en una organización real    |
+| Parte                                        | Estado                                                                                                                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tarea de pipeline, pull requests y escáneres | Funciona. Vista previa privada en el Marketplace                                                                                                                       |
+| Pestaña del build y hub del proyecto         | Funciona. Vista previa privada en el Marketplace                                                                                                                       |
+| AWS: reportes, historial y Security Hub      | Funciona, opcional                                                                                                                                                     |
+| Portal web: resumen, pipelines y hallazgos   | Desplegado en una cuenta de prueba, opcional                                                                                                                           |
+| Excepciones y auditoría en el portal         | Construido, opcional. El pipeline comprueba quién aprobó cada una con `governance: aws`                                                                                |
+| Excepciones con aprobación y sin nube        | Segunda extensión, en vista previa privada. [Falta probarla en una organización real](docs/GOVERNANCE-MODES.es.md#7-lo-que-hay-que-comprobar-en-una-organización-real) |
 
 **[Prueba la demo](https://jbherre.github.io/ShiftGuard/)**: datos inventados, sin cuenta.
 
@@ -283,7 +283,8 @@ Modelo de amenazas: [docs/security/threat-model.es.md](docs/security/threat-mode
 - En Terraform, un S3 público y security groups abiertos.
 
 Cópiala a un repositorio de Azure DevOps y ejecuta [`demo/azure-pipelines.yml`](demo/azure-pipelines.yml).
-El gate falla con unos 130 hallazgos, y uno queda suprimido por una aceptación de riesgo.
+El gate falla con unos 140 hallazgos. Ninguno queda suprimido: para probar una excepción hace falta un
+[registro central](#excepciones-con-aprobación-opcional).
 
 ## Estructura del repositorio
 

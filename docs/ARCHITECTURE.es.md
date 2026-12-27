@@ -16,7 +16,7 @@ ShiftGuard funciona en dos modos, para que la extensión sea útil sin desplegar
 | **Standalone** | Tarea + pestaña + hub en Azure DevOps. Excepciones en el repositorio central `shiftguard-config` | Cualquier usuario del Marketplace    |
 | **Connected**  | Todo lo anterior + backend AWS + portal web + registro central de excepciones con aprobación     | Equipos que quieren gobierno central |
 
-La tarea detecta el modo por un input (`awsServiceConnection`). Si no hay conexión, se comporta en modo Standalone.
+La entrada `governance` de la tarea dice de dónde salen las excepciones: `azure-devops` en modo Standalone, `aws` en modo Connected, o `none` (por defecto), que no aplica ninguna ([ADR 0015](adr/0015-central-exceptions.es.md)).
 
 ## 1. Contexto (C4 nivel 1)
 
@@ -148,7 +148,7 @@ sequenceDiagram
   participant A as AWS (Connected)
   participant B as Build ADO
 
-  P->>T: inputs (tools, failOnSeverity, awsServiceConnection)
+  P->>T: inputs (tools, failOnSeverity, governance)
   T->>T: lee y valida shiftguard.yml (zod)
   loop por herramienta
     T->>C: ¿binario en caché?

@@ -3,7 +3,7 @@
 [English](PLAN.md) · **Español**
 
 > Estado: **aprobado** el 2026-12-21. Los cambios posteriores se registran como ADR en [adr/](adr/).
-> Las decisiones marcadas como **[DECIDIR]** necesitan respuesta del dueño del proyecto.
+> Donde este plan y un ADR difieran, manda el ADR.
 >
 > Documentos relacionados:
 >
@@ -47,11 +47,11 @@ flowchart LR
     DDB[(DynamoDB<br/>hallazgos, políticas,<br/>excepciones, auditoría)]
     SH[Security Hub]
     INS[Amazon Inspector / ECR]
-    API[API Gateway + Lambda BFF]
+    API[Lambda BFF]
     CF[CloudFront + S3<br/>portal estático]
   end
 
-  ENTRA[Microsoft Entra ID]
+  COGNITO[Amazon Cognito]
   USER((Usuario))
 
   T -->|OIDC workload identity<br/>rol IAM temporal| S3R
@@ -60,9 +60,8 @@ flowchart LR
   INS --> SH
   USER --> CF
   CF --> API
-  API -->|OIDC + PKCE, cookie HttpOnly| ENTRA
+  API -->|OIDC + PKCE| COGNITO
   API --> DDB
-  API -->|token delegado del usuario| ADO
 ```
 
 ### Componentes
@@ -168,7 +167,11 @@ Cada fase termina con una demo funcionando y un tag `vX.Y.0`.
 
 **Aceptación:** un usuario `Developer` no puede aprobar excepciones y nadie aprueba la suya (403 probado en pruebas); una excepción añadida a mano al YAML sin pasar por el registro no suprime el hallazgo; el portal obtiene A+ en securityheaders.com y pasa un escaneo OWASP ZAP sin hallazgos altos; pruebas e2e con Playwright en verde.
 
-**Avance de 4a:** construido, probado y desplegado en una cuenta de prueba. Falta comprobar el login con un usuario real y pasar OWASP ZAP.
+**Avance:**
+
+- **4a:** construido, probado y desplegado en una cuenta de prueba. Falta comprobar el login con un usuario real y pasar OWASP ZAP.
+- **4b:** construido y probado. Las excepciones salen solo de un registro central ([ADR 0015](adr/0015-central-exceptions.es.md)): el portal o, sin nube, la extensión ShiftGuard Governance ([ADR 0013](adr/0013-governance-modes.es.md)). Falta [comprobar Governance en una organización real](GOVERNANCE-MODES.es.md#7-lo-que-hay-que-comprobar-en-una-organización-real).
+- **4c:** pendiente.
 
 ### Fase 5 — ShiftGuard Posture + Blueprints (seguridad de Azure DevOps)
 
@@ -216,27 +219,27 @@ Marcos de referencia: **NIST SSDF (SP 800-218)** para el ciclo de desarrollo, **
 
 ### 4.1 Modelo de amenazas (STRIDE resumido)
 
-| Activo / flujo                    | Amenaza                                             | Control                                                                                                                                                            |
-| --------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Binarios de escáneres descargados | Tampering (binario malicioso)                       | Versión fija + SHA-256 en `tools.lock.json`; falla si no coincide; descarga solo por HTTPS desde releases oficiales                                                |
-| Ejecución de escáneres            | Inyección de comandos vía inputs o `shiftguard.yml` | `ToolRunner` con argumentos en arreglo, nunca shell; validación estricta con zod; lista blanca de herramientas                                                     |
-| SARIF generado                    | Contenido no confiable (mensajes, rutas, URIs)      | La UI nunca usa `dangerouslySetInnerHTML`; texto plano; enlaces solo `https` hacia el repo; límites de tamaño; rechazo de rutas con `..`                           |
-| `shiftguard.yml`                  | Elevación (alguien se auto-aprueba una excepción)   | El archivo solo puede endurecer el gate; la tarea aplica solo excepciones del registro central y verifica quién las aprobó; vencimiento máximo por severidad       |
-| Pestaña / hub en ADO              | Exceso de permisos                                  | Solo `vso.build` (y `vso.build_execute` en Fase 2); token de corta duración del SDK; sin PAT                                                                       |
-| Pipeline → AWS                    | Robo de llaves                                      | OIDC con rol IAM restringido por `sub` (org/proyecto/service connection); permisos solo `s3:PutObject` en un prefijo                                               |
-| Portal: sesión                    | Robo de tokens (XSS)                                | Patrón **BFF**: tokens solo en el servidor; navegador recibe cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-`; CSP estricta                               |
-| Portal: API                       | Acceso indebido (IDOR, BOLA)                        | Autorización por recurso en cada endpoint; roles de Entra (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); pruebas de autorización automatizadas |
-| Portal: CSRF                      | Acciones no deseadas                                | `SameSite=Strict` + token anti-CSRF en mutaciones + verificación de `Origin`                                                                                       |
-| Excepciones                       | Repudio                                             | Tabla de auditoría de solo inserción; IAM sin `DeleteItem/UpdateItem` sobre ella; logs en CloudWatch con retención                                                 |
-| API pública                       | Denegación de servicio / abuso de costo             | Throttling de API Gateway, límites de tamaño, concurrencia reservada en Lambda, alarma de presupuesto AWS                                                          |
-| Datos en reposo                   | Divulgación                                         | S3 y DynamoDB cifrados con KMS; bloqueo de acceso público; CloudFront con OAC (el bucket nunca es público)                                                         |
+| Activo / flujo                    | Amenaza                                             | Control                                                                                                                                                              |
+| --------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Binarios de escáneres descargados | Tampering (binario malicioso)                       | Versión fija + SHA-256 en `tools.lock.json`; falla si no coincide; descarga solo por HTTPS desde releases oficiales                                                  |
+| Ejecución de escáneres            | Inyección de comandos vía inputs o `shiftguard.yml` | `ToolRunner` con argumentos en arreglo, nunca shell; validación estricta con zod; lista blanca de herramientas                                                       |
+| SARIF generado                    | Contenido no confiable (mensajes, rutas, URIs)      | La UI nunca usa `dangerouslySetInnerHTML`; texto plano; enlaces solo `https` hacia el repo; límites de tamaño; rechazo de rutas con `..`                             |
+| `shiftguard.yml`                  | Elevación (alguien se auto-aprueba una excepción)   | El archivo solo puede endurecer el gate; la tarea aplica solo excepciones del registro central y verifica quién las aprobó; vencimiento máximo por severidad         |
+| Pestaña / hub en ADO              | Exceso de permisos                                  | Solo `vso.build` (y `vso.build_execute` en Fase 2); token de corta duración del SDK; sin PAT                                                                         |
+| Pipeline → AWS                    | Robo de llaves                                      | OIDC con rol IAM restringido por `sub` (org/proyecto/service connection); permisos solo `s3:PutObject` en un prefijo                                                 |
+| Portal: sesión                    | Robo de tokens (XSS)                                | Patrón **BFF**: tokens solo en el servidor; navegador recibe cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-`; CSP estricta                                 |
+| Portal: API                       | Acceso indebido (IDOR, BOLA)                        | Autorización por recurso en cada endpoint; roles de Cognito (`Viewer`, `Developer`, `SecurityApprover`, `RiskOwner`, `Admin`); pruebas de autorización automatizadas |
+| Portal: CSRF                      | Acciones no deseadas                                | `SameSite=Strict` + token anti-CSRF en mutaciones + verificación de `Origin`                                                                                         |
+| Excepciones                       | Repudio                                             | Tabla de auditoría de solo inserción; IAM sin `DeleteItem/UpdateItem` sobre ella; logs en CloudWatch con retención                                                   |
+| API pública                       | Denegación de servicio / abuso de costo             | Solo CloudFront puede llamar a la Lambda (OAC), límites de tamaño; alarma de presupuesto pendiente                                                                   |
+| Datos en reposo                   | Divulgación                                         | S3 y DynamoDB cifrados con KMS; bloqueo de acceso público; CloudFront con OAC (el bucket nunca es público)                                                           |
 
 El modelo completo, con diagramas de flujo de datos y fronteras de confianza, se escribe en la Fase 0 y se revisa al cierre de cada fase.
 
 ### 4.2 Identidad y acceso
 
-- **Usuarios del portal:** Microsoft Entra ID, OAuth 2.0 _authorization code_ + PKCE, flujo hecho por el BFF (recomendación actual de la IETF para aplicaciones en navegador). Roles de aplicación de Entra para RBAC. Separación de funciones: quien solicita una excepción no puede aprobarla.
-- **Portal → Azure DevOps:** token delegado del usuario (on-behalf-of). El portal nunca puede hacer más de lo que el usuario ya puede hacer en ADO.
+- **Usuarios del portal:** Amazon Cognito con MFA, OAuth 2.0 _authorization code_ + PKCE, flujo hecho por el BFF (recomendación actual de la IETF para aplicaciones en navegador). Un grupo de Cognito por rol. Entra ID se puede federar después ([ADR 0010](adr/0010-portal-identity-and-api.es.md)). Separación de funciones: quien solicita una excepción no puede aprobarla.
+- **Portal → Azure DevOps:** sin conexión. El portal solo enlaza a Azure DevOps, donde cada persona actúa con su propia cuenta.
 - **Pipeline → AWS:** workload identity federation, sin llaves.
 - **Extensión:** token del SDK con los permisos del manifiesto.
 - **Cero secretos estáticos** como meta. Si algo inevitable aparece, va a AWS Secrets Manager con rotación, nunca a variables de entorno en texto plano ni al repo.
@@ -276,7 +279,7 @@ El modelo completo, con diagramas de flujo de datos y fronteras de confianza, se
 | Decisiones      | ADR por cada decisión relevante (`docs/adr/0001-…md`)                                                                                                           |
 | Calidad         | TS `strict`, ESLint con reglas de seguridad, Prettier, sin `any` en `core`                                                                                      |
 | Pruebas         | Pirámide: unitarias (vitest) en `core` ≥ 90 %; integración de runners con binarios reales en CI; e2e del portal con Playwright; pruebas de autorización por rol |
-| Seguridad en CI | ShiftGuard (Trivy + Checkov + Gitleaks + Semgrep), `npm audit`, CodeQL en GitHub, ZAP baseline contra el portal desplegado                                      |
+| Seguridad en CI | ShiftGuard (Trivy + Checkov + Gitleaks + Opengrep), `npm audit`, CodeQL en GitHub, ZAP baseline contra el portal desplegado                                     |
 | Ambientes       | `dev` (efímero, se crea y destruye) y `prod` (cuenta/región propia), separados por workspace o carpeta de Terraform                                             |
 | Releases        | Tag → pipeline publica `.vsix` en el Marketplace (service connection del Marketplace) y despliega portal                                                        |
 | Documentación   | README EN/ES, `docs/` con arquitectura, configuración, seguridad y guía de despliegue                                                                           |
@@ -317,7 +320,7 @@ ShiftGuard/
 | Validación  | `zod` 4.x, `yaml` 2.x                                          | `yaml` en modo seguro, sin tags personalizados                                   |
 | Pruebas     | `vitest`                                                       |                                                                                  |
 | Bundle      | `esbuild` (tarea, Lambdas, UI de ADO), `vite` (portal)         |                                                                                  |
-| Interfaz    | React 19, `packages/design`, `azure-devops-extension-sdk` 5.x  | [ADR 0011](adr/0011-shared-interface.es.md)                                      |
+| Interfaz    | React 19, `packages/design`, `azure-devops-extension-sdk` 4.x  | [ADR 0011](adr/0011-shared-interface.es.md)                                      |
 | Portal      | Vite 8, TanStack Router y Query, zod                           | Comparativa de 10 frameworks en [ADR 0002](adr/0002-portal-frontend-stack.es.md) |
 | Empaquetado | `tfx-cli`                                                      |                                                                                  |
 | IaC         | Terraform ≥ 1.10, proveedor AWS 6.x                            |                                                                                  |
@@ -330,7 +333,6 @@ Supuestos: región `us-east-1`, uso de demo/portafolio (unos pocos usuarios, dec
 | --------------------------------------------------- | ------------------------------------------------------------------- | -------------- |
 | CloudFront                                          | < 1 GB y < 100 k peticiones (capa gratuita permanente: 1 TB y 10 M) | 0              |
 | S3 (portal + reportes SARIF + estado de Terraform)  | < 1 GB                                                              | 0,05           |
-| API Gateway HTTP API                                | < 100 k peticiones (1 USD por millón)                               | 0,10           |
 | Lambda (4 funciones)                                | Dentro de la capa gratuita permanente (1 M invocaciones)            | 0              |
 | DynamoDB on-demand + PITR                           | < 1 GB, pocas operaciones                                           | 0,10 – 0,30    |
 | KMS (1 llave administrada por el cliente)           | 1 USD por llave + peticiones                                        | 1,00           |
@@ -345,7 +347,7 @@ Supuestos: región `us-east-1`, uso de demo/portafolio (unos pocos usuarios, dec
 | AWS WAF (opcional)                                  | 1 web ACL + reglas administradas                                    | + 6 – 10       |
 | Dominio propio (opcional)                           | Zona Route 53 + dominio prorrateado                                 | + 1,50         |
 
-Lado Microsoft y GitHub: **0 USD** (Azure DevOps con su capa gratuita, Marketplace sin costo de publicación, Entra ID Free, repositorio público en GitHub).
+Lado Microsoft y GitHub: **0 USD** (Azure DevOps con su capa gratuita, Marketplace sin costo de publicación, repositorio público en GitHub).
 
 Cómo mantenerlo bajo:
 
@@ -356,13 +358,13 @@ Cómo mantenerlo bajo:
 
 ## 9. Riesgos
 
-| Riesgo                                                                                           | Mitigación                                                              |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| Checkov OSS no trae severidad sin API key                                                        | Mapa propio de severidad por regla + valor por defecto configurable     |
-| `azure-devops-ui` atado a React antiguo                                                          | Resuelto: ya no se usa ([ADR 0011](adr/0011-shared-interface.es.md))    |
-| Las llamadas del navegador a la REST de Azure DevOps pueden no permitir CORS                     | El BFF hace esas llamadas desde el servidor (ya es el diseño)           |
-| La organización `contoso` puede estar respaldada por cuenta Microsoft personal y no por Entra ID | Verificar; si hace falta, conectar la org a un tenant de Entra gratuito |
-| Costo de Security Hub/Inspector                                                                  | Activar solo en demos y destruir después; documentado                   |
+| Riesgo                                                                       | Mitigación                                                                           |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Checkov OSS no trae severidad sin API key                                    | Mapa propio de severidad por regla + valor por defecto configurable                  |
+| `azure-devops-ui` atado a React antiguo                                      | Resuelto: ya no se usa ([ADR 0011](adr/0011-shared-interface.es.md))                 |
+| Las llamadas del navegador a la REST de Azure DevOps pueden no permitir CORS | El BFF hace esas llamadas desde el servidor (ya es el diseño)                        |
+| La organización `contoso` usa cuentas Microsoft personales y no Entra ID     | Resuelto: el portal usa Cognito ([ADR 0010](adr/0010-portal-identity-and-api.es.md)) |
+| Costo de Security Hub/Inspector                                              | Activar solo en demos y destruir después; documentado                                |
 
 ## 10. Decisiones tomadas
 
@@ -376,5 +378,3 @@ Cómo mantenerlo bajo:
 | 6   | Agentes                   | Solo Linux en el MVP                                                                                        |
 | 7   | Publisher del Marketplace | `jcbherre`                                                                                                  |
 | 8   | Organización de pruebas   | `https://dev.azure.com/contoso/Store`                                                                       |
-
-Pendiente para la Fase 4: confirmar si la organización de ADO está conectada a un tenant de Entra ID.
