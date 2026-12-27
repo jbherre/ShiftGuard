@@ -58,14 +58,14 @@ La comparten el portal, la pestaña del build y el hub.
 
 | Servicio                        | Uso                                                            |
 | ------------------------------- | -------------------------------------------------------------- |
-| AWS Lambda (`nodejs24.x`)       | `ingest` y `api`; `scheduler` en la entrega 4c                 |
+| AWS Lambda (`nodejs24.x`)       | `ingest`, `api`, `audit`, `registry` y `scheduler`             |
 | Cognito                         | Usuarios, MFA y roles del portal                               |
 | DynamoDB (on-demand)            | Escaneos, hallazgos, pipelines y sesiones                      |
 | S3                              | Reportes SARIF, estáticos del portal, estado de Terraform      |
 | CloudFront (+ WAF opcional)     | Entrada del portal, cabeceras de seguridad                     |
 | KMS                             | Cifrado de reportes y tablas                                   |
-| EventBridge Scheduler           | Vencimientos, revalidación KEV/EPSS, avisos                    |
-| SES / webhook de Teams          | Notificaciones                                                 |
+| EventBridge Scheduler           | Avisos diarios de vencimiento; después, KEV/EPSS               |
+| SES                             | Correos de vencimiento                                         |
 | Security Hub (ASFF)             | Hallazgos centralizados + auditoría de la propia cuenta (FSBP) |
 | Amazon Inspector + ECR          | Vulnerabilidades de imágenes de contenedor                     |
 | IAM OIDC provider               | Pipeline → AWS sin llaves (workload identity federation)       |

@@ -84,6 +84,7 @@ npm run build -w @shiftguard/ingest
 npm run build -w @shiftguard/api
 npm run build -w @shiftguard/audit
 npm run build -w @shiftguard/registry
+npm run build -w @shiftguard/scheduler
 
 # Una sola vez: bucket del estado de Terraform
 cd infra/bootstrap
@@ -244,6 +245,22 @@ Pon `alert_email` en `terraform.tfvars` y aplica. AWS envía un correo a esa dir
 
 - Llega un correo cuando una alarma se activa. No se repite mientras siga activa, así que vacía su cola al corregir la causa.
 - El presupuesto cubre **toda la cuenta**, no solo ShiftGuard. Avisa al pasar el 80 % de `monthly_budget_usd` (10 USD por defecto) o si AWS prevé que el mes lo supere. No detiene nada.
+
+### Avisos de vencimiento
+
+Una vez al día, a las 13:00 UTC, la Lambda `shiftguard-scheduler` escribe a quien pidió cada excepción cuando faltan 14, 7 y 1 días, y cuando vence. En ese último caso escribe también a quienes la aprobaron. El correo solo lleva el número, la fecha y el enlace al portal, y cada persona recibe uno con todas sus excepciones.
+
+1. Pon `notice_sender` en `terraform.tfvars` y aplica. Sin él no se crea nada de esto.
+2. Abre el enlace que AWS envía a esa dirección.
+3. Una cuenta nueva está en el _sandbox_ de SES: **solo puede escribir a direcciones verificadas**. Para probar, verifica también la de quien recibe. Para usarlo con todo el equipo, pide el acceso a producción en la consola de SES.
+
+Usa una dirección de un dominio tuyo, verificado en SES con DKIM. Con una de Gmail u otro proveedor, muchos de estos correos acabarán como spam.
+
+Si `shiftguard-scheduler-failed` se activa, alguien no recibió su aviso: busca `notice not sent` en `/aws/lambda/shiftguard-scheduler`. Al día siguiente se vuelve a intentar solo con quien faltó, durante tres días. ShiftGuard no se entera de los correos que rebotan después de enviados. Para probarlo sin esperar:
+
+```bash
+aws lambda invoke --function-name shiftguard-scheduler /dev/stdout
+```
 
 ### Volver a publicar las excepciones
 

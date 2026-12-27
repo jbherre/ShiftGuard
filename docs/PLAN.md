@@ -171,7 +171,7 @@ Each phase ends with a working demo and a `vX.Y.0` tag.
 
 - **4a:** built, tested and deployed to a test account. OWASP ZAP passes locally, with no high or medium findings (active scan of the API, signed out and with two roles, 2026-12-27). Still to do: repeat it against the deployed portal and check the login with a real user.
 - **4b:** built and tested. Exceptions come only from a central registry ([ADR 0015](adr/0015-central-exceptions.md)): the portal or, with no cloud, the ShiftGuard Governance extension ([ADR 0013](adr/0013-governance-modes.md)). Still to do: [check Governance in a real organization](GOVERNANCE-MODES.md#7-what-has-to-be-checked-in-a-real-organization).
-- **4c:** started. The AWS alarms and the budget warn by email. Still to do: expiry warnings, KEV/EPSS and KPIs.
+- **4c:** started. The AWS alarms and the budget warn by email, and exceptions warn their owners before they expire (not tried in a real account). Still to do: warnings about each decision, KEV/EPSS and KPIs.
 
 ### Phase 5 — ShiftGuard Posture + Blueprints (Azure DevOps security)
 
